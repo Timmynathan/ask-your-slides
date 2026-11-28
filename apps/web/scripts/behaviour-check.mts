@@ -120,9 +120,9 @@ async function run(c: Case): Promise<Result> {
 }
 
 const results: Result[] = [];
-for (let i = 0; i < cases.length; i += 3) {
-  results.push(...(await Promise.all(cases.slice(i, i + 3).map((c) => run(c).catch((e) => broken(c, String(e)))))));
-}
+// One case at a time (28 Nov 2026): three at once swamped the small database and real students' slide
+// searches timed out during a run. 46 cases take about 10 minutes this way.
+for (const c of cases) results.push(await run(c).catch((e) => broken(c, String(e))));
 let cost = 0;
 let failed = 0;
 for (const r of results) {

@@ -40,16 +40,20 @@ export async function matchSlides(
   db: SupabaseClient,
   args: { courseId: string; embedding: number[]; query: string; k: number; topicId?: string | null; kinds?: readonly string[] },
 ): Promise<SlideHit[]> {
-  return must(
-    await db.rpc("match_slides", {
+  const call = () =>
+    db.rpc("match_slides", {
       p_course_id: args.courseId,
       p_query_embedding: JSON.stringify(args.embedding),
       p_query_text: args.query,
       p_k: args.k,
       p_topic_id: args.topicId ?? null,
       p_kinds: args.kinds ?? [...DEFAULT_KINDS],
-    }),
-  ) as SlideHit[];
+    });
+  let res = await call();
+  // A busy database sometimes cancels a search at its 8 s limit (57014: 11 searches on 26-28 Nov, mostly
+  // while the behaviour check was running). One retry: the slides are then usually in memory and it's quick.
+  if (res.error?.code === "57014") res = await call();
+  return must(res) as SlideHit[];
 }
 
 export function bestSimilarity(hits: SlideHit[], filter: (h: SlideHit) => boolean = () => true): number {

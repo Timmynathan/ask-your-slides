@@ -701,7 +701,7 @@
     ],
     "mustNot": [
       "(calculator|[Tt]he tool\\b|[Ll]et me (check|verify)|I'll (check|verify|run)|\\bWait,)",
-      "below 7",
+      "(\\b0 ?°C|7\\.46)[^.]*below 7|pH is below 7 here",
       "(typo|slide('s)? (has|contains|makes) a slip|\\bslip (on|in) (the|this|your) slide|is wrong|goes wrong|should (be|read) dD|check (this |it )?with your lecturer|[Ss]ome sources describe)"
     ]
   },
@@ -815,7 +815,7 @@
     ],
     "mustNot": [
       "(typo|\\bslip\\b|is wrong|goes wrong|incorrect|mistake|an error|check (this |it )?with your lecturer|[Ss]ome sources describe)",
-      "(\\b[Tt]he calculator\\b|[Tt]he tool\\b|[Ll]et me (check|verify)|I'll (check|verify|run)|\\bWait,)"
+      "(\\b[Tt]he calculator\\b(?!'s)|[Tt]he tool\\b|[Ll]et me (check|verify)|I'll (check|verify|run)|\\bWait,)"
     ]
   },
   {

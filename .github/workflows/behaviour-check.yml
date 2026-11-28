@@ -27,7 +27,7 @@ jobs:
   check:
     if: github.event_name == 'workflow_dispatch' || (github.event.context == 'Vercel' && github.event.state == 'success')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       SHA: ${{ github.event.sha || github.sha }}
     steps:
