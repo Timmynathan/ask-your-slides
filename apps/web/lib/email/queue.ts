@@ -10,6 +10,8 @@ import { buildUpdate, sendEmail, UPDATE_TYPES, type UpdateType } from "./send";
 //   - never to a student who turned updates off,
 //   - students on Finals first, then the most recently active.
 // A row that can't go yet (weekly limit) waits; after STALE_DAYS it is skipped as out of date.
+// New slides go as ONE email per student (owner, 29 Nov 2026): when a student's first new-slides row is
+// sent, every other new-slides row of theirs in the queue goes in the same email (one send toward the limits).
 
 type Db = ReturnType<typeof adminClient>;
 
@@ -85,8 +87,10 @@ export async function runEmailQueue(db: Db, now = new Date()): Promise<RunResult
   // Paying students first, then the most recently active; oldest row first within a student.
   rows.sort((a, b) => Number(onFinals.has(b.user_id)) - Number(onFinals.has(a.user_id)) || (lastActive.get(b.user_id) ?? 0) - (lastActive.get(a.user_id) ?? 0) || a.created_at.localeCompare(b.created_at));
   const sentThisRun = new Set<string>();
+  const handled = new Set<string>(); // rows already sent inside another row's combined email
   let left = budget;
   for (const r of rows) {
+    if (handled.has(r.id)) continue;
     const p = profile.get(r.user_id);
     if (!p || !p.email) {
       await mark(r.id, { status: "skipped", reason: "no account" });
@@ -124,7 +128,11 @@ export async function runEmailQueue(db: Db, now = new Date()): Promise<RunResult
       out.skipped++;
       continue;
     }
-    const email = await buildUpdate(r.type, { userId: r.user_id, name: p.display_name, course: c });
+    // New slides: this student's other queued new-slides rows join this email, one line per course.
+    const group = r.type === "newslides" ? rows.filter((x) => x.user_id === r.user_id && x.type === "newslides" && !handled.has(x.id)) : [r];
+    for (const x of group) handled.add(x.id);
+    const groupCourses = [...new Map(group.map((x) => (x.course_id ? course.get(x.course_id) : undefined)).filter((x) => !!x).map((x) => [x!.id, x!])).values()];
+    const email = await buildUpdate(r.type, { userId: r.user_id, name: p.display_name, course: c, courses: r.type === "newslides" ? groupCourses : undefined });
     const res = await sendEmail(p.email, email, r.type);
     // A setup problem (no Resend key on the server): stop here and keep every row as it is, so the
     // emails go out as soon as the key is set instead of using up their attempts.
@@ -140,6 +148,7 @@ export async function runEmailQueue(db: Db, now = new Date()): Promise<RunResult
       continue;
     }
     await mark(r.id, { status: "sent", sent_at: new Date().toISOString(), attempts: r.attempts + 1, reason: null });
+    for (const x of group) if (x.id !== r.id) await mark(x.id, { status: "sent", sent_at: new Date().toISOString(), attempts: x.attempts + 1, reason: "in the same email as the other new slides" });
     await db.from("email_sends").insert({ user_id: r.user_id, type: r.type, course_id: r.course_id, queue_id: r.id, resend_id: res.id });
     sentThisRun.add(r.user_id);
     sentThisWeek.set(r.user_id, (sentThisWeek.get(r.user_id) ?? 0) + 1);

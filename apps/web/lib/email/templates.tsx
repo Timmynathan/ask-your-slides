@@ -115,13 +115,36 @@ export function PastQuestionsEmail({ name, course, url, unsubscribeUrl }: { name
   );
 }
 
-export function NewSlidesEmail({ name, course, url, unsubscribeUrl }: { name: string | null; course: string; url: string; unsubscribeUrl: string }) {
+// One email per student per sync (owner, 29 Nov 2026): every course of theirs that got new slides is
+// listed in the same email, never one email per course.
+export function NewSlidesEmail({ name, courses, url, unsubscribeUrl }: { name: string | null; courses: { label: string; url: string }[]; url: string; unsubscribeUrl: string }) {
+  if (courses.length === 1) {
+    const [c] = courses;
+    return (
+      <Layout preview={`New slides in ${c.label}.`} unsubscribeUrl={unsubscribeUrl}>
+        <Text style={text}>{hi(name)}</Text>
+        <Text style={text}>New lecture slides were added to {c.label}.</Text>
+        <Text style={text}>Ask about them now and get them explained, slide by slide.</Text>
+        <Cta href={c.url}>Open the course</Cta>
+      </Layout>
+    );
+  }
   return (
-    <Layout preview={`New slides in ${course}.`} unsubscribeUrl={unsubscribeUrl}>
+    <Layout preview={`New slides in ${courses.length} of your courses.`} unsubscribeUrl={unsubscribeUrl}>
       <Text style={text}>{hi(name)}</Text>
-      <Text style={text}>New lecture slides were added to {course}.</Text>
+      <Text style={text}>New lecture slides were added to {courses.length} of your courses:</Text>
+      <Section style={{ margin: "0 0 16px" }}>
+        {courses.map((c) => (
+          <Text key={c.url} style={{ ...text, margin: "0 0 8px" }}>
+            {"• "}
+            <Link href={c.url} style={{ color: NAVY, textDecoration: "underline" }}>
+              {c.label}
+            </Link>
+          </Text>
+        ))}
+      </Section>
       <Text style={text}>Ask about them now and get them explained, slide by slide.</Text>
-      <Cta href={url}>Open the course</Cta>
+      <Cta href={url}>Open my courses</Cta>
     </Layout>
   );
 }

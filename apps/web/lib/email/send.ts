@@ -56,6 +56,8 @@ export interface UpdateData {
   name: string | null;
   /** Course pages: code, programme, title. */
   course?: { code: string; programme: string; title: string } | null;
+  /** New slides only: every course of the student's with new slides, in one email (defaults to `course`). */
+  courses?: { code: string; programme: string; title: string }[];
 }
 
 const firstName = (name: string | null) => (name?.trim() ? name.trim().split(/\s+/)[0] : null);
@@ -81,8 +83,23 @@ export async function buildUpdate(type: UpdateType, d: UpdateData): Promise<Buil
   if (type === "welcome") {
     return { subject: "Your courses are ready on AskYourSlides", unsubscribe, ...(await both(createElement(WelcomeEmail, { name, url: tagged("/dashboard", type), unsubscribeUrl: unsubscribe.page }))) };
   }
+  const courseLabel = (c: { code: string; title: string }) => `${c.code.replace(/^([A-Z]{3})(\d)/, "$1 $2")} ${c.title}`;
+  if (type === "newslides") {
+    const list = d.courses?.length ? d.courses : d.course ? [d.course] : [];
+    if (!list.length) throw new Error("newslides email needs a course");
+    return {
+      subject: list.length === 1 ? `New slides in ${list[0].title}` : `New slides in ${list.length} of your courses`,
+      unsubscribe,
+      ...(await both(createElement(NewSlidesEmail, {
+        name,
+        courses: list.map((c) => ({ label: courseLabel(c), url: courseUrl(c, type) })),
+        url: tagged("/dashboard", type),
+        unsubscribeUrl: unsubscribe.page,
+      }))),
+    };
+  }
   if (!d.course) throw new Error(`${type} email needs a course`);
-  const label = `${d.course.code.replace(/^([A-Z]{3})(\d)/, "$1 $2")} ${d.course.title}`;
+  const label = courseLabel(d.course);
   if (type === "pastq") {
     return {
       subject: `Past questions are live for ${d.course.title}`,
@@ -90,11 +107,7 @@ export async function buildUpdate(type: UpdateType, d: UpdateData): Promise<Buil
       ...(await both(createElement(PastQuestionsEmail, { name, course: label, url: courseUrl(d.course, type, { past: "1" }), unsubscribeUrl: unsubscribe.page }))),
     };
   }
-  return {
-    subject: `New slides in ${d.course.title}`,
-    unsubscribe,
-    ...(await both(createElement(NewSlidesEmail, { name, course: label, url: courseUrl(d.course, type), unsubscribeUrl: unsubscribe.page }))),
-  };
+  throw new Error(`unknown update email: ${type}`);
 }
 
 // ── Sending ──────────────────────────────────────────────────────────────────────────────────────
