@@ -1033,7 +1033,7 @@ export async function runChatTurn(turn: ChatTurn) {
         pre.push({ id: `presearch_${turn.assistantMessageId}_make${i}`, name: getMaterialPages.name, input: r, output: await getMaterialPages.run(ctx, r as never) });
       }
     }
-    makeNote = `The student is asking you to make something from ${turn.topicId ? "this lecture (its slides are above)" : "the course"}: questions, flashcards, notes or the like. Make it now, from the slides, covering the whole ${turn.topicId ? "lecture" : "part they name"}, in the form they asked for. It is a request, not a question about the slides: never look for it in the slides or say the slides don't contain it.`;
+    makeNote = `The student is asking you to make something from ${turn.topicId ? "this lecture (its slides are above)" : "the course"}: questions, flashcards, notes, a sample piece of writing or the like. Make it now, from the slides, covering the whole ${turn.topicId ? "lecture" : "part they name"}, in the form they asked for. It is a request, not a question about the slides: never look for it in the slides or say the slides don't contain it. A sample piece of writing (a report, letter, memo; "an actual report with actual information" means this too): write it in full, following the structure the slides teach, with realistic, specific content; say in one line at the start that the facts are made up for practice and must be replaced with real ones, and leave the student's own details as blanks.`;
   }
   if (decided?.lookup && !careTurn && !makeTurn && !chitChat && !answering && !walkthrough) {
     const used = await lookupsToday(db).catch(() => LOOKUPS_PER_DAY);
