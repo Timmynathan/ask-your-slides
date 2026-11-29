@@ -144,14 +144,20 @@ Read this first, then PRD.md (source of truth for behaviour) and `git log -20`.
 ## Ongoing operations
 - New slides arrive weekly until the semester ends. Sync = owner signs in to elearning.pau.edu.ng in Chrome,
   new files are detected by LMS cmid and added to the course manifest, then ingestion runs for new files only.
+  Check LMS "URL" activities too: some lecturers link to SharePoint/OneDrive files instead of uploading them.
+  Last full sync: 29 Nov 2026 (501 new files in 201 course folders).
   After new slides: `npm run ingest:past -- --analyse --recheck --course <programme/CODE>` regenerates the
   partial/general past answers that the new slides now cover (prints the cost first).
 
 ### Weekly sync watchlist (check these first each sync)
-- COS101 Introduction to Computer Science (100 level): students are asking for it, but the LMS pages had no
-  files on 17 Nov 2026, so the folders are empty: computer-science/COS101 (LMS 4924), data-science/COS101
-  (LMS 4835), software-engineering/COS101 (LMS 4837). Re-check these pages every sync; if still empty, ask
-  the course rep or lecturer for the slides.
+- COS101 (100 level, CS/DS/SEN, LMS 4924/4835/4837): the lecturer posts slides as SharePoint links (LMS "URL"
+  activities to panatlanticuniversity-my.sharepoint.com), not uploaded files. Found and added on 29 Nov 2026
+  (20 files: 7 lectures, 11 Rust practicals, outline, quiz). Each sync: check the COS101 pages for new URL items
+  and download them from SharePoint (open the link with &download=1 in the signed-in browser).
+  Ingested 29 Nov; "COS101 is now on AskYourSlides" emailed the same day to all 33 first-year CS/SEN/DS students
+  with updates on (logged in email_sends as newslides), shaddai.ukpe and adenike.ireyomi included.
+- CS 100 level course list (Adenike, 27 Nov): she says an English course they don't take is listed. Check the
+  catalog for computer-science 100-level at the next sync (owner: later on 27 Nov).
 - Other empty 100–300 level folders are listed in data/_reports/ays4-gaps.md (section 3).
 
 ## How to work with the owner

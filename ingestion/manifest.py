@@ -322,8 +322,11 @@ def _load_course(data_root: Path, course_dir: Path, problems: list[str], where: 
         if not isinstance(cmid, int):
             problems.append(f"{rwhere}: lms_cmid must be a number")
             continue
+        # One cmid per material: materials are matched to the database by cmid (unique per session there).
+        # An LMS folder holding several files gives the extra files cmid * 1000 + n (e.g. 85557001).
         if cmid in seen_cmids:
-            problems.append(f"{rwhere}: lms_cmid {cmid} also used by {seen_cmids[cmid]}")
+            problems.append(f"{rwhere}: lms_cmid {cmid} also used by {seen_cmids[cmid]} "
+                            f"(several files from one LMS folder: give the extra ones {cmid}001, {cmid}002, …)")
         seen_cmids[cmid] = rwhere
 
         rel = row.get("file")

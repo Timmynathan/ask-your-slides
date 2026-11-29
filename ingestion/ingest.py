@@ -5,6 +5,7 @@
   uv run ingest.py --course computer-science/INS401   # one programme's INS401
   uv run ingest.py                             # every course in the catalog
   uv run ingest.py --remove-course computer-science/CSC420   # delete a course, its rows and images
+  uv run ingest.py --new-only                  # weekly sync: only materials not in the database yet
 
 Each course loads its course.yaml, the manifest of its current session and past_papers.yaml
 (validated and listed; not ingested yet).
@@ -270,6 +271,11 @@ def ingest_course(store: Store, course: Course, args, stats: Stats) -> None:
         if m.review:
             label += "   [review]"
 
+        # --new-only (29 Nov 2026): a weekly sync adds files; materials already in the database are left as
+        # they are even if their hash moved (e.g. calculation_heavy turned on), so the run costs only the new files.
+        if ex and args.new_only and not args.force:
+            stats.materials["unchanged"] += 1
+            continue
         if ex and ex["content_hash"] == chash and not args.force:
             if dry:
                 print(f"  = same     {label}")
@@ -457,6 +463,7 @@ def main() -> int:
     ap.add_argument("--course", action="append", help="CODE, programme/CODE or institution/programme/CODE (repeatable); default: all")
     ap.add_argument("--dry-run", action="store_true", help="validate and plan; no API calls, no writes")
     ap.add_argument("--force", action="store_true", help="re-process materials even if unchanged (vision stays cached)")
+    ap.add_argument("--new-only", action="store_true", help="only materials not in the database yet (existing ones are left as they are)")
     ap.add_argument("--no-vision", action="store_true", help="skip vision calls (text only)")
     ap.add_argument("--remove-course", metavar="COURSE", help="delete a course (programme/CODE if the code is in several programmes) with all its rows and images")
     ap.add_argument("--workers", type=int, default=4, help="parallel vision calls (4 stays under 500K input tokens/min)")
