@@ -5,7 +5,7 @@ import { StatVideo } from "./stat-video";
 // ── The three figures on the landing page. Real counts on 20 Nov 2026: 63 sign-ups, 9,625 past
 //    questions, 264 courses. Update them by hand as they grow. ──
 const STATS = {
-  students: "200+",
+  students: "300+",
   gradeImprovement: "91%", // owner, 20 Nov 2026: confirmed with their users
   courses: "260+",
 };
@@ -33,7 +33,7 @@ export function StatsSection() {
           The trusted AI learning platform for PAU students
         </h2>
 
-        {/* 28 Nov 2026 (owner): the two video cards (200+ and 91%) are the same size everywhere.
+        {/* 28 Nov 2026 (owner): the two video cards (students and 91%) are the same size everywhere.
             Phones: the two side by side, the 260+ card across the full width below. From tablets (owner, 22 Nov 2026: iPads too): two cards side by side, the
             video card in front overlapping both; widths are shares of the space, so it shrinks a little on
             a tablet and keeps the same look. */}
