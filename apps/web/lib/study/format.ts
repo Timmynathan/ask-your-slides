@@ -32,10 +32,37 @@ export function splitAnswer(raw: string): Segment[] {
     if (open > i) out.push({ kind: "slides", text: text.slice(i, open) });
     const close = text.indexOf(CLOSE, open + OPEN.length);
     const end = close === -1 ? text.length : close;
-    out.push({ kind: "general", text: text.slice(open + OPEN.length, end) });
+    out.push(...citedOutOfBox(text.slice(open + OPEN.length, end)));
     i = close === -1 ? text.length : close + CLOSE.length;
   }
   return out.map((s) => ({ ...s, text: s.text.trim() })).filter((s) => s.text.length > 0);
+}
+
+// A slide citation inside a <general> block (answer review, 30 Nov 2026: the most common slip, a dozen
+// answers): the "Beyond your slides" label would sit on a sentence from the slides. The paragraphs that
+// cite a slide are shown outside the box; the rest of the box stays as it was. Code blocks (a mermaid
+// diagram) are never split.
+function citedOutOfBox(body: string): Segment[] {
+  if (!body.includes("[[s:")) return [{ kind: "general", text: body }];
+  const paras: string[] = [];
+  let fence = false;
+  let cur: string[] = [];
+  for (const line of body.split("\n")) {
+    if (/^\s*```/.test(line)) fence = !fence;
+    if (!fence && line.trim() === "" && cur.length) {
+      paras.push(cur.join("\n"));
+      cur = [];
+    } else if (fence || line.trim() !== "") cur.push(line);
+  }
+  if (cur.length) paras.push(cur.join("\n"));
+  const out: Segment[] = [];
+  for (const p of paras) {
+    const kind = p.includes("[[s:") ? "slides" : "general";
+    const last = out[out.length - 1];
+    if (last?.kind === kind) last.text += `\n\n${p}`;
+    else out.push({ kind, text: p });
+  }
+  return out;
 }
 
 const TAGS = ["<general>", "</general>", "<answer>", "</answer>"];

@@ -83,8 +83,8 @@ const RESEARCH = `You research background for a university tutor in Nigeria. You
 
 Then write short notes, one section per item, headed with its name as the slides give it:
 - Confirmed facts: what the sources clearly support. For a case: the parties and what happened, the court and year, what was decided and why. For a law: when and by whom it was made, what it does, key sections. For a person: who they are and what they did that matters here. For an event: when, where, what happened and its consequences. Name the kind of source in words (a law report, a government site, a university page, a news site); no links.
-- Differences: anything the sources give differently from the slides (a year, court, country, title, number), stated neutrally.
-- Not confirmed: anything you couldn't confirm. If you found nothing reliable on an item, say exactly that.
+- Differences: only where a source states something that contradicts what the slides state about the same thing (a different year, court, country, title or number), stated neutrally, with the slide's version beside it. A detail the slides don't give, another reason or example alongside the slides' ones, or something you couldn't confirm is not a difference: put it under Confirmed facts or Not confirmed. When there is no real contradiction, leave this heading out.
+- Not confirmed: anything you couldn't confirm, in one line. If you found nothing reliable on an item, say exactly that. No suggestions for where the student could look.
 Never guess or fill gaps from memory. Plain text, no preamble.`;
 
 export interface BackgroundResearch {

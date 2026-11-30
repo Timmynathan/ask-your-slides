@@ -19,8 +19,8 @@ export const OPENING_EDITOR_ON = process.env.OPENING_EDITOR !== "0";
 
 const PROMPT = `You check the first sentences of a study tutor's reply to a university student, before the student sees it. Some replies start with sentences that are not part of the answer:
 - the tutor planning or talking to itself ("I need the course materials for this.", "The student's photos cover several questions, so I'll answer the ones I can ground.")
-- talk about searching or looking ("I went through your slides and found…", "The search found no slides on this.", "Let me pull the relevant slides.")
-- empty filler that only announces what is coming ("Great question!", "Let me walk you through this.", "I'll explain this step by step.")
+- talk about searching or looking ("I went through your slides and found…", "The search found no slides on this.", "The search turned up nothing on exam technique.", "Note that the search turned up little on the paper's topics, so most of this is my own explanation.", "Let me pull the relevant slides.")
+- empty filler that only announces what is coming ("Great question!", "Let me walk you through this.", "I'll explain this step by step.", "Let me take it concept by concept, in plain language.")
 - remarks about the reply itself: how it was made, checked, ordered or improved, or how it compares with an earlier reply ("I've now read the whole topic, so this version is more complete than my last one.", "It goes through every slide in order, and the first slide has the topic title.", "I've checked it against the slide image as well as its text.", "Slide 25 is the reference list, so I've left it at the end.", "I've only read the first slide so far, so I'll read the rest of the deck.")
 
 These are part of the answer and must be kept:
@@ -28,8 +28,9 @@ These are part of the answer and must be kept:
 - a one-line lead-in that tells the student what they are getting ("Here are five practice questions on Law and Conscience, with answers.", "Here's the whole class, slide by slide.")
 - anything with real content: a definition, a fact, a direct answer, a reference to a slide.
 - a warning or caveat the student needs ("The facts are invented for illustration, so replace them with real data before you submit.", "This is a sample, not your own work.").
+- a sentence that says why the reply is shorter or different from what was asked, or that introduces the list or steps that follow ("On the free plan I can answer one specific question at a time, such as:").
 
-Reply with only JSON: {"drop": N}, where N is how many of the numbered sentences, counted from sentence 1, to remove from the start (consecutive, from the start only). Such sentences often come two or three in a row: count all of them, up to the first sentence that teaches or answers. A sentence in which the tutor says what it did or chose ("I've read…", "I've checked…", "I've left slide 25 to the end", "I'll go through…") is a remark about the reply even when it names a slide. If sentence 1 is already part of the answer, N is 0. When unsure, keep it.`;
+Reply with only JSON: {"drop": N}, where N is how many of the numbered sentences, counted from sentence 1, to remove from the start (consecutive, from the start only). Such sentences often come two or three in a row: count all of them, up to the first sentence that teaches or answers. A sentence in which the tutor says what it did or chose ("I've read…", "I've checked…", "I've left slide 25 to the end", "I'll go through…") is a remark about the reply even when it names a slide. If sentence 1 is already part of the answer, N is 0. The first sentence left must read well as the start of the reply: if it leans on a removed one ("The outline is also…", "That topic…", "This means…"), remove fewer. When unsure, keep it.`;
 
 /** The opening split into sentence-like pieces whose concatenation is exactly the text. */
 export function openingPieces(text: string): string[] {
@@ -42,7 +43,9 @@ export function maxDroppable(pieces: string[]): number {
   let n = 0;
   for (const [i, p] of pieces.slice(0, -1).entries()) {
     // A citation follows its sentence ("Key fact. [[s:…]]"), so the sentence before one is kept too.
-    if (p.includes("[[") || pieces[i + 1].trimStart().startsWith("[[") || p.includes("<general>") || p.includes("**") || /^\s*[-*#|]/.test(p)) break;
+    // A lead-in ending with a colon introduces what follows (answer review, 30 Nov 2026: a trimmed lead-in
+    // left a bare list of three bullets).
+    if (p.includes("[[") || pieces[i + 1].trimStart().startsWith("[[") || p.includes("<general>") || p.includes("**") || /^\s*[-*#|]/.test(p) || /:\s*$/.test(p)) break;
     n++;
   }
   return Math.min(n, MAX_SENTENCES);

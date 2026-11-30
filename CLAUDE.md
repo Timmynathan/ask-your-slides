@@ -79,6 +79,11 @@ Read this first, then PRD.md (source of truth for behaviour) and `git log -20`.
   marking a reply to the bot's own question thinks briefly first; whole-course teaching goes topic by topic with "keep
   going"; decks over 40 slides stop at 40 with "keep going"; practice: one <answer> per question, "objective" = MCQ, new
   questions when asked again; CHM107 calculation_heavy. Cases added to evals/behaviour (photo + partner fields).
+  Same day, round 2: a paragraph citing a slide inside <general> is shown outside the box (lib/study/format.ts
+  splitAnswer, display only, old answers too); research notes list "Differences" only for real contradictions, so
+  "Some sources describe this differently" isn't used for unconfirmed details; the opening editor keeps a lead-in
+  ending in a colon and never leaves a dangling "also/That…" opener; "draw/graphically" must include the mermaid
+  block even when the slide has the picture; single-$ maths shows as maths (lib/study/math.ts dollarMath).
 
 - Typed-wrong emails (30 Nov 2026): codes bounced for addresses typed without the full stop or misspelt, and students
   thought the app was broken. Sign-up asks once to check an address not shaped firstname.lastname@pau.edu.ng; Resend's

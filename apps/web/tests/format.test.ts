@@ -17,6 +17,19 @@ describe("splitAnswer", () => {
   });
   it("hides a tag that is still being typed", () => {
     expect(splitAnswer("Text <gene")).toEqual([{ kind: "slides", text: "Text" }]);
+  });
+
+  it("a paragraph citing a slide inside <general> is shown outside the box (answer review, 30 Nov 2026)", () => {
+    const raw =
+      "Intro. [[s:A-01-1]]\n<general>\nThink of a bank.\n\nYour slides also say it failed in 1865. [[s:A-06-5]]\n\nA tip for revision.\n```mermaid\nflowchart TD\n\nA --> B\n```\n</general>";
+    expect(splitAnswer(raw)).toEqual([
+      { kind: "slides", text: "Intro. [[s:A-01-1]]" },
+      { kind: "general", text: "Think of a bank." },
+      { kind: "slides", text: "Your slides also say it failed in 1865. [[s:A-06-5]]" },
+      { kind: "general", text: "A tip for revision.\n```mermaid\nflowchart TD\n\nA --> B\n```" },
+    ]);
+    // No citation: the box is untouched.
+    expect(splitAnswer("<general>\nOne.\n\nTwo.\n</general>")).toEqual([{ kind: "general", text: "One.\n\nTwo." }]);
     expect(splitAnswer("Text a < b")).toEqual([{ kind: "slides", text: "Text a < b" }]);
   });
 });

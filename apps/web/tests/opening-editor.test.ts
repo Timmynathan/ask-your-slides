@@ -18,6 +18,8 @@ describe("opening editor: what it may remove", () => {
     expect(applyDrop("Filler.\n<general>\nTeach.", 9).text).toBe("<general>\nTeach.");
     expect(maxDroppable(openingPieces("Only one sentence."))).toBe(0);
     expect(applyDrop("Intro.\n- item one\n- item two", 9).text).toBe("- item one\n- item two");
+    // A lead-in that introduces a list is never dropped (answer review, 30 Nov 2026).
+    expect(applyDrop("Free plan note. I can answer one question at a time, such as:\n- validity\n- soundness", 9).text).toBe("I can answer one question at a time, such as:\n- validity\n- soundness");
     expect(applyDrop("Kika, week 7 is about laws.", 0).dropped).toBeNull();
   });
 });
