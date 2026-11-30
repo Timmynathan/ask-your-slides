@@ -1,7 +1,8 @@
 // Manual bank-transfer payments (PRD F12, phase 1): "I've sent it" records ONE pending request at
 // the server's price, with the student's reference, and hands back a correctly encoded wa.me link.
 // It never grants Finals. The database is an in-memory stand-in with create_payment_request's rule
-// (at most MAX_PENDING_REQUESTS_A_DAY pending since the start of the Lagos day); the SQL itself is
+// (a pending request is handed back, never doubled; at most MAX_PENDING_REQUESTS_A_DAY new requests since the
+// start of the Lagos day); the SQL itself is
 // proven in supabase/tests/plans.sql.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,8 +40,13 @@ function makeDb() {
   };
   const rpc = async (name: string, a: Row) => {
     if (name !== "create_payment_request") throw new Error(name);
+    const waiting = t.payment_requests.find((r) => r.user_id === a.p_user_id && r.status === "pending");
+    if (waiting) {
+      waiting.referral_code ??= a.p_referral;
+      return { data: [{ allowed: true, request_id: waiting.id, pending_today: 1 }], error: null };
+    }
     const since = new Date(a.p_since as string).getTime();
-    const pending = t.payment_requests.filter((r) => r.user_id === a.p_user_id && r.status === "pending" && new Date(r.created_at as string).getTime() >= since).length;
+    const pending = t.payment_requests.filter((r) => r.user_id === a.p_user_id && new Date(r.created_at as string).getTime() >= since).length;
     if (pending >= (a.p_max_pending as number)) return { data: [{ allowed: false, request_id: null, pending_today: pending }], error: null };
     const id = `req_${t.payment_requests.length + 1}`;
     t.payment_requests.push({
@@ -121,8 +127,19 @@ describe("POST /api/pay/request", () => {
     expect(t.entitlements).toEqual([]);
   });
 
+  it("tapping again while a request waits hands back the same request: no copy for the admin", async () => {
+    const first = await (await send()).json();
+    const again = await Promise.all([send({ referral_code: "tolu" }), send(), send()]);
+    for (const r of again) expect(await r.json()).toMatchObject({ request_id: first.request_id, amount: 3000, reference: "AYS-7K3Q" });
+    expect(t.payment_requests).toHaveLength(1);
+    expect(t.payment_requests[0].referral_code).toBe("TOLU"); // typed on a later tap, kept
+  });
+
+  const decide = (status: string) => t.payment_requests.forEach((r) => r.status === "pending" && (r.status = status));
+
   it("keeps the student's reference across requests (a taken one is redrawn)", async () => {
     await send();
+    decide("rejected");
     await send();
     expect(t.payment_references.filter((r) => r.user_id === "u1")).toEqual([{ user_id: "u1", reference: "AYS-7K3Q" }]);
     expect(t.payment_requests.map((r) => r.reference)).toEqual(["AYS-7K3Q", "AYS-7K3Q"]);
@@ -132,12 +149,17 @@ describe("POST /api/pay/request", () => {
     at("2026-11-27T23:58:59+01:00");
     expect((await (await send()).json()).amount).toBe(3000);
     at("2026-11-27T23:59:00+01:00");
+    expect((await (await send()).json()).amount).toBe(3000); // the waiting request keeps its price
+    decide("rejected");
     expect((await (await send()).json()).amount).toBe(5000);
     expect(t.payment_requests.map((r) => r.amount_naira)).toEqual([3000, 5000]);
   });
 
-  it("at most 3 pending requests a Lagos day; the next day is fresh", async () => {
-    for (let i = 0; i < 3; i++) expect((await send()).status).toBe(200);
+  it("at most 3 new requests a Lagos day; the next day is fresh", async () => {
+    for (let i = 0; i < 3; i++) {
+      expect((await send()).status).toBe(200);
+      decide("rejected");
+    }
     const res = await send();
     expect(res.status).toBe(429);
     expect(t.payment_requests).toHaveLength(3);

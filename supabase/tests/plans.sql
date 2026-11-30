@@ -33,7 +33,13 @@ declare
   ok  int;
   e1  uuid;
   i   int;
+  base record;  -- referral_stats before this test (the live database has real payments)
+  tolu record;
 begin
+  select coalesce(sum(approved), 0) as approved, coalesce(sum(revenue_naira), 0) as revenue_naira, coalesce(sum(pending), 0) as pending
+    into base from referral_stats where referral_code = '(none)';
+  select coalesce(sum(approved), 0) as approved, coalesce(sum(revenue_naira), 0) as revenue_naira, coalesce(sum(pending), 0) as pending
+    into tolu from referral_stats where referral_code = 'TOLU';
   -- Premium belongs to the programme's row, not to the code.
   if (select premium from courses where id = cs) or not (select premium from courses where id = sen) then
     raise exception 'FAIL: premium flag should be per programme course row';
@@ -117,22 +123,32 @@ begin
   if reject_payment_request((select id from payment_requests where user_id = u), 'x', 'owner') <> 'already_approved' then
     raise exception 'FAIL: an approved request must not be rejectable';
   end if;
-  -- At most 3 pending requests a day; rejecting frees nothing for the day, rejected never grants.
-  for i in 1..3 loop
-    select * into r from create_payment_request(u, 'plans.student@pau.edu.ng', 'AYS-TST2', 5000, null, now() - interval '1 hour', 3);
-    if not r.allowed then raise exception 'FAIL: pending request % of 3 should be allowed', i; end if;
-  end loop;
+  -- One pending request per student: tapping again hands back the same one (a referral typed later is kept).
   select * into r from create_payment_request(u, 'plans.student@pau.edu.ng', 'AYS-TST2', 5000, null, now() - interval '1 hour', 3);
-  if r.allowed or r.pending_today <> 3 then raise exception 'FAIL: a 4th pending request in a day should be refused'; end if;
-  if reject_payment_request(
-       (select id from payment_requests where user_id = u and status = 'pending' order by created_at limit 1), ' Wrong amount ', 'owner') <> 'rejected' then
+  if not r.allowed then raise exception 'FAIL: a request after an approved one should be allowed'; end if;
+  e1 := r.request_id;
+  for i in 1..3 loop
+    select * into r from create_payment_request(u, 'plans.student@pau.edu.ng', 'AYS-TST2', 5000, 'TOLU', now() - interval '1 hour', 3);
+    if not r.allowed or r.request_id <> e1 then raise exception 'FAIL: tap % should hand back the waiting request', i; end if;
+  end loop;
+  if (select count(*) from payment_requests where user_id = u and status = 'pending') <> 1
+     or (select referral_code from payment_requests where id = e1) <> 'TOLU' then
+    raise exception 'FAIL: repeated taps must not make copies';
+  end if;
+  if reject_payment_request(e1, ' Wrong amount ', 'owner') <> 'rejected' then
     raise exception 'FAIL: reject a pending request';
   end if;
   if (select count(*) from entitlements where user_id = u) <> 1
-     or (select note from payment_requests where status = 'rejected' and user_id = u) <> 'Wrong amount' then
+     or (select note from payment_requests where id = e1) <> 'Wrong amount' then
     raise exception 'FAIL: rejecting must not grant, and keeps the trimmed note';
   end if;
-  select * into r from approve_payment_request((select id from payment_requests where status = 'rejected' and user_id = u), '2026-12-23 23:59:59+01', 'owner');
+  -- At most 3 new requests a day; rejecting frees nothing for the day.
+  select * into r from create_payment_request(u, 'plans.student@pau.edu.ng', 'AYS-TST2', 5000, null, now() - interval '1 hour', 3);
+  if not r.allowed or r.request_id = e1 then raise exception 'FAIL: after a rejection a new request should be made'; end if;
+  perform reject_payment_request(r.request_id, null, 'owner');
+  select * into r from create_payment_request(u, 'plans.student@pau.edu.ng', 'AYS-TST2', 5000, null, now() - interval '1 hour', 3);
+  if r.allowed or r.pending_today <> 3 then raise exception 'FAIL: a 4th request in a day should be refused'; end if;
+  select * into r from approve_payment_request(e1, '2026-12-23 23:59:59+01', 'owner');
   if r.outcome <> 'rejected' then raise exception 'FAIL: a rejected request must not be approvable'; end if;
   -- A comp plan has no request; a manual plan must have one.
   insert into entitlements (user_id, plan, ends_at, source, note) values (u, 'finals', '2026-12-23 23:59:59+01', 'comp', 'tester');
@@ -157,17 +173,18 @@ begin
     raise exception 'FAIL: plan tables/functions must be service-role only';
   end if;
 
-  -- referral_stats: approved requests and revenue per code (TOLU: one approved at 3000, none pending).
+  -- referral_stats: approved requests and revenue per code (TOLU: one approved at 3000; the test's (none) requests were all rejected).
+  -- Counted on top of what was there before the test.
   select * into r from referral_stats where referral_code = 'TOLU';
-  if r.approved <> 1 or r.revenue_naira <> 3000 or r.pending <> 0 then
-    raise exception 'FAIL: referral_stats TOLU expected 1 / 3000 / 0, got % / % / %', r.approved, r.revenue_naira, r.pending;
+  if r.approved - tolu.approved <> 1 or r.revenue_naira - tolu.revenue_naira <> 3000 or r.pending - tolu.pending <> 0 then
+    raise exception 'FAIL: referral_stats TOLU expected +1 / +3000 / +0, got % / % / %', r.approved - tolu.approved, r.revenue_naira - tolu.revenue_naira, r.pending - tolu.pending;
   end if;
-  select * into r from referral_stats where referral_code = '(none)';
-  if r.approved <> 0 or r.pending <> 2 then
-    raise exception 'FAIL: referral_stats (none) expected 0 approved / 2 pending, got % / %', r.approved, r.pending;
+  select coalesce(sum(approved), 0) as approved, coalesce(sum(pending), 0) as pending into r from referral_stats where referral_code = '(none)';
+  if r.approved - base.approved <> 0 or r.pending - base.pending <> 0 then
+    raise exception 'FAIL: referral_stats (none) expected +0 approved / +0 pending, got % / %', r.approved - base.approved, r.pending - base.pending;
   end if;
 
-  raise notice 'PASS plans: caps (20/5, premium 8/2 inside the cap, Finals 40), refunds, summaries, manual requests (pending until approved, approve once, reject, 3 pending a day), per-programme premium, privileges, referral stats';
+  raise notice 'PASS plans: caps (20/5, premium 8/2 inside the cap, Finals 40), refunds, summaries, manual requests (pending until approved, approve once, reject, one pending at a time, 3 new a day), per-programme premium, privileges, referral stats';
 end $$;
 
 rollback;

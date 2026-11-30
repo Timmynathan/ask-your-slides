@@ -57,11 +57,14 @@ export async function POST(request: Request) {
     );
   }
 
+  // A second tap gets the waiting request back (one pending request per student, 30 Nov 2026), at the
+  // price it was made at.
+  const saved = must(await db.from("payment_requests").select("amount_naira, reference").eq("id", row.request_id!).single()) as { amount_naira: number; reference: string };
   return NextResponse.json({
     status: "pending",
     request_id: row.request_id,
-    reference,
-    amount,
-    whatsapp_url: whatsappUrl(details.whatsapp, whatsappText({ amount, email, reference })),
+    reference: saved.reference,
+    amount: saved.amount_naira,
+    whatsapp_url: whatsappUrl(details.whatsapp, whatsappText({ amount: saved.amount_naira, email, reference: saved.reference })),
   });
 }
