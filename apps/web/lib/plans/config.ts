@@ -30,7 +30,7 @@ export const FREE_PAST_PROGRAMMES: readonly string[] = ["mass-communication", "m
 
 // ── Finals (one-time payment) ───────────────────────────────────
 /** Messages a day. Unlimited summaries, quiz mode. */
-export const FINALS_DAILY = 40;
+export const FINALS_DAILY = 100;
 /** Naira, before PRICE_CHANGE_DATE. */
 export const FINALS_PRICE_EARLY = 3_000;
 /** Naira, from PRICE_CHANGE_DATE. */

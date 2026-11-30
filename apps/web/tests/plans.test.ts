@@ -26,7 +26,7 @@ const DAY2 = at("2026-11-17T09:00:00+01:00");
 
 describe("plan config", () => {
   it("has the launch numbers", () => {
-    expect([FREE_FIRST_DAY, FREE_DAILY, PREMIUM_FREE_FIRST_DAY, PREMIUM_FREE_DAILY, FINALS_DAILY]).toEqual([20, 10, 8, 2, 40]);
+    expect([FREE_FIRST_DAY, FREE_DAILY, PREMIUM_FREE_FIRST_DAY, PREMIUM_FREE_DAILY, FINALS_DAILY]).toEqual([20, 10, 8, 2, 100]);
     expect(PREMIUM_COURSES_ON).toBe(false); // owner, 22 Nov 2026: every course open within the daily limit
     expect([FINALS_PRICE_EARLY, FINALS_PRICE]).toEqual([3000, 5000]);
   });
@@ -61,9 +61,9 @@ describe("limits", () => {
     expect(limitsFor("free", { createdAt: CREATED, now: DAY2, premium: true })).toMatchObject({ daily: 10, course: null });
   });
 
-  it("Finals: 40 a day, no premium limit, unlimited summaries, quiz", () => {
+  it("Finals: 100 a day, no premium limit, unlimited summaries, quiz", () => {
     for (const now of [DAY1, DAY2]) {
-      expect(limitsFor("finals", { createdAt: CREATED, now, premium: true })).toEqual({ plan: "finals", daily: 40, course: null, summaries: null, quiz: true });
+      expect(limitsFor("finals", { createdAt: CREATED, now, premium: true })).toEqual({ plan: "finals", daily: 100, course: null, summaries: null, quiz: true });
     }
   });
 });
@@ -238,14 +238,14 @@ describe("server gate (admitChatTurn)", () => {
     expect(t.summary_uses).toEqual([]);
   });
 
-  it("Finals: 40 a day, no premium limit, summaries and quiz allowed", async () => {
+  it("Finals: 100 a day, no premium limit, summaries and quiz allowed", async () => {
     const ents = [{ plan: "finals", starts_at: "2026-11-16T00:00:00+01:00", ends_at: PLAN_END_DATE.toISOString() }];
     const { db } = fakeDb({ createdAt: CREATED, entitlements: ents });
     for (let i = 0; i < 3; i++) expect((await admit(db, "Summarize the topic", DAY2, false, `s${i}`)).ok).toBe(true);
     const quiz = await admit(db, "Quiz me on this course.", DAY2);
     expect(quiz.ok && quiz.turn.planNote).toBeNull();
     const premium = await sendUntilRefused(db, DAY2, true, "premium");
-    expect(premium.n).toBe(36); // 40 minus the 4 above: no premium-course limit
+    expect(premium.n).toBe(96); // 100 minus the 4 above: no premium-course limit
     expect(premium.refusal.body).toMatchObject({ code: "daily_cap", plan: "finals" });
   });
 

@@ -485,7 +485,7 @@ subscription. Pay by bank transfer." All figures come from the plans config.
 - Free: 20 on day one, 5 after; premium course 8 on day one and 2 after, inside the daily cap;
   second summary refused; quiz refused.
 - Premium flag respected per programme (same code, different flag).
-- Finals: 40 a day, no premium limit, summaries and quiz allowed; stops at `PLAN_END_DATE`.
+- Finals: 100 a day (raised from 40 by the owner, 30 Nov 2026, as exams neared), no premium limit, summaries and quiz allowed; stops at `PLAN_END_DATE`.
 - Price ₦3,000 before `PRICE_CHANGE_DATE` and ₦5,000 after: on the server, the pricing page and the
   landing page.
 - A payment request alone never grants a plan; approving twice grants once; a rejected request
