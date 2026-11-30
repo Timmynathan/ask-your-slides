@@ -73,6 +73,11 @@ export function useShellCourse() {
   return useContext(ShellCourseCtx);
 }
 
+/** Opens "Add your own notes" (UploadDialog) for the open course; null outside the shell. */
+export function useShellUpload() {
+  return useContext(ShellMenu)?.upload ?? null;
+}
+
 export function ShellMenuButton({ className = "" }: { className?: string }) {
   const menu = useContext(ShellMenu);
   if (!menu) return null;

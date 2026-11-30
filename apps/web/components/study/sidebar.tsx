@@ -5,7 +5,7 @@
 // chats. Other courses aren't listed here: the logo goes back to My courses. Minimal: text rows, no
 // badges or counts. Navy panel with white text; the selected scope is a white pill.
 import type { ChatItem, TopicItem, WorkspaceData } from "@/lib/study/types";
-import { Library } from "lucide-react";
+import { FilePlus2, Library } from "lucide-react";
 import { KIND_ICON, KIND_LABEL } from "@/lib/study/material-kind";
 import { PastBox } from "./past-box";
 
@@ -23,9 +23,11 @@ interface Props {
   /** This course's past questions, or null before launch (lib/past/feature.ts). */
   past: WorkspaceData["past"] | null;
   onOpenPast(paperId: string | null): void; // null = the Exam map / all questions
+  /** Opens "Add your own notes" (handouts not on eLearning; feedback 30 Nov 2026). */
+  onAddNotes?(): void;
 }
 
-export function Sidebar({ topics, topicKinds = {}, chats, topicId, chatId, onOpenScope, onOpenChat, pastActive, past, onOpenPast }: Props) {
+export function Sidebar({ topics, topicKinds = {}, chats, topicId, chatId, onOpenScope, onOpenChat, pastActive, past, onOpenPast, onAddNotes }: Props) {
   const scopes: { id: string | null; label: string }[] = [
     { id: null, label: "Whole course" },
     ...topics.map((t) => ({ id: t.id, label: t.title })),
@@ -98,6 +100,20 @@ export function Sidebar({ topics, topicKinds = {}, chats, topicId, chatId, onOpe
           </button>
         </div>
         <ul className="space-y-0.5">{scopes.slice(1).map(scopeItem)}</ul>
+        {/* A student had handouts that aren't on eLearning and couldn't find where to add them (30 Nov 2026). */}
+        {onAddNotes && (
+          <button
+            type="button"
+            onClick={onAddNotes}
+            className="mt-3 flex w-full items-start gap-2.5 rounded-2xl px-3 py-2.5 text-left text-[12px] leading-snug text-white/70 ring-1 ring-inset ring-white/15 transition hover:bg-white/10 hover:text-white"
+          >
+            <FilePlus2 size={14} absoluteStrokeWidth strokeWidth={1.5} className="mt-px shrink-0" aria-hidden />
+            <span>
+              Add your own notes
+              <span className="block text-white/50">Handouts not on eLearning</span>
+            </span>
+          </button>
+        )}
       </div>
     </nav>
   );

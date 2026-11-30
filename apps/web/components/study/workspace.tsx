@@ -4,7 +4,7 @@ import { firstName } from "@/lib/agent/student-name";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AccountMenu } from "@/components/ui/account-menu";
-import { ShellNavMini, useShellCourse } from "@/components/nav/app-shell";
+import { ShellNavMini, useShellCourse, useShellUpload } from "@/components/nav/app-shell";
 import type { ChatItem, WorkspaceData } from "@/lib/study/types";
 import { courseName } from "@/lib/study/course-code";
 import { courseParams } from "@/lib/study/course-link";
@@ -218,6 +218,13 @@ export function Workspace(data: WorkspaceData) {
   // The shared sidebar (app/(app)/(shell)/layout.tsx) stays mounted; this page tells it which course
   // is open and puts the topics into its panel (owner, 21 Nov 2026: no blank flash from the dashboard).
   const shell = useShellCourse();
+  const upload = useShellUpload();
+  const addNotes = upload
+    ? () => {
+        closeDrawer();
+        upload();
+      }
+    : undefined;
   const setShellCourse = shell?.setCourse;
   // A slide open beside the chat: on smaller laptops the panel tucks away until it closes.
   const setShellTucked = shell?.setTucked;
@@ -243,6 +250,7 @@ export function Workspace(data: WorkspaceData) {
       pastActive={past === "list"}
       past={PAST_QUESTIONS_LIVE ? data.past : null}
       onOpenPast={openPast}
+      onAddNotes={addNotes}
     />
   );
 
@@ -391,6 +399,7 @@ export function Workspace(data: WorkspaceData) {
           materials={data.materials}
           topic={topic}
           open={sourcesOpen}
+          onAddNotes={addNotes}
           onClose={() => {
             // Laptops: close the column (Whole course, or a lecture); smaller screens: the slide-in panel.
             if (window.matchMedia("(min-width: 80rem)").matches) {

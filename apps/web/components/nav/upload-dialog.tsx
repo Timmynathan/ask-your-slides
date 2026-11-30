@@ -83,7 +83,7 @@ export function UploadDialog({ courses, defaultCourseId, onClose, onDone }: { co
             </span>
             <h2 id="upload-title" className="mt-4 font-heading text-xl text-ink">Reading your pages…</h2>
             <p className="mt-2 text-[14.5px] leading-relaxed text-muted">
-              This takes a minute. It will show under My files, and your study partner will use it in that course&apos;s chats.
+              This takes a minute. Your study partner will then use it alongside your slides in that course&apos;s chats.
             </p>
             <button type="button" onClick={onClose} className="mt-6 h-12 w-full rounded-full bg-brand text-[15px] font-medium text-brand-ink transition hover:opacity-90 active:scale-[0.98]">
               OK
@@ -93,8 +93,8 @@ export function UploadDialog({ courses, defaultCourseId, onClose, onDone }: { co
           <>
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 id="upload-title" className="font-heading text-xl text-ink">Upload your own pages</h2>
-                <p className="mt-1 text-[13.5px] leading-snug text-muted">Photos of a test or your notes, or a PDF. Only you can see them.</p>
+                <h2 id="upload-title" className="font-heading text-xl text-ink">Add your own notes</h2>
+                <p className="mt-1 text-[13.5px] leading-snug text-muted">Handouts, class notes or a test that isn&apos;t on eLearning: photos or a PDF. Only you can see them.</p>
               </div>
               <button
                 type="button"

@@ -708,7 +708,7 @@ export function ChatPanel({
                 onClick={() => photoInput.current?.click()}
                 disabled={busy || photos.length >= MAX_PHOTOS}
                 aria-label="Add a photo or PDF"
-                title="Add a photo or PDF"
+                title="Add a photo, or a PDF of your notes (saved for this course)"
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink/70 transition hover:bg-black/5 hover:text-ink active:scale-90 disabled:opacity-40"
               >
                 <Plus size={20} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
