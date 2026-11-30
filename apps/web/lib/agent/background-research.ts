@@ -39,7 +39,9 @@ Also answer no when the student asks the tutor to write a piece of work for them
 
 4. paper: only when the student attached photos: are they asking you to answer the questions in them (a test, past paper, CA, assignment or worksheet), in any wording ("what are the answers", "solve this", "do these for me", "answers pls")? No when there are no photos, or when they ask about one point or want a photo explained.
 
-Reply with JSON only: {"wellbeing": true or false, "lookup": true or false, "make": true or false, "paper": true or false, "about": "what the student is asking about, in their own terms, or empty"}. In "about", never add names or examples the student and the previous reply didn't mention: for "the important cases", write "the important cases in this lecture's slides".`;
+5. careful: would a correct reply need careful step-by-step reasoning that is easy to get wrong: a calculation or worked example, an answer key or model answers, judging whether the student's answer is right, or applying a definition to a specific case (is this the sample or the population, which division goes with which result)? No for explaining a topic, definitions, summaries, small talk and questions about the app.
+
+Reply with JSON only: {"wellbeing": true or false, "lookup": true or false, "make": true or false, "paper": true or false, "careful": true or false, "about": "what the student is asking about, in their own terms, or empty"}. In "about", never add names or examples the student and the previous reply didn't mention: for "the important cases", write "the important cases in this lecture's slides".`;
 
 export interface LookupDecision {
   /** The student may be in danger or serious distress (prompt rule 18; owner, 25 Nov 2026). */
@@ -49,6 +51,8 @@ export interface LookupDecision {
   make: boolean;
   /** Photos of a paper whose questions the student wants answered (owner's review, 30 Nov 2026: "What are the answers" with an ECO205 CA photo got "I can't give you the answer key"). */
   paper: boolean;
+  /** Needs careful reasoning (owner's review, 30 Nov 2026: sample vs population, swapped answers, a misread titration): the answer thinks briefly first. */
+  careful: boolean;
   about: string;
   cost: number;
 }
@@ -64,14 +68,14 @@ export async function decideLookup(message: string, previousAnswer: string | nul
           content: `Course: ${course}${lecture ? `\nLecture: ${lecture}` : ""}${previousAnswer ? `\n\nThe previous reply (start):\n${previousAnswer.slice(0, 1500)}` : ""}\n\nThe student's latest message${photos ? ` (with ${photos} photo${photos > 1 ? "s" : ""} attached)` : " (no photos)"}:\n${message.slice(0, 1500)}`,
         },
       ],
-      maxOutputTokens: 110,
+      maxOutputTokens: 130,
       abortSignal: abortSignal ? AbortSignal.any([abortSignal, AbortSignal.timeout(DECIDE_TIMEOUT_MS)]) : AbortSignal.timeout(DECIDE_TIMEOUT_MS),
       providerOptions: { anthropic: { thinking: { type: "disabled" } } },
     });
-    const json = JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as { wellbeing?: unknown; lookup?: unknown; make?: unknown; paper?: unknown; about?: unknown };
-    return { wellbeing: json.wellbeing === true, lookup: json.lookup === true, make: json.make === true, paper: photos > 0 && json.paper === true, about: typeof json.about === "string" ? json.about.slice(0, 200) : "", cost: cost(usage) };
+    const json = JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as { wellbeing?: unknown; lookup?: unknown; make?: unknown; paper?: unknown; careful?: unknown; about?: unknown };
+    return { wellbeing: json.wellbeing === true, lookup: json.lookup === true, make: json.make === true, paper: photos > 0 && json.paper === true, careful: json.careful === true, about: typeof json.about === "string" ? json.about.slice(0, 200) : "", cost: cost(usage) };
   } catch {
-    return { wellbeing: false, lookup: false, make: false, paper: false, about: "", cost: 0 };
+    return { wellbeing: false, lookup: false, make: false, paper: false, careful: false, about: "", cost: 0 };
   }
 }
 

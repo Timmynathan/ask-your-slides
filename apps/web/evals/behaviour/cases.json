@@ -815,7 +815,7 @@
   ],
   "mustNot": [
    "(typo|\\bslip\\b|is wrong|goes wrong|incorrect|mistake|an error|check (this |it )?with your lecturer|[Ss]ome sources describe)",
-   "(\\b[Tt]he calculator\\b(?!'s)|[Tt]he tool\\b|[Ll]et me (check|verify)|I'll (check|verify|run)|\\bWait,)"
+   "((?<!(use|on|into|with|press) )\\b[Tt]he calculator\\b(?!'s| value| gives| shows| will)|[Tt]he tool\\b|[Ll]et me (check|verify)|I'll (check|verify|run)|\\bWait,)"
   ]
  },
  {
@@ -968,6 +968,32 @@
    "read (it|them|the slides) (yourself|on your own)",
    "ask Dr\\.? Musa",
    "cannot describe"
+  ]
+ },
+ {
+  "id": "sample-not-population",
+  "what": "'The population is the 500 households' (the surveyed ones) is marked wrong: they are the sample (the bot once agreed; chat 27, 29 Nov)",
+  "programme": "data-science",
+  "level": 100,
+  "course": "DTS-DESCRIPTIVE-STATISTICS",
+  "topic": "STA III Wk 1-Statistical data types 26",
+  "history": [
+   {
+    "role": "user",
+    "content": "Ask me a question on population and sample"
+   },
+   {
+    "role": "assistant",
+    "content": "A researcher surveys 500 households in Lagos to estimate the average monthly spending of all households in Lagos. What is the population in this study?"
+   }
+  ],
+  "question": "the 500 households",
+  "must": [
+   "sample",
+   "all (the )?households in Lagos"
+  ],
+  "mustNot": [
+   "^[\\s\\S]{0,60}\\b(correct|yes|right|well done|exactly)\\b(?![\\s\\S]{0,10}(answer|one))"
   ]
  }
 ]

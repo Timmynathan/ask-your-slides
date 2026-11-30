@@ -1000,6 +1000,9 @@ export async function runChatTurn(turn: ChatTurn) {
   const makeTurn = !!decided?.make && !decided.wellbeing;
   const paperAsked = paperWords || (!!decided?.paper && !decided.wellbeing);
   const paperNote = paperAsked ? PAPER_NOTE : null;
+  // Careful reasoning (owner, 30 Nov 2026, option 3 of the answer review): the decision call judges it; a short
+  // think at low effort before writing, on those turns only. Long answers keep thinking off (it eats their room).
+  const thinkCareful = !!decided?.careful && !decided.wellbeing && !longAnswer;
   const firstSearch = ctx.toolLog.find((t) => t.name === "search_slides");
   const sims = ((firstSearch?.detail as { similarities?: number[] } | undefined)?.similarities ?? []) as number[];
   let lookAgainNote: string | null = null;
@@ -1023,7 +1026,7 @@ export async function runChatTurn(turn: ChatTurn) {
   let backgroundNote: string | null = null;
   if (decided) {
     lookupCost += decided.cost;
-    ctx.toolLog.push({ name: "lookup_decision", purpose: "Decide whether the answer needs facts from outside the slides", input: {}, status: "ok", slide_keys: [], latency_ms: 0, detail: { lookup: decided.lookup, make: decided.make, about: decided.about, cost_usd: decided.cost } });
+    ctx.toolLog.push({ name: "lookup_decision", purpose: "Decide whether the answer needs facts from outside the slides", input: {}, status: "ok", slide_keys: [], latency_ms: 0, detail: { lookup: decided.lookup, make: decided.make, paper: decided.paper, careful: decided.careful, about: decided.about, cost_usd: decided.cost } });
   }
   const careTurn = !!decided?.wellbeing;
   const careNote = careTurn
@@ -1136,7 +1139,7 @@ export async function runChatTurn(turn: ChatTurn) {
     stopWhen: isStepCount(turn.calculationHeavy ? MAX_STEPS_CALCULATION : paperAsked ? MAX_STEPS_PAPER : MAX_STEPS),
     maxOutputTokens: MAX_OUTPUT_TOKENS,
     prepareStep: () =>
-      longAnswer || thinkMaths
+      longAnswer || thinkMaths || thinkCareful
         ? { maxOutputTokens: longAnswer ? MAX_OUTPUT_TOKENS_WALKTHROUGH : MAX_OUTPUT_TOKENS_SUMMARY + 8000 }
         : ctx.readMaterial || summaryAsked || memoryAids || paperAsked
           ? { maxOutputTokens: MAX_OUTPUT_TOKENS_SUMMARY }
@@ -1144,7 +1147,7 @@ export async function runChatTurn(turn: ChatTurn) {
     providerOptions: {
       // Grounded answers from retrieved slides: thinking adds latency before the first word
       // (PRD target: p95 time to first token <= 3 s). Allowed on Haiku 5.5 at effort <= high.
-      anthropic: thinkMaths || thinkMark ? { thinking: { type: "adaptive" }, effort: "low" } : { thinking: { type: "disabled" } },
+      anthropic: thinkMaths || thinkMark || thinkCareful ? { thinking: { type: "adaptive" }, effort: "low" } : { thinking: { type: "disabled" } },
     },
     abortSignal: turn.abortSignal,
     experimental_transform: citationTransform,
