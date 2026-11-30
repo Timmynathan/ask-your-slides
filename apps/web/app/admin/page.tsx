@@ -94,14 +94,25 @@ async function signInInfo(db: ReturnType<typeof adminClient>): Promise<Map<strin
 
 /** "How did you hear about us?" answers from students who signed up in the period (asked since 20 Nov 2026). */
 async function heardFromCounts(db: ReturnType<typeof adminClient>, from: string | null) {
-  const count = async (id: string | null) => {
+  // No answer (owner, 30 Nov 2026: "Not asked (joined earlier)" kept growing): split into who joined before the
+  // question existed, who never finished sign-up (they never reached the question), and who finished without
+  // an answer being saved.
+  const ASKED_FROM = "2026-11-20T00:00:00+01:00";
+  const count = async (id: string | null, opts: { before?: boolean; onboarded?: boolean } = {}) => {
     let q = db.from("profiles").select("id", { count: "exact", head: true });
     q = id ? q.eq("heard_from", id) : q.is("heard_from", null);
     if (from) q = q.gte("created_at", from);
+    if (opts.before !== undefined) q = opts.before ? q.lt("created_at", ASKED_FROM) : q.gte("created_at", ASKED_FROM);
+    if (opts.onboarded !== undefined) q = q.eq("onboarded", opts.onboarded);
     const { count: n, error } = await q;
     return error ? 0 : n ?? 0;
   };
-  const rows = await Promise.all([...HEARD_FROM.map(async (h) => ({ label: h.label, n: await count(h.id) })), count(null).then((n) => ({ label: "Not asked (joined earlier)", n }))]);
+  const rows = await Promise.all([
+    ...HEARD_FROM.map(async (h) => ({ label: h.label, n: await count(h.id) })),
+    count(null, { before: false, onboarded: true }).then((n) => ({ label: "Finished sign-up, no answer saved", n })),
+    count(null, { before: false, onboarded: false }).then((n) => ({ label: "Didn't finish sign-up", n })),
+    count(null, { before: true }).then((n) => ({ label: "Not asked (joined before 20 Nov)", n })),
+  ]);
   return rows.filter((r) => r.n > 0);
 }
 

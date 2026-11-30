@@ -88,14 +88,15 @@ export function Onboarding({ choices, next, initialName, initialProgramme, initi
 
   function pickHeardFrom(id: HeardFrom) {
     setHeardFrom(id);
-    // Saved on its own and never awaited: a failure here must not stop anyone signing up.
+    // Saved now without waiting (a failure here must not stop anyone signing up), and again with the next
+    // step's checked save (owner, 30 Nov 2026: 9 students finished sign-up with no answer saved).
     fetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ heard_from: id }) }).catch(() => {});
     setTimeout(() => setStep("partner"), 180); // the tap shows before the next step slides in
   }
 
   async function submitPartner() {
     if (!partner) return;
-    if (await save({ study_partner: partner, onboarded: true })) setStep("hello");
+    if (await save({ study_partner: partner, onboarded: true, ...(heardFrom ? { heard_from: heardFrom } : {}) })) setStep("hello");
   }
 
   // Coming from the landing page's "Lock in Finals" (next=/pay): no need to ask which plan.
