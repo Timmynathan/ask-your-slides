@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { BusyLabel } from "@/components/ui/spinner";
-import { isPauEmail, PAU_EMAIL_ERROR } from "@/lib/auth/email";
+import { isPauEmail, looksLikeStudentEmail, PAU_EMAIL_ERROR } from "@/lib/auth/email";
 import { safeNext } from "@/lib/auth/next";
 import { passwordHelpMailto, SUPPORT_EMAIL } from "@/lib/auth/support";
 
@@ -128,6 +128,8 @@ export function SignInForm({
   const [helpEmail, setHelpEmail] = useState<string | null>(null);
   // Remember the email on this browser.
   const [savedEmail, setSavedEmail] = useState("");
+  // An address not shaped like firstname.lastname@pau.edu.ng: asked to check it once before the code goes.
+  const [unusualEmail, setUnusualEmail] = useState<string | null>(null);
   // Rendered in its own Suspense boundary (see QueryReader), so the rest of the form stays prebuilt.
   function applyQuery(q: URLSearchParams) {
     setNext(safeNext(q.get("next")));
@@ -251,6 +253,11 @@ export function SignInForm({
       setError(PAU_EMAIL_ERROR);
       return;
     }
+    if (mode === "signup" && !looksLikeStudentEmail(email) && unusualEmail !== email) {
+      setUnusualEmail(email);
+      return;
+    }
+    setUnusualEmail(null);
     // Open the code box straight away; the send finishes behind it.
     remember(email);
     setSavedEmail(email);
@@ -462,6 +469,31 @@ export function SignInForm({
       {step.kind === "code-email" && !(mode === "signup" && directSignup) && (
         <form onSubmit={(e) => run(e, sendCode)} noValidate>
           {emailField}
+          {unusualEmail && (
+            <div role="alert" className="mt-3 rounded-2xl bg-sunken px-4 py-3 text-sm text-ink">
+              <p>
+                Check your email: PAU emails look like <span className="font-medium">firstname.lastname@pau.edu.ng</span>. Is{" "}
+                <span className="font-medium">{unusualEmail}</span> right?
+              </p>
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUnusualEmail(null);
+                    const el = document.getElementById("email") as HTMLInputElement | null;
+                    el?.focus();
+                    el?.select();
+                  }}
+                  className="rounded-full bg-brand px-4 py-2 font-medium text-brand-ink hover:opacity-90"
+                >
+                  Fix it
+                </button>
+                <button type="submit" disabled={busy} className="rounded-full px-4 py-2 font-medium text-ink ring-1 ring-line-strong hover:bg-sunken">
+                  Yes, send the code
+                </button>
+              </div>
+            </div>
+          )}
           <button type="submit" disabled={busy} className={microsoftSignup ? secondaryButton : button}>
             <BusyLabel
               busy={busy}
@@ -497,6 +529,19 @@ export function SignInForm({
           <button type="submit" disabled={busy} className={button}>
             <BusyLabel busy={busy} label="Continue" busyLabel="Checking…" />
           </button>
+          <DeliveryWatch
+            key={step.email}
+            email={step.email}
+            onFix={() => {
+              clearCodeStep();
+              go({ kind: "code-email" });
+              setTimeout(() => {
+                const el = document.getElementById("email") as HTMLInputElement | null;
+                el?.focus();
+                el?.select();
+              }, 50);
+            }}
+          />
           <ResendCode email={step.email} intent={mode === "reset" ? "reset" : "signup"} />
           <button type="button" onClick={() => { clearCodeStep(); go({ kind: "code-email" }); }} disabled={busy} className={`${link} mt-3 block w-full text-center`}>
             Use a different email
@@ -560,6 +605,50 @@ function QueryReader({ onQuery }: { onQuery(q: URLSearchParams): void }) {
 /** "Send a new code", after a wait: Supabase allows one code a minute per address. Sends to the same address,
  *  so a student never has to retype it (they used "Use a different email" to get a new code, up to 3 times). */
 // 65, not 60: Supabase allows one code a minute per address and refused a press at 59 s (26 Nov 2026).
+// Bounce check (owner, 30 Nov 2026): a typed-wrong address (no full stop, a misspelt name) bounces, and the student
+// waited for a code that could never come. Resend tells /api/email/resend-webhook; this asks every few seconds.
+const DELIVERY_POLL_MS = 5_000;
+const DELIVERY_WATCH_MS = 3 * 60_000;
+function DeliveryWatch({ email, onFix }: { email: string; onFix(): void }) {
+  const [bounced, setBounced] = useState(false);
+  useEffect(() => {
+    const since = Date.now() - 60_000; // a code asked for just before this screen opened counts too
+    const stopAt = Date.now() + DELIVERY_WATCH_MS;
+    let stopped = false;
+    const tick = async () => {
+      if (stopped || Date.now() > stopAt) return;
+      try {
+        const res = await fetch(`/api/auth/otp/delivery?email=${encodeURIComponent(email)}&since=${since}`, { cache: "no-store" });
+        const data = (await res.json()) as { bounced?: boolean };
+        if (data.bounced) {
+          setBounced(true);
+          return;
+        }
+      } catch {
+        // offline for a moment: try again next tick
+      }
+      if (!stopped) timer = setTimeout(tick, DELIVERY_POLL_MS);
+    };
+    let timer = setTimeout(tick, DELIVERY_POLL_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [email]);
+  if (!bounced) return null;
+  return (
+    <div role="alert" className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800">
+      <p>
+        We couldn&apos;t deliver to <span className="font-medium">{email}</span>. That address doesn&apos;t exist at PAU, so no code
+        will arrive. Check the spelling: PAU emails look like <span className="font-medium">firstname.lastname@pau.edu.ng</span>.
+      </p>
+      <button type="button" onClick={onFix} className="mt-3 rounded-full bg-brand px-4 py-2 font-medium text-brand-ink hover:opacity-90">
+        Fix my email
+      </button>
+    </div>
+  );
+}
+
 const RESEND_WAIT_S = 65;
 function ResendCode({ email, intent }: { email: string; intent: "signup" | "reset" }) {
   const [wait, setWait] = useState(RESEND_WAIT_S);

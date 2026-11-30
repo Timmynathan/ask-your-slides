@@ -11,6 +11,12 @@ export function isPauEmail(raw: unknown): boolean {
   return PAU_EMAIL.test(normalizeEmail(raw));
 }
 
+/** Student addresses are firstname.lastname@pau.edu.ng (owner, 30 Nov 2026: addresses typed without the full
+ *  stop bounced, and the students thought the code never came). Only a prompt to check: a few real ones differ. */
+export function looksLikeStudentEmail(raw: unknown): boolean {
+  return normalizeEmail(raw).split("@")[0].includes(".");
+}
+
 export function isOtpCode(raw: unknown): raw is string {
   return typeof raw === "string" && /^\d{6,10}$/.test(raw.trim());
 }

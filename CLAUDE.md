@@ -73,6 +73,11 @@ Read this first, then PRD.md (source of truth for behaviour) and `git log -20`.
   7 days, Finals first, never to email_updates = false. Sign-in codes use the Supabase Send Email hook
   (/api/auth/email-hook, SEND_EMAIL_HOOK_SECRET). New slides are queued by ingest.py; past questions from /admin/emails.
 
+- Typed-wrong emails (30 Nov 2026): codes bounced for addresses typed without the full stop or misspelt, and students
+  thought the app was broken. Sign-up asks once to check an address not shaped firstname.lastname@pau.edu.ng; Resend's
+  webhook (email.bounced/email.suppressed → /api/email/resend-webhook, RESEND_WEBHOOK_SECRET) fills email_bounces,
+  and the code screen polls /api/auth/otp/delivery and says the address doesn't exist. Codes: 91% entered, median <1 min.
+
 - Student feedback (25 Nov 2026, Alheri + Barakah, ISMS): background on cases, laws, people and events is looked
   up on the web when a small model call decides the question needs it (no word lists: owner frowns on text
   matching; a tool the bot could call was never called by Haiku). lib/agent/background-research.ts: decideLookup
