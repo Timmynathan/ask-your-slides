@@ -73,6 +73,13 @@ Read this first, then PRD.md (source of truth for behaviour) and `git log -20`.
   7 days, Finals first, never to email_updates = false. Sign-in codes use the Supabase Send Email hook
   (/api/auth/email-hook, SEND_EMAIL_HOOK_SECRET). New slides are queued by ingest.py; past questions from /admin/emails.
 
+- Answer review 30 Nov 2026 (103 answers, report in scratchpad evals4): Dr. Musa's voice no longer claims what examiners
+  look for or calls himself a lecturer; the turn reminder bans exam claims and partner-as-lecturer; photographed papers are
+  answered when the decision call says so (paper: true; "What are the answers" got "I can't give you the answer key");
+  marking a reply to the bot's own question thinks briefly first; whole-course teaching goes topic by topic with "keep
+  going"; decks over 40 slides stop at 40 with "keep going"; practice: one <answer> per question, "objective" = MCQ, new
+  questions when asked again; CHM107 calculation_heavy. Cases added to evals/behaviour (photo + partner fields).
+
 - Typed-wrong emails (30 Nov 2026): codes bounced for addresses typed without the full stop or misspelt, and students
   thought the app was broken. Sign-up asks once to check an address not shaped firstname.lastname@pau.edu.ng; Resend's
   webhook (email.bounced/email.suppressed → /api/email/resend-webhook, RESEND_WEBHOOK_SECRET) fills email_bounces,

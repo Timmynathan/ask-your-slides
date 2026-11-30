@@ -37,7 +37,9 @@ Also answer no when the student asks the tutor to write a piece of work for them
 
 3. make: is the student asking the tutor to produce study material from the lecture or course, rather than asking about its content? Questions of any kind (fill-in-the-gap, multiple choice, true/false, practice, exam-style, a quiz), flashcards, notes, an outline or a table, or a sample piece of writing in a form the course teaches (a report, letter, memo, press release), in any wording or English ("set fill in the blank questions from this", "drop some MCQs", "give me questions on this topic", "make flashcards", "write a report using these structures", "an actual report with actual information"). No for questions about what something is or means, and for answering a question the tutor asked.
 
-Reply with JSON only: {"wellbeing": true or false, "lookup": true or false, "make": true or false, "about": "what the student is asking about, in their own terms, or empty"}. In "about", never add names or examples the student and the previous reply didn't mention: for "the important cases", write "the important cases in this lecture's slides".`;
+4. paper: only when the student attached photos: are they asking you to answer the questions in them (a test, past paper, CA, assignment or worksheet), in any wording ("what are the answers", "solve this", "do these for me", "answers pls")? No when there are no photos, or when they ask about one point or want a photo explained.
+
+Reply with JSON only: {"wellbeing": true or false, "lookup": true or false, "make": true or false, "paper": true or false, "about": "what the student is asking about, in their own terms, or empty"}. In "about", never add names or examples the student and the previous reply didn't mention: for "the important cases", write "the important cases in this lecture's slides".`;
 
 export interface LookupDecision {
   /** The student may be in danger or serious distress (prompt rule 18; owner, 25 Nov 2026). */
@@ -45,11 +47,13 @@ export interface LookupDecision {
   lookup: boolean;
   /** The student wants something made from the lecture (questions, flashcards, notes), not a question answered (owner, 26 Nov 2026: Oma's "set fill in the blank questions from this" was searched for as content). */
   make: boolean;
+  /** Photos of a paper whose questions the student wants answered (owner's review, 30 Nov 2026: "What are the answers" with an ECO205 CA photo got "I can't give you the answer key"). */
+  paper: boolean;
   about: string;
   cost: number;
 }
 
-export async function decideLookup(message: string, previousAnswer: string | null, lecture: string | null, course: string, abortSignal?: AbortSignal): Promise<LookupDecision> {
+export async function decideLookup(message: string, previousAnswer: string | null, lecture: string | null, course: string, abortSignal?: AbortSignal, photos = 0): Promise<LookupDecision> {
   try {
     const { text, usage } = await generateText({
       model: anthropic(MODEL),
@@ -57,17 +61,17 @@ export async function decideLookup(message: string, previousAnswer: string | nul
       messages: [
         {
           role: "user",
-          content: `Course: ${course}${lecture ? `\nLecture: ${lecture}` : ""}${previousAnswer ? `\n\nThe previous reply (start):\n${previousAnswer.slice(0, 1500)}` : ""}\n\nThe student's latest message:\n${message.slice(0, 1500)}`,
+          content: `Course: ${course}${lecture ? `\nLecture: ${lecture}` : ""}${previousAnswer ? `\n\nThe previous reply (start):\n${previousAnswer.slice(0, 1500)}` : ""}\n\nThe student's latest message${photos ? ` (with ${photos} photo${photos > 1 ? "s" : ""} attached)` : " (no photos)"}:\n${message.slice(0, 1500)}`,
         },
       ],
-      maxOutputTokens: 90,
+      maxOutputTokens: 110,
       abortSignal: abortSignal ? AbortSignal.any([abortSignal, AbortSignal.timeout(DECIDE_TIMEOUT_MS)]) : AbortSignal.timeout(DECIDE_TIMEOUT_MS),
       providerOptions: { anthropic: { thinking: { type: "disabled" } } },
     });
-    const json = JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as { wellbeing?: unknown; lookup?: unknown; make?: unknown; about?: unknown };
-    return { wellbeing: json.wellbeing === true, lookup: json.lookup === true, make: json.make === true, about: typeof json.about === "string" ? json.about.slice(0, 200) : "", cost: cost(usage) };
+    const json = JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as { wellbeing?: unknown; lookup?: unknown; make?: unknown; paper?: unknown; about?: unknown };
+    return { wellbeing: json.wellbeing === true, lookup: json.lookup === true, make: json.make === true, paper: photos > 0 && json.paper === true, about: typeof json.about === "string" ? json.about.slice(0, 200) : "", cost: cost(usage) };
   } catch {
-    return { wellbeing: false, lookup: false, make: false, about: "", cost: 0 };
+    return { wellbeing: false, lookup: false, make: false, paper: false, about: "", cost: 0 };
   }
 }
 

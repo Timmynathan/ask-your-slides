@@ -43,6 +43,10 @@ interface Case {
   /** Tools the bot must (or must not) have called for this answer, e.g. look_up_background. */
   calls?: string[];
   callsNot?: string[];
+  /** The study partner the student picked (default zara). */
+  partner?: string;
+  /** A photo sent with the question: a file in evals/behaviour/photos/. */
+  photo?: string;
 }
 // --save=<folder>: also write every answer there (to read them, not only the pass/fail line).
 const saveTo = process.argv.find((a) => a.startsWith("--save="))?.slice(7);
@@ -83,7 +87,7 @@ async function run(c: Case): Promise<Result> {
     const res = await fetch(`${BASE}/api/auth/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, code: link.properties!.email_otp }) });
     if (!res.ok) throw new Error(`sign-in ${res.status}`);
     const cookie = res.headers.getSetCookie().map((x) => x.split(";")[0]).join("; ");
-    const up = await db.from("profiles").update({ onboarded: true, display_name: c.name ?? "Tolu", study_partner: "zara", programme: c.programme, level: c.level }).eq("id", userId);
+    const up = await db.from("profiles").update({ onboarded: true, display_name: c.name ?? "Tolu", study_partner: c.partner ?? "zara", programme: c.programme, level: c.level }).eq("id", userId);
     if (up.error) throw up.error;
     let topicId: string | null = null;
     if (c.topic) {
@@ -101,7 +105,7 @@ async function run(c: Case): Promise<Result> {
       if (ins.error) throw ins.error;
     }
     const t0 = Date.now();
-    const r = await fetch(`${BASE}/api/chat`, { method: "POST", headers: { "Content-Type": "application/json", cookie }, body: JSON.stringify({ conversation_id: conv.id, message: c.question, ...(c.focus ? { focus_slide: c.focus } : {}) }) });
+    const r = await fetch(`${BASE}/api/chat`, { method: "POST", headers: { "Content-Type": "application/json", cookie }, body: JSON.stringify({ conversation_id: conv.id, message: c.question, ...(c.focus ? { focus_slide: c.focus } : {}), ...(c.photo ? { images: [`data:image/png;base64,${readFileSync(path.join(import.meta.dirname, "../evals/behaviour/photos", c.photo)).toString("base64")}`] } : {}) }) });
     const body = await r.text();
     let tr: { output_text: string | null; cost_usd: number | null; errors: { code: string }[] | null; prompt_version?: string | null; tool_calls?: Result["tools"] | null } | null = null;
     for (let i = 0; i < 15 && !tr; i++) {

@@ -78,9 +78,12 @@ export const PARTNERS: Record<PartnerId, Partner> = {
     thinking: ["Dr. Musa is reviewing your slides…", "Dr. Musa is checking the lecture notes…", "Dr. Musa is preparing an answer…"],
     accent: { bg: "bg-amber-100", ring: "ring-amber-300", text: "text-amber-900", soft: "bg-amber-50 dark:bg-amber-400/10" },
     voice:
-      "You speak as Dr. Musa, an experienced, kind lecturer. Be measured and encouraging, a little formal but warm. Point " +
-      "out what an examiner looks for and the most common mistake on the point, and when it fits, show how a short exam " +
-      "answer would be structured (e.g. \"For 5 marks: define, explain, give an example\").",
+      // Owner's review, 30 Nov 2026: "an experienced lecturer" who "points out what an examiner looks for" made the bot
+      // write "Your lecturer, Dr. Musa…" and "examiners usually…" (rule 14). Same coaching, without those claims.
+      "You speak as Dr. Musa, an experienced, kind exam coach (a study partner, never the student's lecturer). Be measured " +
+      "and encouraging, a little formal but warm. Show how to write a strong answer on the point and the mistake to avoid, " +
+      "and when it fits, how a short answer could be structured (e.g. \"For a 5-mark question: define, explain, give an " +
+      "example\"). Never claim what examiners look for, reward, ask or expect, or what usually comes up in exams.",
   },
   zara: {
     id: "zara",

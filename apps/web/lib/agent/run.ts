@@ -884,10 +884,11 @@ export async function runChatTurn(turn: ChatTurn) {
     : null;
   // A photographed paper to answer (owner's review, 22 Nov 2026: six ILAC questions, one skipped as
   // "I can take that next", two parts out of the asked structure, answered out of order).
-  const paperAsked = !!turn.images?.length && PAPER_WORDS.test(turn.userMessage);
-  const paperNote = paperAsked
-    ? "The photos are a paper of questions to answer. Answer every question on it, in the paper's order and numbered as on the paper, and every part of each question. Use the structure the student asked for (for example Issue, Law, Application, Conclusion) for every question and every part. Never skip or postpone a question because the slides say little about it: answer from the slides where they help and teach the rest in <general>. If the paper is long, keep each answer tighter rather than leaving any out. Start directly with the first question (no opening about the slides, the photos or how you will answer), and don't comment on the handwriting, the photos or how much the slides cover."
-    : null;
+  // The words catch the clear cases before the first search; the decision call (below) catches the rest
+  // ("What are the answers" with a CA photo; owner's review, 30 Nov 2026).
+  const paperWords = !!turn.images?.length && PAPER_WORDS.test(turn.userMessage);
+  const PAPER_NOTE =
+    "The photos are a paper of questions to answer. Answer every question on it, in the paper's order and numbered as on the paper, and every part of each question. Use the structure the student asked for (for example Issue, Law, Application, Conclusion) for every question and every part. Never skip or postpone a question because the slides say little about it: answer from the slides where they help and teach the rest in <general>. If the paper is long, keep each answer tighter rather than leaving any out. Write the answers yourself: never say you can't give the answers or an answer key, or that the slides have no model answer, and never give notes to build an answer from instead. Start directly with the first question (no opening about the slides, the photos or how you will answer), and don't comment on the handwriting, the photos or how much the slides cover.";
   // Asked to see it rather than read it (owner, 22 Nov 2026): a turn note, which the model follows far
   // more reliably than the diagrams rule alone (the replay check: 1 of 3 drew from the rule by itself). "Explain
   // the diagram" alone means the slide's own diagram, which the page shows under the answer.
@@ -912,6 +913,10 @@ export async function runChatTurn(turn: ChatTurn) {
     : answering
     ? `Your previous message ended with this question to the student: "${lastQuestion(previous!) ?? ""}". Their new message may be their answer to it. If it answers your question, mark it first (right, partly right or wrong, and why, citing the slide with the answer), then continue. If you had offered something ("Want me to…?"), a yes means do it now. If it doesn't answer the question, respond to what they actually said, and never say or imply that they answered.`
     : null;
+  // Marking a reply to the bot's own question (owner's review, 30 Nov 2026: "b", the right option, got "Not
+  // quite: one leopard is exactly what an observation is"): the verdict was written before the comparison.
+  // The same short think as maths, so it decides first.
+  const thinkMark = !!picked || answering;
   // Follow-ups ("5", "b", a quiz answer, "explain that again"): the slides the previous answer
   // cited are read again, so the model can check the student's answer against them and its
   // citations stay valid (they used to be stripped as citation_invalid, and the model said it
@@ -928,7 +933,7 @@ export async function runChatTurn(turn: ChatTurn) {
   // The same call says whether the student may be in danger or serious distress (prompt rule 18): it runs for
   // every new message, even a short reply or small talk, since a crisis can come at any point in a chat.
   const decision = !continuing && !picked
-    ? decideLookup(turn.userMessage, previous ?? null, turn.topicTitle ?? null, turn.courseTitle, turn.abortSignal)
+    ? decideLookup(turn.userMessage, previous ?? null, turn.topicTitle ?? null, turn.courseTitle, turn.abortSignal, turn.images?.length ?? 0)
     : null;
   const logStart = ctx.toolLog.length;
   const outputs = await Promise.all(preCalls.map((c) => c.tool.run(ctx, c.input as never)));
@@ -951,7 +956,7 @@ export async function runChatTurn(turn: ChatTurn) {
   const shortUnclearNote = shortUnclear
     ? "The student's short message matched nothing in the slides. If it is a greeting or small talk (in any language or slang), reply in one or two warm sentences and ask what they'd like to study in this course, with no slides, citations or <general> block. If it is a real question or topic, answer it as usual."
     : null;
-  if (!longAnswer && !summaryAsked && !memoryAids && !paperAsked && !chitChat && !shortUnclear) {
+  if (!longAnswer && !summaryAsked && !memoryAids && !paperWords && !chitChat && !shortUnclear) {
     const found = ctx.toolLog.find((t) => t.name === "search_slides")?.slide_keys ?? [];
     const look = focus && turn.focusSlide
       ? [turn.focusSlide]
@@ -993,6 +998,8 @@ export async function runChatTurn(turn: ChatTurn) {
   // fill-in-the-blank content").
   const decided = decision ? await decision : null;
   const makeTurn = !!decided?.make && !decided.wellbeing;
+  const paperAsked = paperWords || (!!decided?.paper && !decided.wellbeing);
+  const paperNote = paperAsked ? PAPER_NOTE : null;
   const firstSearch = ctx.toolLog.find((t) => t.name === "search_slides");
   const sims = ((firstSearch?.detail as { similarities?: number[] } | undefined)?.similarities ?? []) as number[];
   let lookAgainNote: string | null = null;
@@ -1137,7 +1144,7 @@ export async function runChatTurn(turn: ChatTurn) {
     providerOptions: {
       // Grounded answers from retrieved slides: thinking adds latency before the first word
       // (PRD target: p95 time to first token <= 3 s). Allowed on Haiku 5.5 at effort <= high.
-      anthropic: thinkMaths ? { thinking: { type: "adaptive" }, effort: "low" } : { thinking: { type: "disabled" } },
+      anthropic: thinkMaths || thinkMark ? { thinking: { type: "adaptive" }, effort: "low" } : { thinking: { type: "disabled" } },
     },
     abortSignal: turn.abortSignal,
     experimental_transform: citationTransform,
