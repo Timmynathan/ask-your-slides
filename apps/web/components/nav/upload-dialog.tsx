@@ -69,7 +69,7 @@ export function UploadDialog({ courses, defaultCourseId, onClose, onDone }: { co
     }
   }
 
-  const field = "h-12 w-full rounded-xl border border-line-strong bg-white px-4 text-[15px] text-ink outline-none transition focus:border-brand focus:ring-4 focus:ring-pau-200";
+  const field = "h-12 w-full rounded-xl border border-line-strong bg-card px-4 text-[15px] text-ink outline-none transition focus:border-brand focus:ring-4 focus:ring-pau-200";
   const label = "mb-1.5 block text-[13px] font-medium text-ink";
   const removeFile = (i: number) => setFiles((f) => f.filter((_, j) => j !== i));
   const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);

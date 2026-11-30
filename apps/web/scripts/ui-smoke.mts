@@ -151,6 +151,16 @@ async function main() {
       const card = await dp.evaluate(() => getComputedStyle(document.body).backgroundColor);
       check(card === "rgb(255, 255, 255)", "sign-in is light in dark mode too", card);
       await dctx.close();
+      // A student who chose Dark in Settings: the landing page and sign-in still stay light.
+      const tctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      await tctx.addInitScript(() => localStorage.setItem("ays-theme", "dark"));
+      const tp = await tctx.newPage();
+      for (const route of ["/", "/sign-in"]) {
+        await tp.goto(`${BASE}${route}`);
+        const dark = await tp.evaluate(() => document.documentElement.classList.contains("dark"));
+        check(!dark, `${route} stays light when the student chose dark mode`);
+      }
+      await tctx.close();
     }
     // Features deck: tabs bring a card forward; dragging the front card shows the next tab's card.
     {

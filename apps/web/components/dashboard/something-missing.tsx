@@ -87,7 +87,7 @@ function MissingDialog({ onClose }: { onClose(): void }) {
               autoFocus
               placeholder="e.g. a course code and title"
               aria-label="What's missing"
-              className="mt-4 w-full rounded-xl border border-line-strong bg-white px-4 py-3 text-[15px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-pau-200"
+              className="mt-4 w-full rounded-xl border border-line-strong bg-card px-4 py-3 text-[15px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-pau-200"
             />
             {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
             <button

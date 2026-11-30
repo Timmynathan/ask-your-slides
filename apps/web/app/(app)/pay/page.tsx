@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
 import { FinalsWatcher } from "@/components/plans/finals-watcher";
 import { PayForm } from "@/components/plans/pay-form";
+import { ThemeSync } from "@/components/ui/theme-sync";
 import { requireUser } from "@/lib/auth/session";
 import { PLAN_END_DATE, TIME_ZONE } from "@/lib/plans/config";
 import { planState } from "@/lib/plans/entitlement";
@@ -96,8 +97,11 @@ function Notice({ title, children }: { title: string; children?: React.ReactNode
 
 export default function PayPage() {
   return (
-    <Suspense fallback={<div className="min-h-dvh bg-page" />}>
-      <Loaded />
-    </Suspense>
+    <>
+      <ThemeSync />
+      <Suspense fallback={<div className="min-h-dvh bg-page" />}>
+        <Loaded />
+      </Suspense>
+    </>
   );
 }

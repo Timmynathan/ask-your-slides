@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { AppShell } from "@/components/nav/app-shell";
 import { DeviceBeacon } from "@/components/nav/device-beacon";
 import { FinalsWatcher } from "@/components/plans/finals-watcher";
+import { ThemeSync } from "@/components/ui/theme-sync";
 import { ShellSkeleton } from "@/components/nav/shell-skeleton";
 import { requireUser } from "@/lib/auth/session";
 import { shellData } from "@/lib/nav/shell-data";
@@ -23,8 +24,11 @@ async function Shell({ children }: { children: ReactNode }) {
 
 export default function ShellLayout({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<ShellSkeleton />}>
-      <Shell>{children}</Shell>
-    </Suspense>
+    <>
+      <ThemeSync />
+      <Suspense fallback={<ShellSkeleton />}>
+        <Shell>{children}</Shell>
+      </Suspense>
+    </>
   );
 }

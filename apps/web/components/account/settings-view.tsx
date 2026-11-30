@@ -6,6 +6,7 @@ import { DeleteAccountDialog } from "@/components/ui/delete-account-dialog";
 import { SignOutButton } from "@/components/ui/sign-out-button";
 import { UpgradeButton } from "@/components/plans/upgrade-dialog";
 import type { PlanId } from "@/lib/plans/config";
+import { Appearance } from "./appearance";
 import { PageFrame } from "./page-frame";
 import type { ShellData } from "@/lib/nav/shell-data";
 
@@ -55,7 +56,7 @@ export function SettingsView({ email, plan, onLeaderboard, emailUpdates }: { ema
             <p className="text-[14px] text-muted">{plan.id === "finals" && plan.endsAt ? `Active until ${plan.endsAt}` : "A few questions a day on each course"}</p>
           </div>
           {plan.id === "free" ? (
-            <UpgradeButton className="rounded-full bg-[#BBEEF0] px-5 py-2.5 text-[14.5px] font-semibold text-brand ring-1 ring-[#8fdde1] transition hover:bg-[#a5e7ea]">
+            <UpgradeButton className="rounded-full bg-aqua px-5 py-2.5 text-[14.5px] font-semibold text-brand ring-1 ring-aqua-ring transition hover:bg-aqua-hover">
               Upgrade
             </UpgradeButton>
           ) : (
@@ -65,6 +66,8 @@ export function SettingsView({ email, plan, onLeaderboard, emailUpdates }: { ema
           )}
         </div>
       </section>
+
+      <Appearance className={card} />
 
       <section className={card}>
         <h2 className="text-[13px] font-medium uppercase tracking-wide text-muted">Leaderboard</h2>

@@ -50,7 +50,7 @@ export function ProfileForm({
   }
 
   const label = "block text-sm font-medium text-ink";
-  const field = "mt-1.5 w-full rounded-xl border border-line-strong bg-white px-4 py-3 text-[15px] text-ink outline-none focus:border-brand focus:ring-4 focus:ring-pau-200";
+  const field = "mt-1.5 w-full rounded-xl border border-line-strong bg-card px-4 py-3 text-[15px] text-ink outline-none focus:border-brand focus:ring-4 focus:ring-pau-200";
   return (
     <PageFrame title="Your profile">
       <div className="mt-6 space-y-6 rounded-[22px] bg-card p-6 ring-1 ring-line">
@@ -79,7 +79,7 @@ export function ProfileForm({
                 role="radio"
                 aria-checked={partner === id}
                 onClick={() => setPartner(id)}
-                className={`flex flex-col items-center gap-1.5 rounded-2xl bg-white px-2 py-3 transition ${partner === id ? `ring-[3px] ${PARTNERS[id].accent.ring}` : "ring-1 ring-line hover:ring-line-strong"}`}
+                className={`flex flex-col items-center gap-1.5 rounded-2xl bg-card px-2 py-3 transition ${partner === id ? `ring-[3px] ${PARTNERS[id].accent.ring}` : "ring-1 ring-line hover:ring-line-strong"}`}
               >
                 <Mascot partner={id} size={56} animated={false} mood={partner === id ? "happy" : "idle"} />
                 <span className="text-[14px] font-medium text-ink">{PARTNERS[id].name}</span>

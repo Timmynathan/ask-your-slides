@@ -63,7 +63,8 @@ export function Diagram({ code }: { code: string }) {
 
   if (svg) {
     return (
-      <figure className="my-4 overflow-x-auto rounded-2xl bg-card p-4 ring-1 ring-line">
+      <figure className="my-4 overflow-x-auto rounded-2xl bg-card p-4 ring-1 ring-line dark:bg-white">
+        {/* Drawn in light colours: a white card in dark mode too, like the slides. */}
         {/* Mermaid's own output, sanitised (securityLevel strict). */}
         {/* Full width so Mermaid's svg (width 100%, max-width its natural size) keeps its size. */}
         <div className="w-full [&_svg]:mx-auto [&_svg]:block [&_svg]:h-auto" dangerouslySetInnerHTML={{ __html: svg }} />

@@ -52,12 +52,12 @@ export function EncourageCard({ name, examsInDays, onFinals }: { name: string | 
 
   return (
     <div
-      className="relative overflow-hidden rounded-3xl bg-[#BBEEF0] p-6 text-brand"
+      className="relative overflow-hidden rounded-3xl bg-aqua p-6 text-brand"
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
     >
       {/* Soft light drifting behind the words. */}
-      <span aria-hidden className="encourage-glow pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/40 blur-2xl" />
+      <span aria-hidden className="encourage-glow pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/40 blur-2xl dark:bg-white/5" />
       <p className="relative flex items-center gap-2 text-[12.5px] font-semibold uppercase tracking-wide text-brand/70">
         <Sparkles size={16} absoluteStrokeWidth strokeWidth={1.6} className="encourage-twinkle" aria-hidden />
         {onFinals ? "Finals mode" : "Today's boost"}

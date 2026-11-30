@@ -26,7 +26,48 @@
   --pau-50: #f3f5fc;
   --pau-100: #e6e9f7;
   --pau-200: #c8cdec;
+  /* Bright aqua for Upgrade and the encouragement cards (text on it is --brand). */
+  --aqua: #bbeef0;
+  --aqua-hover: #a5e7ea;
+  --aqua-ring: #8fdde1;
 }
+/* Dark mode (owner, 30 Nov 2026, a student asked for it): a choice in Settings, light by default, and only
+   inside the signed-in app; the landing page and sign-in stay light. lib/theme.ts sets .dark on <html>. */
+.dark {
+  color-scheme: dark;
+  --page: #12151f;
+  --card: #181c28;
+  --tint: #151926;
+  --sunken: #222839;
+  --line: #2a3144;
+  --line-strong: #3a4359;
+  --ink: #f5f6f8;
+  --muted: #a3abba;
+  --brand: #5ea3ed; /* the lighter PAU blue reads better on dark */
+  --brand-ink: #0d1424;
+  --navy: #1b2670;
+  --navy-hover: #233190;
+  --pau-50: #1a2042;
+  --pau-100: #232c56;
+  --pau-200: #34417c;
+  --aqua: #173a42;
+  --aqua-hover: #1d4852;
+  --aqua-ring: #2b6470;
+}
+.dark .type-menu {
+  color: var(--ink);
+}
+/* Status colours in dark mode: pale chips become soft tints and their dark text turns light, so warnings,
+   errors and "done" notes stay readable without a dark: variant on every one. */
+.dark .bg-red-50, .dark .bg-rose-50 { background-color: rgb(239 68 68 / 0.14); }
+.dark .bg-amber-50, .dark .bg-amber-100 { background-color: rgb(245 158 11 / 0.14); }
+.dark .bg-emerald-50 { background-color: rgb(16 185 129 / 0.14); }
+.dark .bg-sky-50, .dark .bg-sky-100 { background-color: rgb(14 165 233 / 0.14); }
+.dark .text-red-600, .dark .text-red-700, .dark .text-red-800, .dark .text-rose-700, .dark .text-rose-800, .dark .text-rose-900 { color: #fca5a5; }
+.dark .text-amber-700, .dark .text-amber-800, .dark .text-amber-900 { color: #fcd34d; }
+.dark .text-emerald-700, .dark .text-emerald-800 { color: #6ee7b7; }
+.dark .text-sky-800 { color: #7dd3fc; }
+.dark .ring-amber-200 { --tw-ring-color: rgb(245 158 11 / 0.35); }
 
 @theme inline {
   --color-page: var(--page);
@@ -42,6 +83,9 @@
   --color-navy: var(--navy);
   --color-navy-hover: var(--navy-hover);
   /* PAU navy scale around #0E1664 (tints for highlights, #5EA3ED as the bright accent) */
+  --color-aqua: var(--aqua);
+  --color-aqua-hover: var(--aqua-hover);
+  --color-aqua-ring: var(--aqua-ring);
   --color-pau-50: var(--pau-50);
   --color-pau-100: var(--pau-100);
   --color-pau-200: var(--pau-200);

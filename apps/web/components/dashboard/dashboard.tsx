@@ -168,13 +168,13 @@ export function Dashboard({ courses, user, partner: initialPartner, onFinals, la
               href="/pricing"
               title="You're on Finals"
               aria-label="You're on Finals"
-              className="grid h-10 w-10 place-items-center rounded-full bg-[#BBEEF0] text-brand ring-1 ring-[#8fdde1] transition hover:bg-[#a5e7ea] active:scale-95"
+              className="grid h-10 w-10 place-items-center rounded-full bg-aqua text-brand ring-1 ring-aqua-ring transition hover:bg-aqua-hover active:scale-95"
             >
               <Crown size={19} absoluteStrokeWidth strokeWidth={1.6} aria-hidden />
             </Link>
           ) : (
             <UpgradeButton
-              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#BBEEF0] px-3.5 text-[14px] font-semibold text-brand shadow-sm ring-1 ring-[#8fdde1] transition hover:bg-[#a5e7ea] active:scale-95"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-aqua px-3.5 text-[14px] font-semibold text-brand shadow-sm ring-1 ring-aqua-ring transition hover:bg-aqua-hover active:scale-95"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z" />

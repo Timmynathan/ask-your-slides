@@ -45,7 +45,7 @@ async function Loaded() {
       <main className="mx-auto max-w-6xl px-4 pb-20 pt-6 sm:px-5">
         {daysToExams > 0 && (
           <div className="mb-8 text-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#BBEEF0] px-3 py-1 text-[13px] font-medium text-brand">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-aqua px-3 py-1 text-[13px] font-medium text-brand">
               <CalendarDays size={15} absoluteStrokeWidth strokeWidth={1.6} aria-hidden />
               Exams start {longDate.format(EXAMS_START)} · {daysToExams} {daysToExams === 1 ? "day" : "days"} to go
             </span>

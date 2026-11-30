@@ -78,7 +78,7 @@ export function FeedbackDialog({ onClose }: { onClose(): void }) {
                 autoFocus
                 placeholder="Please explain in detail the feedback or issue you are having"
                 aria-label="Your feedback"
-                className="w-full resize-y rounded-xl border border-line-strong bg-white px-4 py-3 text-[15px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-pau-200"
+                className="w-full resize-y rounded-xl border border-line-strong bg-card px-4 py-3 text-[15px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-pau-200"
               />
               <div className="mt-3 flex justify-end gap-2">
                 <button type="button" aria-pressed={sentiment === "good"} onClick={() => setSentiment(sentiment === "good" ? null : "good")} className={pill(sentiment === "good")}>

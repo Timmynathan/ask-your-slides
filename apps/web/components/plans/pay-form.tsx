@@ -296,7 +296,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   return (
     <section className="rounded-[25px] bg-card p-6 ring-1 ring-line sm:p-7" aria-labelledby={`pay-step-${n}`}>
       <h2 id={`pay-step-${n}`} className="flex items-center gap-3 font-heading text-lg font-semibold text-ink">
-        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-pau-100 text-sm text-pau-800" aria-hidden="true">
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-pau-100 text-sm text-pau-800 dark:text-ink" aria-hidden="true">
           {n}
         </span>
         {title}

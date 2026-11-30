@@ -98,7 +98,7 @@ async function Loaded({ searchParams }: { searchParams: Promise<{ tab?: string }
   );
 }
 
-const MEDAL = ["bg-amber-200 text-amber-900", "bg-pau-400 text-white", "bg-[#ecdcfb] text-[#5b3a86]"];
+const MEDAL = ["bg-amber-200 text-[#78350f]", "bg-pau-400 text-white", "bg-[#ecdcfb] text-[#5b3a86]"];
 
 function Podium({ row, first, me, programme, days }: { row: BoardRow & { rank: number }; first: boolean; me: boolean; programme: string; days: number }) {
   return (

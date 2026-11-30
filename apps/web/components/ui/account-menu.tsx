@@ -7,7 +7,8 @@
 // workspace and the admin page.
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
-import { CircleHelp, CreditCard, PencilLine, Settings, UserRound, type LucideIcon } from "lucide-react";
+import { CircleHelp, CreditCard, Moon, PencilLine, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
+import { isDark, readTheme, saveTheme } from "@/lib/theme";
 import { FeedbackDialog } from "@/components/nav/feedback-dialog";
 import { WHATSAPP_NUMBER } from "@/lib/plans/config";
 import { useClickAway } from "@/lib/ui/use-click-away";
@@ -51,6 +52,9 @@ export function AccountMenu({ user, side = false, menuClassName }: { user: { ema
   useClickAway(root, open, () => setOpen(false));
   const name = user.displayName ?? user.email;
   const close = () => setOpen(false);
+  // One tap between light and dark (Settings also offers "Match my device").
+  // Read only while the menu is open (never on the server: it starts closed).
+  const dark = open && isDark(readTheme());
   return (
     <div ref={root} className="relative">
       <button
@@ -74,6 +78,15 @@ export function AccountMenu({ user, side = false, menuClassName }: { user: { ema
               icon={Settings}
             >
               Settings
+            </Row>
+            <Row
+              onClick={() => {
+                saveTheme(dark ? "light" : "dark");
+                close();
+              }}
+              icon={dark ? Sun : Moon}
+            >
+              {dark ? "Light mode" : "Dark mode"}
             </Row>
             <Row
               onClick={() => {

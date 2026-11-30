@@ -73,7 +73,7 @@ export function RecentLectures({ lectures }: { lectures: RecentLecture[] }) {
 // bottom of the right-hand column, under the progress cards (owner, 22 Nov 2026).
 export function UpgradeCard({ freePast = false }: { /** Past questions are already free in this programme. */ freePast?: boolean }) {
   return (
-    <div className="rounded-3xl bg-[#BBEEF0] p-6 text-brand">
+    <div className="rounded-3xl bg-aqua p-6 text-brand">
       <h2 className="flex items-center gap-2.5 font-heading text-[21px] font-normal">
         <CircleArrowUp {...icon} size={22} />
         Upgrade to Finals
