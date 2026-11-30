@@ -1,6 +1,6 @@
 "use client";
 
-// "My courses": every course as a card (or a row in list view), like a notebook library. A card
+// "My courses": every course as a card (the list view was removed, owner 30 Nov 2026), like a notebook library. A card
 // opens the course's study workspace. Tabs (all / recently studied), search, sort, and a grid/list
 // toggle (remembered per browser). The course list is data: new courses and departments just appear.
 import Link from "next/link";
@@ -20,6 +20,7 @@ import { HoverLink } from "@/components/ui/hover-link";
 import { UpgradeButton } from "@/components/plans/upgrade-dialog";
 import { PartnerSwitch } from "@/components/study/partner-switch";
 import { AccountMenu } from "@/components/ui/account-menu";
+import { ThemeButton } from "@/components/ui/theme-button";
 import type { PartnerId } from "@/lib/partners";
 import { CourseIcon } from "./course-icon";
 import { EnrollDialog, prefetchEnrollments } from "./enroll-dialog";
@@ -51,14 +52,12 @@ export interface DashboardCourse {
 }
 
 type Tab = "all" | "recent";
-type View = "grid" | "list";
 type Sort = "course" | "recent" | "az";
 const SORTS: { id: Sort; label: string }[] = [
   { id: "course", label: "Course order" },
   { id: "recent", label: "Recently studied" },
   { id: "az", label: "A to Z" },
 ];
-const VIEW_KEY = "ays:dashboard-view";
 
 interface Props {
   courses: DashboardCourse[];
@@ -84,31 +83,12 @@ export function Dashboard({ courses, user, partner: initialPartner, onFinals, la
   const [pickingPartner, setPickingPartner] = useState(false);
   const [tab, setTab] = useState<Tab>("all");
   const [sort, setSort] = useState<Sort>("course");
-  const [view, setView] = useState<View>("grid");
   const [enrolling, setEnrolling] = useState(false);
   // "Add a course" opens with its list already loaded: fetched quietly a moment after the page.
   useEffect(() => {
     const t = setTimeout(() => void prefetchEnrollments().catch(() => {}), 1200);
     return () => clearTimeout(t);
   }, []);
-
-  // Remembered view, read after hydration so server and browser first render the same thing.
-  useEffect(() => {
-    let saved: string | null = null;
-    try {
-      saved = localStorage.getItem(VIEW_KEY);
-    } catch {}
-    if (saved === "list") {
-      const id = setTimeout(() => setView("list"), 0);
-      return () => clearTimeout(id);
-    }
-  }, []);
-  const chooseView = (v: View) => {
-    setView(v);
-    try {
-      localStorage.setItem(VIEW_KEY, v);
-    } catch {}
-  };
 
   const shown = useMemo(() => {
     const list = courses.filter((c) => tab === "all" || c.chats > 0);
@@ -128,9 +108,9 @@ export function Dashboard({ courses, user, partner: initialPartner, onFinals, la
     <>
       <div>
       {/* Top bar */}
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-2 bg-page/90 px-4 backdrop-blur sm:gap-4 sm:px-6">
+      <header className="sticky top-0 z-20 flex h-16 items-center gap-1 bg-page/90 px-3 backdrop-blur sm:gap-4 sm:px-6">
         <ShellMenuButton className="-ml-1.5" />
-        <Link href="/" className="mr-1 shrink-0 rounded-full sm:mr-4 md:hidden" aria-label="Ask Your Slides home">
+        <Link href="/" className="mr-1 shrink-0 rounded-full max-[379px]:hidden sm:mr-4 md:hidden" aria-label="Ask Your Slides home">
           <span className="sm:hidden">
             <LogoMark size={26} />
           </span>
@@ -139,15 +119,8 @@ export function Dashboard({ courses, user, partner: initialPartner, onFinals, la
           </span>
         </Link>
 
-        <div className="ml-auto flex items-center gap-2 sm:gap-3">
-          <div className="hidden rounded-full bg-sunken p-1 sm:flex" role="group" aria-label="View">
-            <ViewButton active={view === "grid"} label="Grid view" onClick={() => chooseView("grid")}>
-              <path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z" />
-            </ViewButton>
-            <ViewButton active={view === "list"} label="List view" onClick={() => chooseView("list")}>
-              <path d="M3 5h14M3 10h14M3 15h14" />
-            </ViewButton>
-          </div>
+        <div className="ml-auto flex items-center gap-1 sm:gap-3">
+          <ThemeButton />
           {/* The study streak beside Upgrade (owner, 25 Nov 2026); opens the leaderboard. Just the number on phones. */}
           <Link
             href="/leaderboard"
@@ -174,7 +147,7 @@ export function Dashboard({ courses, user, partner: initialPartner, onFinals, la
             </Link>
           ) : (
             <UpgradeButton
-              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-aqua px-3.5 text-[14px] font-semibold text-brand shadow-sm ring-1 ring-aqua-ring transition hover:bg-aqua-hover active:scale-95"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-aqua px-3 text-[14px] font-semibold text-brand shadow-sm sm:px-3.5 ring-1 ring-aqua-ring dark:text-white transition hover:bg-aqua-hover active:scale-95"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z" />
@@ -225,16 +198,10 @@ export function Dashboard({ courses, user, partner: initialPartner, onFinals, la
 
         {shown.length === 0 ? (
           <Empty tab={tab} onAll={() => setTab("all")} />
-        ) : view === "grid" ? (
+        ) : (
           <ul className="grid grid-cols-2 gap-3 xl:grid-cols-3" aria-label="Courses">
             {shown.map((c) => (
               <CourseCard key={c.id} course={c} />
-            ))}
-          </ul>
-        ) : (
-          <ul className="overflow-hidden rounded-3xl bg-sunken/60" aria-label="Courses">
-            {shown.map((c) => (
-              <CourseRow key={c.id} course={c} />
             ))}
           </ul>
         )}
@@ -334,29 +301,6 @@ function CourseCard({ course: c }: { course: DashboardCourse }) {
         </p>
         {c.premiumLeft !== null && <p className="mt-1 text-[13px] text-white/80">{freeLeft(c.premiumLeft)}</p>}
       </div>
-    </li>
-  );
-}
-
-function CourseRow({ course: c }: { course: DashboardCourse }) {
-  return (
-    <li className="relative flex items-center gap-4 border-b border-line/70 px-5 py-3.5 last:border-0 hover:bg-pau-50">
-      <HoverLink href={c.href} className="absolute inset-0 z-0" aria-label={`Open ${c.shownCode ? `${c.shownCode}, ` : ""}${c.title}`} />
-      <CourseIcon title={c.title} size={22} />
-      <span className="min-w-0 flex-1 truncate text-[16px] text-ink">
-        {c.title}
-        {c.extraLevel !== null && <LevelTag level={c.extraLevel} />}
-        {c.elective && <ElectiveTag />}
-        {c.limited && <LimitedTag />}
-        {c.premiumLeft !== null && <PremiumTag />}
-        {c.premiumLeft !== null && <span className="ml-2 align-middle text-[13px] text-muted">{freeLeft(c.premiumLeft)}</span>}
-      </span>
-      <span className="hidden w-24 shrink-0 text-sm text-muted sm:block">{c.shownCode ?? ""}</span>
-      <span className="hidden w-28 shrink-0 text-sm text-muted md:block">
-        {c.materials} {c.materials === 1 ? "material" : "materials"}
-      </span>
-      <span className="hidden w-32 shrink-0 text-sm text-muted lg:block">{c.lastStudied ? `Studied ${c.lastStudied}` : "Not started"}</span>
-      <CardMenu course={c} />
     </li>
   );
 }
@@ -464,21 +408,6 @@ function SortMenu({ sort, onSort }: { sort: Sort; onSort(s: Sort): void }) {
         </div>
       )}
     </div>
-  );
-}
-
-function ViewButton({ active, label, onClick, children }: { active: boolean; label: string; onClick(): void; children: React.ReactNode }) {
-  return (
-    <button
-      onClick={onClick}
-      aria-label={label}
-      aria-pressed={active}
-      className={`grid h-9 w-11 place-items-center rounded-full transition active:scale-90 ${active ? "bg-card text-ink shadow-sm" : "text-muted hover:text-ink"}`}
-    >
-      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden>
-        {children}
-      </svg>
-    </button>
   );
 }
 

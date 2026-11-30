@@ -85,11 +85,11 @@ export function PartnerSwitch({ partner, onChanged, open, onOpenChange, account,
         }}
         aria-label={`Studying with ${p.name}. Change study partner`}
         title={`Studying with ${p.name} · change`}
-        className="flex h-10 items-center gap-1.5 rounded-full bg-sunken py-1 pl-1 pr-2.5 text-[14px] text-ink transition hover:bg-pau-100 active:scale-95"
+        className="flex h-10 items-center gap-1.5 rounded-full bg-sunken py-1 pl-1 pr-1 text-[14px] sm:pr-2.5 text-ink transition hover:bg-pau-100 active:scale-95"
       >
         <Mascot key={partner} partner={partner} size={32} animated={false} className="pop-in" />
         <span className="hidden sm:inline">{p.name}</span>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="text-muted" aria-hidden>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="hidden text-muted sm:block" aria-hidden>
           <path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />
         </svg>
       </button>

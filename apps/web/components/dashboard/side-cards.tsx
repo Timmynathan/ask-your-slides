@@ -73,12 +73,12 @@ export function RecentLectures({ lectures }: { lectures: RecentLecture[] }) {
 // bottom of the right-hand column, under the progress cards (owner, 22 Nov 2026).
 export function UpgradeCard({ freePast = false }: { /** Past questions are already free in this programme. */ freePast?: boolean }) {
   return (
-    <div className="rounded-3xl bg-aqua p-6 text-brand">
+    <div className="rounded-3xl bg-aqua p-6 text-brand dark:text-white">
       <h2 className="flex items-center gap-2.5 font-heading text-[21px] font-normal">
         <CircleArrowUp {...icon} size={22} />
         Upgrade to Finals
       </h2>
-      <p className="mt-3 text-[14px] leading-relaxed text-brand/80">
+      <p className="mt-3 text-[14px] leading-relaxed text-brand/80 dark:text-white/85">
         {freePast ? "More questions every day, unlimited summaries and quiz mode, until your last paper." : "More questions every day, quiz mode, and past questions with worked answers, until your last paper."}
       </p>
       <UpgradeButton className="mt-5 flex h-11 w-full items-center justify-center rounded-full bg-brand text-[15px] font-medium text-brand-ink transition hover:opacity-90 active:scale-[0.98]">

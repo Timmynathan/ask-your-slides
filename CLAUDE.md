@@ -116,10 +116,11 @@ Read this first, then PRD.md (source of truth for behaviour) and `git log -20`.
   removed from slide descriptions, and ingestion/vision.py now forbids them. Root cause of remaining wrong facts: Haiku's
   own explanations aren't checked; options are tighter rules (done), a checker call, or a bigger model (owner's call).
 
-- Dark mode (30 Nov 2026, a student asked): Settings → Appearance (Light / Dark / Match my device) plus "Dark mode" in the
-  account menu; saved on the device (localStorage ays-theme, lib/theme.ts), light by default. Only inside the signed-in app
+- Dark mode (30 Nov 2026, a student asked): Settings → Appearance (Light / Dark / Match my device), a moon/sun button in the dashboard
+  top bar beside the streak, and "Dark mode" in the account menu; saved on the device (localStorage ays-theme, lib/theme.ts), light by default. Only inside the signed-in app
   (THEMED_PATHS): landing, sign-in, sign-up and onboarding always stay light. Colours are tokens with a .dark block in
-  globals.css (aqua for Upgrade cards, status chips remapped); use bg-card, not bg-white, for surfaces. Check with
+  globals.css (aqua for Upgrade cards, status chips remapped); use bg-card, not bg-white, for surfaces. The
+  grid/list view switch on My courses was removed (owner, 30 Nov 2026): always cards. Check with
   `BASE=http://localhost:3000 node apps/web/scripts/dark-shots.mts <dir>`.
 
 ## Stack and models

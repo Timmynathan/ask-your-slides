@@ -529,9 +529,11 @@ async function main() {
     await page.getByRole("searchbox", { name: "Search courses" }).first().fill("zzzz-nothing");
     check(await page.getByText(/No courses match/).isVisible(), "dashboard search filters courses");
     await page.getByRole("searchbox", { name: "Search courses" }).first().fill("");
-    await page.getByRole("button", { name: "List view" }).click();
-    check((await cards.count()) === expected, "list view shows the same courses");
-    await page.getByRole("button", { name: "Grid view" }).click();
+    // Dark mode one tap away in the top bar (owner, 30 Nov 2026); tapped back to light afterwards.
+    await page.getByRole("button", { name: "Switch to dark mode" }).click();
+    check(await page.evaluate(() => document.documentElement.classList.contains("dark")), "the top-bar button turns dark mode on");
+    await page.getByRole("button", { name: "Switch to light mode" }).click();
+    check(!(await page.evaluate(() => document.documentElement.classList.contains("dark"))), "and back to light");
     await cards.first().getByRole("link").first().click();
     await page.waitForURL(/\/study\/[A-Z]{3}\d{3}/);
     check(true, "a course card opens that course", new URL(page.url()).pathname);
