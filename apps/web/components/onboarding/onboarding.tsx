@@ -16,6 +16,7 @@ import { BackPill } from "./back-pill";
 import { ProgrammePicker, type ProgrammeValue } from "./programme-picker";
 import type { HeardFrom } from "@/lib/heard-from";
 import { HeardFromStep } from "./heard-from-step";
+import { NotListed } from "./not-listed";
 
 const DEFAULT_PARTNER: PartnerId = "zara";
 // The default first, so it is the first card a student sees (also on a phone).
@@ -169,6 +170,7 @@ export function Onboarding({ choices, next, initialName, initialProgramme, initi
             <button type="submit" disabled={busy || !ready} className="mt-5 w-full rounded-full bg-brand px-4 py-3.5 text-base font-medium text-brand-ink hover:opacity-90 disabled:opacity-60">
               <BusyLabel busy={busy} label="Continue" busyLabel="Saving…" />
             </button>
+            <NotListed />
           </form>
         )}
 
