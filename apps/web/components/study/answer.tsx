@@ -5,7 +5,7 @@ import { ChevronDown } from "lucide-react";
 import "katex/dist/katex.min.css";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { Diagram } from "./diagram";
-import { MATH_REHYPE, MATH_REMARK } from "@/lib/study/math";
+import { MATH_REHYPE, MATH_REMARK, dollarMath } from "@/lib/study/math";
 import {
   chipLabel,
   chipParts,
@@ -93,7 +93,7 @@ export const Answer = memo(function Answer({ text, citations, fallback, topicTit
 
   const md = (s: string): ReactNode => (
     <ReactMarkdown remarkPlugins={MATH_REMARK} rehypePlugins={MATH_REHYPE} components={components}>
-      {markersToLinks(s)}
+      {markersToLinks(dollarMath(s))}
     </ReactMarkdown>
   );
 
