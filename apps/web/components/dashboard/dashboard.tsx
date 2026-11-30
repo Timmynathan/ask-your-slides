@@ -120,7 +120,7 @@ export function Dashboard({ courses, user, partner: initialPartner, onFinals, la
         </Link>
 
         <div className="ml-auto flex items-center gap-1 sm:gap-3">
-          <ThemeButton />
+          <ThemeButton account={user.id} />
           {/* The study streak beside Upgrade (owner, 25 Nov 2026); opens the leaderboard. Just the number on phones. */}
           <Link
             href="/leaderboard"
