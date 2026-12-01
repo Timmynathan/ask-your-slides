@@ -102,3 +102,9 @@ export const TABS = [
   { id: "emails", label: "Emails" },
 ] as const;
 export type Tab = (typeof TABS)[number]["id"];
+
+/** GET /api/admin/alerts: the red dots on /admin. Feedback times are from the last 30 days, newest first. */
+export interface AdminAlerts {
+  pendingPayments: number;
+  feedback: { general: string[]; recommend: string[]; thumbsDown: string[] };
+}

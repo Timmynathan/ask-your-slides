@@ -8,16 +8,16 @@
 //   Health: error codes, slowest and most expensive answers.
 // Read-only. Data: public.admin_overview() via the server. The tab is kept in the URL (?tab=).
 import { errorInfo, splitErrors } from "@/lib/admin/error-codes";
-import { Activity, AlertTriangle, Coins, Crown, Download, Gauge, HeartHandshake, MessageSquare, Repeat, Smile, ThumbsDown, ThumbsUp, Timer, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Activity, AlertTriangle, ChevronDown, Coins, Crown, Download, Gauge, HeartHandshake, MessageSquare, Repeat, Smile, ThumbsDown, ThumbsUp, Timer, Users, Wallet, type LucideIcon } from "lucide-react";
 import { featureLabel } from "@/lib/feedback-features";
-import type { PlanStats } from "@/lib/plans/admin-stats";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
 import { AccountMenu } from "@/components/ui/account-menu";
-import { onboardingStage, RANGES, TABS, type DeviceStats, type Overview, type RecommendStats, type Range, type StageId, type Tab } from "@/lib/admin-shared";
+import { onboardingStage, RANGES, TABS, type Overview, type RecommendStats, type Range, type StageId, type Tab } from "@/lib/admin-shared";
 import { BarList, ColumnChart } from "./charts";
+import type { AdminSnapshot } from "@/lib/admin/load";
+import { dotLabel, useAdminAlerts, useLive } from "@/lib/admin/live";
 
 const tz = "Africa/Lagos";
 const dayFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: tz });
@@ -64,19 +64,78 @@ function downloadCsv(name: string, rows: Record<string, unknown>[]) {
 
 export type CourseRow = Overview["courses"][number] & { department: string };
 
-export function AdminDashboard({ data, courses, plans, heardFrom, devices, recommend, appFeedback, range, tab: initialTab, email, emails }: { data: Overview; courses: CourseRow[]; plans: PlanStats; heardFrom: { label: string; n: number }[]; devices: DeviceStats; recommend: RecommendStats; appFeedback: AppFeedbackRow[]; range: Range; tab: Tab; email: string; emails: ReactNode }) {
-  const router = useRouter();
-  const [refreshing, startRefresh] = useTransition();
+const href = (r: Range, x: Tab) => `/admin?range=${r}${x === "overview" ? "" : `&tab=${x}`}`;
+
+/** The small red dot on a button or tab, with a count (owner, 1 Dec 2026). */
+function Dot({ n, label }: { n: number; label: string }) {
+  if (n <= 0) return null;
+  return (
+    <span
+      role="status"
+      aria-label={label}
+      className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[10.5px] font-semibold leading-none text-white ring-2 ring-page"
+    >
+      {dotLabel(n)}
+    </span>
+  );
+}
+
+export function AdminDashboard({ initial, tab: initialTab, email, emails }: { initial: AdminSnapshot; tab: Tab; email: string; emails: ReactNode }) {
   const [tab, setTab] = useState<Tab>(initialTab);
+  // Live (owner, 1 Dec 2026): the numbers update every 30 seconds while the page is open, and a period
+  // switch shows at once from memory when it was loaded before (the other periods load in the background).
+  const [range, setRange] = useState<Range>(initial.range);
+  const [snap, setSnap] = useState<AdminSnapshot>(initial);
+  const [loadingRange, setLoadingRange] = useState(false);
+  const [tick, setTick] = useState(0);
+  const cache = useRef(new Map<Range, AdminSnapshot>([[initial.range, initial]]));
+  const rangeRef = useRef(range);
+  const load = (r: Range) =>
+    fetch(`/api/admin/overview?range=${r}`, { cache: "no-store" })
+      .then((res) => (res.ok ? (res.json() as Promise<AdminSnapshot>) : Promise.reject(new Error(String(res.status)))))
+      .then((x) => {
+        cache.current.set(r, x);
+        if (rangeRef.current === r) setSnap(x);
+        return x;
+      });
+  function pickRange(r: Range) {
+    if (r === rangeRef.current) return;
+    rangeRef.current = r;
+    setRange(r);
+    window.history.replaceState(null, "", href(r, tab));
+    const hit = cache.current.get(r);
+    if (hit) setSnap(hit);
+    setLoadingRange(!hit);
+    load(r)
+      .catch(() => {})
+      .finally(() => rangeRef.current === r && setLoadingRange(false));
+  }
+  useEffect(() => {
+    // The other periods, one after another, shortly after the page opens: switching is then instant.
+    const t = setTimeout(async () => {
+      for (const r of RANGES.map((x) => x.id)) if (!cache.current.has(r)) await load(r).catch(() => {});
+    }, 1500);
+    return () => clearTimeout(t);
+  }, []);
+  useLive(() => {
+    // Only the period on screen; another period shows its last copy at once when picked, then updates.
+    load(rangeRef.current).catch(() => {});
+    setTick((x) => x + 1);
+  });
+  const alerts = useAdminAlerts("Admin · Ask Your Slides");
+  const { markFeedbackSeen } = alerts;
+  useEffect(() => {
+    if (tab === "feedback" && alerts.newFeedback.total > 0) markFeedbackSeen();
+  }, [tab, alerts.newFeedback.total, markFeedbackSeen]);
+  const { data, courses, plans, heardFrom, devices, recommend, appFeedback } = snap;
   const t = data.totals;
   // Real students' answers only: a test run's account is deleted afterwards, so its answer has no
   // student (owner, 21 Nov 2026: test runs showed up as errors).
   const studentAnswers = data.recent.filter((r) => r.student);
   const withProblems = studentAnswers.filter((r) => splitErrors(r.errors).problems.length > 0).length;
-  const href = (r: Range, x: Tab) => `/admin?range=${r}${x === "overview" ? "" : `&tab=${x}`}`;
   function open(x: Tab) {
     setTab(x);
-    window.history.replaceState(null, "", href(range, x));
+    window.history.replaceState(null, "", href(rangeRef.current, x));
     window.scrollTo({ top: 0 });
   }
 
@@ -91,30 +150,24 @@ export function AdminDashboard({ data, courses, plans, heardFrom, devices, recom
           <div className="ml-auto flex items-center gap-2">
             <div className="hidden rounded-full bg-sunken p-1 sm:flex" role="group" aria-label="Period">
               {RANGES.map((r) => (
-                <Link
+                <button
                   key={r.id}
-                  href={href(r.id, tab)}
-                  aria-current={range === r.id ? "page" : undefined}
+                  type="button"
+                  onClick={() => pickRange(r.id)}
+                  aria-pressed={range === r.id}
                   className={`rounded-full px-3 py-1 text-[13px] transition ${range === r.id ? "bg-card font-medium text-ink shadow-sm" : "text-muted hover:text-ink"}`}
                 >
                   {r.label}
-                </Link>
+                </button>
               ))}
             </div>
-            <Link href="/admin/payments" className="rounded-full bg-brand px-4 py-2 text-sm font-medium text-brand-ink transition hover:bg-navy-hover">
+            <Link href="/admin/payments" className="relative rounded-full bg-brand px-4 py-2 text-sm font-medium text-brand-ink transition hover:bg-navy-hover">
               Payments
+              <Dot n={alerts.pendingPayments} label={`${alerts.pendingPayments} waiting for approval`} />
             </Link>
             <Link href="/admin/promo" className="hidden rounded-full px-4 py-2 text-sm sm:inline-flex text-ink ring-1 ring-line-strong transition hover:bg-sunken">
               Promo codes
             </Link>
-            <button
-              type="button"
-              onClick={() => startRefresh(() => router.refresh())}
-              disabled={refreshing}
-              className="hidden rounded-full px-4 py-2 sm:inline-flex text-sm text-ink ring-1 ring-line-strong transition hover:bg-sunken active:scale-95 disabled:opacity-50"
-            >
-              {refreshing ? "Refreshing…" : "Refresh"}
-            </button>
             <AccountMenu user={{ email, displayName: null }} />
           </div>
         </div>
@@ -125,7 +178,17 @@ export function AdminDashboard({ data, courses, plans, heardFrom, devices, recom
         <div>
           <h1 className="font-heading text-[26px] font-medium tracking-tight text-ink sm:text-[30px]">Admin</h1>
           <p className="mt-0.5 text-[13px] text-muted">
-            {RANGES.find((r) => r.id === range)?.label} · from {when(data.from)} · updated {when(data.generated_at)} (WAT)
+            {loadingRange ? (
+              <>Loading {RANGES.find((r) => r.id === range)?.label.toLowerCase()}…</>
+            ) : (
+              <>
+                {RANGES.find((r) => r.id === snap.range)?.label} · from {when(data.from)} ·{" "}
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
+                  live, updated {when(data.generated_at)} (WAT)
+                </span>
+              </>
+            )}
           </p>
           <div className="mt-5 overflow-x-auto border-b border-line" role="tablist" aria-label="Dashboard sections">
             <div className="flex min-w-max gap-6">
@@ -141,6 +204,11 @@ export function AdminDashboard({ data, courses, plans, heardFrom, devices, recom
                   className={`-mb-px whitespace-nowrap border-b-2 pb-2.5 pt-1 text-[14.5px] transition ${tab === x.id ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
                 >
                   {x.label}
+                  {x.id === "feedback" && alerts.newFeedback.total > 0 && (
+                    <span role="status" aria-label={`${alerts.newFeedback.total} new`} className="ml-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 align-[1px] text-[10.5px] font-semibold leading-none text-white">
+                      {dotLabel(alerts.newFeedback.total)}
+                    </span>
+                  )}
                   {x.id === "health" && withProblems > 0 && <span className="ml-1.5 rounded-full bg-red-50 px-1.5 text-xs text-red-800">{withProblems}</span>}
                 </button>
               ))}
@@ -237,9 +305,9 @@ export function AdminDashboard({ data, courses, plans, heardFrom, devices, recom
 
         {tab === "feedback" && (
           <div role="tabpanel" id="panel-feedback" aria-labelledby="tab-feedback" className="space-y-10">
-            <RecommendAnswers rows={recommend.responses} />
-            <GeneralFeedback rows={appFeedback} />
-            <Feedback data={data} />
+            <RecommendAnswers rows={recommend.responses} newSince={alerts.newSince} />
+            <GeneralFeedback rows={appFeedback} newSince={alerts.newSince} />
+            <Feedback data={data} newSince={alerts.newSince} />
           </div>
         )}
 
@@ -251,7 +319,7 @@ export function AdminDashboard({ data, courses, plans, heardFrom, devices, recom
 
         {tab === "answers" && (
           <div role="tabpanel" id="panel-answers" aria-labelledby="tab-answers">
-            <Answers range={range} />
+            <Answers range={range} tick={tick} />
           </div>
         )}
 
@@ -420,7 +488,13 @@ function Recommend({ data }: { data: RecommendStats }) {
   );
 }
 
-function RecommendAnswers({ rows }: { rows: RecommendStats["responses"] }) {
+/** Feedback that came in after the owner last opened the Feedback tab. */
+const isNew = (at: string, since: string | null) => !!since && Date.parse(at) > Date.parse(since);
+function NewPill() {
+  return <span className="rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white">New</span>;
+}
+
+function RecommendAnswers({ rows, newSince }: { rows: RecommendStats["responses"]; newSince: string | null }) {
   return (
     <section className="space-y-4">
       <SectionTitle title="Would you recommend us? (0–10)" note="Every answer in this period: who gave it, their exact score and the reason they wrote (if any). Newest first." />
@@ -428,11 +502,12 @@ function RecommendAnswers({ rows }: { rows: RecommendStats["responses"] }) {
         <Empty>Nothing yet.</Empty>
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-xl bg-card ring-1 ring-line">
-          {rows.map((r, i) => (
-            <li key={i} className="flex items-start gap-4 px-5 py-4">
+          {rows.map((r) => (
+            <li key={`${r.createdAt}-${r.email}`} className="flex items-start gap-4 px-5 py-4">
               <span className="w-14 shrink-0 text-lg tabular-nums text-ink">{r.score}/10</span>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                  {isNew(r.createdAt, newSince) && <NewPill />}
                   {r.name && <span className="font-medium text-ink">{r.name}</span>}
                   <span>{r.email}</span>
                   <span>· {new Date(r.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" })}</span>
@@ -447,7 +522,7 @@ function RecommendAnswers({ rows }: { rows: RecommendStats["responses"] }) {
   );
 }
 
-function GeneralFeedback({ rows }: { rows: AppFeedbackRow[] }) {
+function GeneralFeedback({ rows, newSince }: { rows: AppFeedbackRow[]; newSince: string | null }) {
   return (
     <section className="space-y-4">
       <SectionTitle title="General feedback" note="From the Feedback button in the app. Newest first; the last 50." />
@@ -458,6 +533,7 @@ function GeneralFeedback({ rows }: { rows: AppFeedbackRow[] }) {
           {rows.map((r) => (
             <li key={r.id} className="px-5 py-4">
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                {isNew(r.createdAt, newSince) && <NewPill />}
                 <span>{new Date(r.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" })}</span>
                 <span>· {r.email}</span>
                 {r.page && <span>· {r.page}</span>}
@@ -481,7 +557,7 @@ function GeneralFeedback({ rows }: { rows: AppFeedbackRow[] }) {
   );
 }
 
-function Feedback({ data }: { data: Overview }) {
+function Feedback({ data, newSince }: { data: Overview; newSince: string | null }) {
   const [reason, setReason] = useState<string | null>(null);
   const items = data.thumbs_down.filter((f) => !reason || (f.reason ?? "no reason") === reason);
   return (
@@ -506,10 +582,11 @@ function Feedback({ data }: { data: Overview }) {
             <Empty>No thumbs down in this period.</Empty>
           ) : (
             <ul className="space-y-2">
-              {items.map((f, i) => (
-                <li key={i}>
+              {items.map((f) => (
+                <li key={`${f.created_at}-${f.student}`}>
                   <details className="group rounded-xl bg-card px-4 py-3 ring-1 ring-line">
                     <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1">
+                      {isNew(f.created_at, newSince) && <NewPill />}
                       <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-800">{REASON[f.reason ?? "no reason"] ?? f.reason}</span>
                       <span className="min-w-0 flex-1 truncate text-[15px]">{f.question ?? "(question not logged)"}</span>
                       <span className="text-xs text-muted">
@@ -534,7 +611,7 @@ function Feedback({ data }: { data: Overview }) {
   );
 }
 
-function Answers({ range }: { range: Range }) {
+function Answers({ range, tick }: { range: Range; tick: number }) {
   // One page at a time from /api/admin/answers: every student answer in the period, with the
   // filter and search applied to all of them (owner, 21 Nov 2026).
   // Opens on "All" (owner, 28 Nov 2026; was "Needs attention" from 23 Nov).
@@ -566,6 +643,15 @@ function Answers({ range }: { range: Range }) {
       clearTimeout(t);
     };
   }, [range, page, filter, query]);
+  // Live: the same page again every 30 seconds, quietly (no "Loading…", a failed try keeps what's shown).
+  useEffect(() => {
+    if (!tick) return;
+    fetch(`/api/admin/answers?range=${range}&page=${page}&filter=${filter}&q=${encodeURIComponent(query)}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
+      .then((d) => setResult(d))
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick]);
   const items = result?.rows ?? [];
   return (
     <section id="answers" className="scroll-mt-24 space-y-4">
@@ -786,11 +872,13 @@ function Students({ data }: { data: Overview }) {
           aria-label="Search students"
           className="h-9 w-full rounded-lg bg-card px-3 text-sm ring-1 ring-line outline-none focus:ring-2 focus:ring-pau-200 sm:w-72"
         />
+        {/* Own arrow, inset from the edge (owner, 1 Dec 2026: the browser's arrow touched the outline). */}
+        <div className="relative w-full sm:w-60">
         <select
           value={dept}
           onChange={(e) => setDept(e.target.value)}
           aria-label="Filter by department"
-          className="h-9 w-full rounded-lg bg-card px-3 text-sm ring-1 ring-line outline-none focus:ring-2 focus:ring-pau-200 sm:w-60"
+          className="h-9 w-full appearance-none rounded-lg bg-card pl-3 pr-9 text-sm ring-1 ring-line outline-none focus:ring-2 focus:ring-pau-200"
         >
           <option value="">All departments</option>
           {departments.map((d) => (
@@ -799,6 +887,8 @@ function Students({ data }: { data: Overview }) {
             </option>
           ))}
         </select>
+        <ChevronDown size={16} strokeWidth={1.6} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+        </div>
       </div>
 
       {/* One line per student (owner, 28 Nov 2026: a list again, compact, about 15 on the first screen). */}

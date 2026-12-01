@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
 import { PaymentRequests } from "@/components/admin/payment-requests";
+import { DashboardLink, LiveRefresh } from "@/components/admin/live-refresh";
 import { isAdminEmail } from "@/lib/admin";
 import { requireUser } from "@/lib/auth/session";
 import { PLAN_END_DATE } from "@/lib/plans/config";
@@ -30,9 +31,7 @@ async function Loaded() {
           <Link href="/admin/promo" className="ml-auto rounded-full px-3 py-1.5 text-sm text-muted hover:bg-sunken hover:text-ink">
             Promo codes
           </Link>
-          <Link href="/admin" className="rounded-full px-3 py-1.5 text-sm text-muted hover:bg-sunken hover:text-ink">
-            Dashboard
-          </Link>
+          <DashboardLink title="Payments · Admin · Ask Your Slides" />
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6">
@@ -42,6 +41,7 @@ async function Loaded() {
           {PLAN_END_DATE.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Africa/Lagos" })} ; the student sees a pop-up next time they open the app.
         </p>
         <PaymentRequests pending={pending} recent={recent} />
+        <LiveRefresh />
       </main>
     </div>
   );
