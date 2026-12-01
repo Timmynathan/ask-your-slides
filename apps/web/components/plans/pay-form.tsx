@@ -42,7 +42,7 @@ export function PayForm({
   // Leaving before paying asks once ("Yes, I'm not ready to lock in"); off once they've sent it.
   const leave = useLeaveGuard(!pending);
 
-  if (pending) return <PendingCard pending={pending} />;
+  if (pending) return <PendingCard pending={pending} bank={bank} />;
 
   async function send() {
     if (inFlight.current) return;
@@ -265,7 +265,9 @@ function useAmountNow(offer: PlanOffer) {
   return amount;
 }
 
-function PendingCard({ pending }: { pending: Pending }) {
+// The account stays on this card (1 Dec 2026: a student pressed "Verify Payment" before paying and could no
+// longer find the account number).
+function PendingCard({ pending, bank }: { pending: Pending; bank: { bankName: string; accountNumber: string; accountName: string } }) {
   return (
     <section role="status" className="rounded-[25px] bg-card p-6 ring-1 ring-line sm:p-7">
       <p className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-[12px] font-semibold text-amber-900">
@@ -275,7 +277,13 @@ function PendingCard({ pending }: { pending: Pending }) {
       <p className="mt-4 text-[15px] text-ink">We&apos;ll activate Finals once we confirm your transfer (usually within a few hours).</p>
       <dl className="mt-4 divide-y divide-line rounded-2xl bg-sunken/60 px-4">
         <Row label="Amount" value={naira(pending.amount)} />
-        <Row label="Reference" value={pending.reference} mono />
+        <Row label="Reference" value={pending.reference} copy mono />
+      </dl>
+      <p className="mt-5 text-[14px] text-muted">Haven&apos;t sent it yet? Transfer {naira(pending.amount)} to this account, with your reference in the transfer description:</p>
+      <dl className="mt-2 divide-y divide-line rounded-2xl bg-sunken/60 px-4">
+        <Row label="Bank" value={bank.bankName} />
+        <Row label="Account number" value={bank.accountNumber} copy mono />
+        <Row label="Account name" value={bank.accountName} />
       </dl>
       <a
         href={pending.whatsappUrl}
