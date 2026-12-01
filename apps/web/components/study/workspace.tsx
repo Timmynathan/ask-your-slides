@@ -16,7 +16,7 @@ import { PastPanel } from "./past-panel";
 import { Sidebar } from "./sidebar";
 import { firstMaterial, topicKind } from "@/lib/study/material-kind";
 import { SlidePreview } from "./slide-preview";
-import { FileText, Menu, type LucideIcon } from "lucide-react";
+import { FileText, Menu, X, type LucideIcon } from "lucide-react";
 
 /** A lecture counts as visited (Recent lectures) after this long on it, unless a question comes first. */
 const VISIT_AFTER_MS = 30_000;
@@ -43,6 +43,17 @@ export function Workspace(data: WorkspaceData) {
   const [panelKey, setPanelKey] = useState(initialPanelKey);
   const [preview, setPreview] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Full screen slide (owner, 1 Dec 2026): the slide fills the page beside the app's rail; the chat is a
+  // round button that slides the chat in over the slide (it stays mounted, so nothing is lost).
+  const [fullRaw, setFull] = useState(false);
+  const [chatOverRaw, setChatOver] = useState(false);
+  const full = fullRaw && preview !== null;
+  const chatOver = full && chatOverRaw;
+  // Full screen: a citation tapped in the chat shows its slide.
+  const citeFromChat = useCallback((key: string) => {
+    setPreview(key);
+    setChatOver(false);
+  }, []);
   const [sourcesOpen, setSourcesOpen] = useState(false); // below xl; on wide screens Sources is always shown
   // Laptops (owner, 21 Nov 2026): Sources and the slide viewer can be dragged wider or narrower by
   // their left edge; widths are remembered on this device. Dragging Sources far enough right closes
@@ -257,11 +268,24 @@ export function Workspace(data: WorkspaceData) {
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-page text-ink" style={{ ["--sources-w" as string]: `${rightW.sources}px`, ["--slide-w" as string]: `${rightW.slide}px` }}>
       {shell?.slot && createPortal(sidebar, shell.slot)}
-      <div className="flex min-w-0 flex-1 flex-col">
+      {chatOver && <div className="fixed inset-0 z-40 hidden bg-black/20 md:block" onClick={() => setChatOver(false)} aria-hidden />}
+      <div
+        className={
+          !full
+            ? "flex min-w-0 flex-1 flex-col"
+            : chatOver
+              ? "panel-in fixed inset-0 z-50 flex flex-col bg-page md:left-auto md:w-[min(460px,100vw)] md:border-l md:border-line md:shadow-2xl"
+              : "hidden"
+        }
+      >
         {/* Top bar (owner, 21 Nov 2026): no course name, tags or counts (the sidebar names the course);
             only the menu on phones, past questions on phones, Sources below xl and the study partner. */}
         <header className="flex h-14 shrink-0 items-center gap-1 px-3 sm:h-16 sm:gap-2 sm:px-5">
-          <IconButton label="Open topics" onClick={openDrawer} tour="menu" className="md:hidden" icon={Menu} />
+          {chatOver ? (
+            <IconButton label="Back to the slide" onClick={() => setChatOver(false)} icon={X} />
+          ) : (
+            <IconButton label="Open topics" onClick={openDrawer} tour="menu" className="md:hidden" icon={Menu} />
+          )}
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
             {/* Phones: the Topics panel is a drawer, so the past questions get a bright button here. */}
             {!past && PAST_QUESTIONS_LIVE && data.past.total > 0 && (
@@ -342,7 +366,7 @@ export function Workspace(data: WorkspaceData) {
               onChatCreated={onChatCreated}
               onChatActive={onChatActive}
               onChatRemoved={onChatRemoved}
-              onCite={setPreview}
+              onCite={citeFromChat}
               slideOpen={preview !== null}
               openSlide={preview}
               prefill={prefill}
@@ -414,7 +438,7 @@ export function Workspace(data: WorkspaceData) {
           }}
         />
       </div>
-      {preview && (
+      {preview && !full && (
         <ResizeHandle
           label="Resize slide"
           onStart={() => {
@@ -441,9 +465,21 @@ export function Workspace(data: WorkspaceData) {
           courseId={course.id}
           sortOrder={course.sort_order}
           onNavigate={setPreview}
-          onClose={() => setPreview(null)}
+          onClose={() => {
+            setPreview(null);
+            setFull(false);
+            setChatOver(false);
+          }}
+          full={full}
+          onToggleFull={() => {
+            setFull(!full);
+            setChatOver(false);
+          }}
+          onOpenChat={() => setChatOver(true)}
           onAsk={(text, slideKey) => {
             setPrefill({ text, n: Date.now(), slideKey });
+            // Full screen: the chat slides in over the slide with the question ready to finish.
+            if (full) return setChatOver(true);
             // The slide stays open beside the chat on tablets and laptops (owner, 22 Nov 2026); only on
             // phones, where it covers the chat, does it close so the question can be typed.
             if (!window.matchMedia("(min-width: 48rem)").matches) setPreview(null);

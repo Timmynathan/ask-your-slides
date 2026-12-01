@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Maximize2, MessageCircle, Minimize2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { highlightLine, TOKEN_CLASS } from "@/lib/study/highlight";
@@ -18,6 +19,10 @@ interface Props {
   onAsk(text: string, slideKey: string): void;
   /** Flip to another page of the same material (slide key with a different last number). */
   onNavigate?(slideKey: string): void;
+  /** Full screen (owner, 1 Dec 2026): the slide fills the page beside the app's rail; the chat is a round button. */
+  full?: boolean;
+  onToggleFull?(): void;
+  onOpenChat?(): void;
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -30,7 +35,7 @@ const KIND_LABEL: Record<string, string> = {
 };
 
 // Side panel on laptops (next to the chat), bottom sheet on phones (PRD §13.1).
-export function SlidePreview({ slideKey, courseId, onClose, onAsk, onNavigate }: Props) {
+export function SlidePreview({ slideKey, courseId, onClose, onAsk, onNavigate, full = false, onToggleFull, onOpenChat }: Props) {
   const [data, setData] = useState<Preview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showText, setShowText] = useState(false);
@@ -57,11 +62,35 @@ export function SlidePreview({ slideKey, courseId, onClose, onAsk, onNavigate }:
     };
   }, [courseId, slideKey]);
 
+  // Keyboard (a student asked, 1 Dec 2026): ← → flip pages, F full screen, M back to the normal view, Escape
+  // leaves full screen first, then closes. Never while typing, and never with Cmd/Ctrl/Alt (Cmd+F is find).
+  const page = data?.slide_number ?? null;
+  const pages = data?.material.page_count ?? 0;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (t?.closest("[role=dialog]:not([aria-label='Slide preview']), [role=menu], [role=listbox]")) return; // another pop-up has the keys
+      if (e.key === "Escape") return full && onToggleFull ? onToggleFull() : onClose();
+      const k = e.key.toLowerCase();
+      if (onToggleFull && ((k === "f" && !full) || (k === "m" && full))) {
+        e.preventDefault();
+        return onToggleFull();
+      }
+      if (!onNavigate || page === null) return;
+      if (e.key === "ArrowRight" && page < pages) {
+        e.preventDefault();
+        onNavigate(pageKey(slideKey, page + 1));
+      }
+      if (e.key === "ArrowLeft" && page > 1) {
+        e.preventDefault();
+        onNavigate(pageKey(slideKey, page - 1));
+      }
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, full, onToggleFull, onNavigate, page, pages, slideKey]);
 
   // Word sections, notebook cell groups and code parts are numbered like pages (PRD F11).
   const unit = !data
@@ -79,11 +108,15 @@ export function SlidePreview({ slideKey, courseId, onClose, onAsk, onNavigate }:
 
   return (
     <>
-      <div className="fixed inset-0 z-30 bg-black/30 md:hidden" onClick={onClose} aria-hidden />
+      {!full && <div className="fixed inset-0 z-30 bg-black/30 md:hidden" onClick={onClose} aria-hidden />}
       <aside
         role="dialog"
         aria-label="Slide preview"
-        className="fixed inset-x-0 bottom-0 z-40 flex h-[75dvh] flex-col rounded-t-2xl border-t border-line bg-card shadow-xl md:static md:z-auto md:h-auto md:w-[45%] md:shrink-0 lg:w-[38%] md:h-full md:overflow-hidden md:rounded-none md:border-t-0 md:border-l md:bg-sunken/60 md:shadow-none xl:w-[var(--slide-w,520px)]"
+        className={
+          full
+            ? "fixed inset-0 z-40 flex flex-col bg-sunken md:static md:z-auto md:h-full md:min-w-0 md:flex-1 md:overflow-hidden"
+            : "fixed inset-x-0 bottom-0 z-40 flex h-[75dvh] flex-col rounded-t-2xl border-t border-line bg-card shadow-xl md:static md:z-auto md:h-auto md:w-[45%] md:shrink-0 lg:w-[38%] md:h-full md:overflow-hidden md:rounded-none md:border-t-0 md:border-l md:bg-sunken/60 md:shadow-none xl:w-[var(--slide-w,520px)]"
+        }
       >
         <div className="flex h-16 shrink-0 items-center justify-between gap-3 px-5">
           <div className="min-w-0">
@@ -99,22 +132,37 @@ export function SlidePreview({ slideKey, courseId, onClose, onAsk, onNavigate }:
               </p>
             )}
           </div>
+          <div className="flex shrink-0 items-center gap-1">
+          {onToggleFull && (
+            <button
+              onClick={onToggleFull}
+              className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-black/5 hover:text-ink"
+              aria-label={full ? "Exit full screen" : "Full screen"}
+              aria-keyshortcuts={full ? "M" : "F"}
+              title={full ? "Exit full screen (M)" : "Full screen (F)"}
+            >
+              {full ? <Minimize2 size={17} absoluteStrokeWidth strokeWidth={1.5} aria-hidden /> : <Maximize2 size={17} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />}
+            </button>
+          )}
           <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-black/5" aria-label="Close preview">
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
               <path d="M4.5 4.5l9 9M13.5 4.5l-9 9" strokeLinecap="round" />
             </svg>
           </button>
+          </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <div className={full ? "flex min-h-0 flex-1 flex-col px-3 pb-3 sm:px-5" : "min-h-0 flex-1 overflow-y-auto p-4"}>
           {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
           {!data && !error && <SlideLoading />}
           {data && (
             <>
               {data.view ? (
-                <SourceView view={data.view} />
+                <div className={full ? "mx-auto min-h-0 w-full max-w-5xl flex-1 overflow-y-auto" : ""}>
+                  <SourceView view={data.view} />
+                </div>
               ) : data.image_url ? (
-                <div className="relative">
+                <div className={full ? "relative min-h-0 flex-1" : "relative"}>
                   {loadedSrc !== data.image_url && <SlideLoading />}
                   {/* Signed, expiring Supabase URL (PRD §16); next/image would need a remote pattern per project. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -127,18 +175,77 @@ export function SlidePreview({ slideKey, courseId, onClose, onAsk, onNavigate }:
                     onLoad={() => setLoadedSrc(data.image_url)}
                     onError={() => setLoadedSrc(data.image_url)}
                     alt={data.title ? `${unit} ${data.slide_number}: ${data.title}` : `${unit} ${data.slide_number}`}
-                    className={`w-full rounded-xl bg-card shadow-[0_1px_3px_rgb(0_0_0/0.08)] transition-opacity duration-200 ${loadedSrc === data.image_url ? "opacity-100" : "pointer-events-none absolute inset-x-0 top-0 opacity-0"}`}
+                    className={`transition-opacity duration-200 ${full ? "absolute inset-0 h-full w-full object-contain" : "w-full rounded-xl bg-card shadow-[0_1px_3px_rgb(0_0_0/0.08)]"} ${loadedSrc === data.image_url ? "opacity-100" : "pointer-events-none absolute inset-x-0 top-0 opacity-0"}`}
                   />
                 </div>
               ) : (
                 <p className="text-sm text-muted">No image for this {unit}.</p>
               )}
-              {onNavigate && data.material.page_count > 1 && (
+              {full && (
+                <div className="mt-3 flex shrink-0 items-center gap-2">
+                  {onOpenChat && (
+                    <button
+                      onClick={onOpenChat}
+                      className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-navy text-white shadow-lg transition hover:opacity-90 active:scale-90"
+                      aria-label="Open the chat"
+                      title="Chat"
+                    >
+                      <MessageCircle size={20} absoluteStrokeWidth strokeWidth={1.6} aria-hidden />
+                    </button>
+                  )}
+                  <div className="mx-auto flex items-center gap-2">
+                    {onNavigate && data.material.page_count > 1 && (
+                      <button
+                        onClick={() => onNavigate(pageKey(slideKey, data.slide_number - 1))}
+                        disabled={data.slide_number <= 1}
+                        aria-label={`Previous ${unit}`}
+                        title={`Previous ${unit} (←)`}
+                        className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-black/5 active:scale-90 disabled:opacity-30"
+                      >
+                        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <path d="M10 3 5 8l5 5" />
+                        </svg>
+                      </button>
+                    )}
+                    <span className="text-xs tabular-nums text-muted">
+                      {data.label ?? `${data.slide_number} / ${data.material.page_count}`}
+                    </span>
+                    {onNavigate && data.material.page_count > 1 && (
+                      <button
+                        onClick={() => onNavigate(pageKey(slideKey, data.slide_number + 1))}
+                        disabled={data.slide_number >= data.material.page_count}
+                        aria-label={`Next ${unit}`}
+                        title={`Next ${unit} (→)`}
+                        className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-black/5 active:scale-90 disabled:opacity-30"
+                      >
+                        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <path d="m6 3 5 5-5 5" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    onClick={() =>
+                      onAsk(
+                        data.label
+                          ? `Explain ${data.label} of "${data.material.title}": `
+                          : `Explain ${unit} ${data.slide_number} of "${data.material.title}"${data.title ? ` (${data.title})` : ""}: `,
+                        data.slide_key,
+                      )
+                    }
+                    className="shrink-0 rounded-full bg-brand px-4 py-2 text-[13px] font-medium text-brand-ink hover:opacity-90 active:scale-95"
+                  >
+                    Ask about this {unit}
+                  </button>
+                </div>
+              )}
+              {!full && onNavigate && data.material.page_count > 1 && (
                 <div className="mt-3 flex items-center justify-between gap-2">
                   <button
                     onClick={() => onNavigate(pageKey(slideKey, data.slide_number - 1))}
                     disabled={data.slide_number <= 1}
                     aria-label={`Previous ${unit}`}
+                        title={`Previous ${unit} (←)`}
                     className="grid h-9 w-9 place-items-center rounded-full transition hover:bg-black/5 active:scale-90 disabled:opacity-30"
                   >
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -152,6 +259,7 @@ export function SlidePreview({ slideKey, courseId, onClose, onAsk, onNavigate }:
                     onClick={() => onNavigate(pageKey(slideKey, data.slide_number + 1))}
                     disabled={data.slide_number >= data.material.page_count}
                     aria-label={`Next ${unit}`}
+                        title={`Next ${unit} (→)`}
                     className="grid h-9 w-9 place-items-center rounded-full transition hover:bg-black/5 active:scale-90 disabled:opacity-30"
                   >
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -160,7 +268,7 @@ export function SlidePreview({ slideKey, courseId, onClose, onAsk, onNavigate }:
                   </button>
                 </div>
               )}
-              <button
+              {!full && <button
                 onClick={() =>
                   onAsk(
                     data.label
@@ -172,8 +280,8 @@ export function SlidePreview({ slideKey, courseId, onClose, onAsk, onNavigate }:
                 className="mt-4 w-full rounded-full bg-brand px-4 py-2.5 text-sm font-medium text-brand-ink hover:opacity-90"
               >
                 Ask about this {unit}
-              </button>
-              {!data.view && (data.text || data.visual_description) && (
+              </button>}
+              {!full && !data.view && (data.text || data.visual_description) && (
                 <div className="mt-4">
                   <button onClick={() => setShowText((v) => !v)} className="text-xs font-medium text-muted underline-offset-2 hover:underline">
                     {showText ? "Hide" : "Show"} the {unit}&apos;s text
