@@ -32,9 +32,12 @@ interface Props {
   onCite(slideKey: string): void;
   /** Study partner's name, for the "beyond your slides" box. */
   partnerName?: string;
+  /** Off on a shared answer page (/a/…): the viewer can't open the slides, so nothing is fetched. */
+  prefetch?: boolean;
 }
 
-export const Answer = memo(function Answer({ text, citations, fallback, topicTitle, courseName, courseId, onCite, partnerName = "Your study partner" }: Props) {
+export const Answer = memo(function Answer({ text, citations, fallback, topicTitle, courseName, courseId, onCite, partnerName = "Your study partner", prefetch = true }: Props) {
+  const warm = (key: string) => prefetch && prefetchSlide(courseId, key);
   const byKey = new Map(citations.map((c) => [c.slide_key, c]));
   // The label comes from the server (citations outside the topic), not from the model's wording.
   const usedOtherTopics = !!topicTitle && (fallback?.used ?? citations.some((c) => c.outside_topic));
@@ -50,9 +53,9 @@ export const Answer = memo(function Answer({ text, citations, fallback, topicTit
           <button
             type="button"
             onClick={() => onCite(key)}
-            onPointerEnter={() => prefetchSlide(courseId, key)}
-            onPointerDown={() => prefetchSlide(courseId, key)}
-            onFocus={() => prefetchSlide(courseId, key)}
+            onPointerEnter={() => warm(key)}
+            onPointerDown={() => warm(key)}
+            onFocus={() => warm(key)}
             title={`Open ${label}`}
             className="mx-0.5 inline-flex max-w-[20rem] translate-y-[-1px] items-center rounded-full bg-sunken px-2 py-px align-middle text-[11.5px] text-ink/70 transition-colors hover:bg-pau-100 hover:text-brand"
           >
