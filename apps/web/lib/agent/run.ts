@@ -505,6 +505,13 @@ export async function runChatTurn(turn: ChatTurn) {
   const errors: { code: string; detail: string }[] = [];
   let output = "";
   let firstTextAt: number | null = null;
+  // Where the time before the first word goes (owner, 1 Dec 2026: a student said "lagss"): ms from the
+  // request for each step, saved with the trace as a "timing" entry. Logging only.
+  const marks: Record<string, number> = {};
+  const mark = (k: string) => {
+    marks[k] ??= Date.now() - turn.startedAt;
+  };
+  mark("run_start");
   let editorCost = 0; // the opening editor's calls (opening-editor.ts)
   const summaryAsked = SUMMARY_WORDS.test(turn.userMessage);
 
@@ -612,7 +619,9 @@ export async function runChatTurn(turn: ChatTurn) {
         // and filler the phrase filters don't know. Not for greetings or the fixed not-covered line.
         text = trimApologyOpening(text);
         if (OPENING_EDITOR_ON && !text.startsWith(NOT_COVERED) && !isSmallTalk(turn.userMessage)) {
+          mark("editor_start");
           const edited = await editOpening(text, turn.userMessage);
+          mark("editor_done");
           editorCost += edited.cost;
           if (edited.dropped) {
             errors.push({ code: "opening_trimmed", detail: edited.dropped.slice(0, 200) });
@@ -641,6 +650,7 @@ export async function runChatTurn(turn: ChatTurn) {
           case "text-delta": {
             const h = held.get(part.id);
             if (h) {
+              mark("model_first_text");
               h.raw += part.text;
               // An opening that says the slides don't cover it is held until its explanation starts, so
               // the exact rule 4 line can replace it (trimApologyOpening).
@@ -933,10 +943,12 @@ export async function runChatTurn(turn: ChatTurn) {
   // The same call says whether the student may be in danger or serious distress (prompt rule 18): it runs for
   // every new message, even a short reply or small talk, since a crisis can come at any point in a chat.
   const decision = !continuing && !picked
-    ? decideLookup(turn.userMessage, previous ?? null, turn.topicTitle ?? null, turn.courseTitle, turn.abortSignal, turn.images?.length ?? 0)
+    ? decideLookup(turn.userMessage, previous ?? null, turn.topicTitle ?? null, turn.courseTitle, turn.abortSignal, turn.images?.length ?? 0).finally(() => mark("decision_done"))
     : null;
   const logStart = ctx.toolLog.length;
+  mark("presearch_start");
   const outputs = await Promise.all(preCalls.map((c) => c.tool.run(ctx, c.input as never)));
+  mark("presearch_done");
   const done = ctx.toolLog.splice(logStart);
   ctx.toolLog.push(...done.sort((a, b) => preCalls.findIndex((c) => c.input === a.input) - preCalls.findIndex((c) => c.input === b.input)));
   const pre = preCalls.map((c, i) => ({ id: `presearch_${turn.assistantMessageId}_${i}`, name: c.tool.name, input: c.input, output: outputs[i] }));
@@ -996,7 +1008,9 @@ export async function runChatTurn(turn: ChatTurn) {
   // The decision ran alongside the first search; it is needed here, so a request to make something from the
   // lecture is never treated as content the slides might lack (Oma, 25 Nov 2026: "I can't find a 'set' or any
   // fill-in-the-blank content").
+  mark("images_uploads_done");
   const decided = decision ? await decision : null;
+  mark("decision_awaited");
   const makeTurn = !!decided?.make && !decided.wellbeing;
   const paperAsked = paperWords || (!!decided?.paper && !decided.wellbeing);
   const paperNote = paperAsked ? PAPER_NOTE : null;
@@ -1091,6 +1105,7 @@ export async function runChatTurn(turn: ChatTurn) {
     .filter(([, note]) => !!note)
     .map(([name]) => name);
 
+  mark("model_called");
   const result = streamText({
     model: anthropic(CHAT_MODEL),
     // Tools + core instructions are identical in every chat: one cached prefix shared by all
@@ -1210,7 +1225,10 @@ export async function runChatTurn(turn: ChatTurn) {
         user_id: turn.userId,
         user_message: turn.userMessage,
         history_length: turn.history.length,
-        tool_calls: ctx.toolLog,
+        tool_calls: [
+          ...ctx.toolLog,
+          { name: "timing", purpose: "Where the time before the first word went (ms from the request)", input: {}, status: "ok", slide_keys: [], latency_ms: 0, detail: { ...marks, first_word: firstTextAt ? firstTextAt - turn.startedAt : null } },
+        ],
         retrieved_slide_ids: [...ctx.retrieved.keys()],
         output_text: output,
         citations,

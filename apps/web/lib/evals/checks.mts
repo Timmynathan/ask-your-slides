@@ -47,7 +47,7 @@ export function scoreTrace(t: TraceLike, courseCode: string): Checks {
   const keys = citedKeys(text);
   const retrieved = new Set((t.retrieved_slide_ids ?? []).map((k) => k.toUpperCase()));
   return {
-    retrieval_before_answer: (t.tool_calls ?? []).length > 0,
+    retrieval_before_answer: (t.tool_calls ?? []).some((c) => c.name !== "timing"),
     citations_in_retrieved: keys.every((k) => retrieved.has(k)),
     citations_in_course: keys.every((k) => k.startsWith(`${courseCode}-`)),
     cited_slides: new Set(keys).size,

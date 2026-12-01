@@ -96,7 +96,7 @@ export async function GET(request: Request) {
       latency_ms: r.latency_ms,
       input_tokens: r.input_tokens,
       output_tokens: r.output_tokens,
-      tools: ((r.tool_calls ?? []) as { name: string }[]).map((t) => t.name),
+      tools: ((r.tool_calls ?? []) as { name: string }[]).map((t) => t.name).filter((n) => n !== "timing"),
       cited: ((r.citations ?? []) as unknown[]).length,
       invalid_citations: ((r.invalid_citations ?? []) as unknown[]).length,
       errors: (r.errors ?? []) as { code: string; detail?: string }[],
