@@ -23,6 +23,14 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: |
           token=$(printf '%s' "email-cron" | openssl dgst -sha256 -hmac "$SUPABASE_SECRET_KEY" -hex | sed 's/^.*= //')
-          code=$(curl -s -o out.json -w '%{http_code}' -H "Authorization: Bearer $token" https://askyourslides.com/api/cron/emails)
+          run() { curl -s -o out.json -w '%{http_code}' --max-time 90 -H "Authorization: Bearer $token" https://askyourslides.com/api/cron/emails; }
+          code=$(run) || true
+          # A one-off stall (1 Dec 2026: the server ran out of time before sending anything): try once more
+          # a minute later, so only a problem that lasts fails the run and sends an alert.
+          if [ "$code" != "200" ]; then
+            echo "First try: HTTP $code"; cat out.json; echo
+            sleep 60
+            code=$(run) || true
+          fi
           cat out.json; echo
           test "$code" = "200"
