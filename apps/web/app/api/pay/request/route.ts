@@ -3,6 +3,7 @@ import { z } from "zod";
 import { MAX_PENDING_REQUESTS_A_DAY, PLAN_END_DATE } from "@/lib/plans/config";
 import { planState } from "@/lib/plans/entitlement";
 import { finalsPrice, lagosDayStart } from "@/lib/plans/limits";
+import { inviterCode } from "@/lib/invites";
 import { cleanReferral, paymentDetails, referenceFor, whatsappText, whatsappUrl } from "@/lib/plans/manual-pay";
 import { adminClient, must } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -38,7 +39,8 @@ export async function POST(request: Request) {
   const email = auth.user.email.toLowerCase();
   const reference = await referenceFor(db, auth.user.id);
   const amount = finalsPrice(now);
-  const referral = cleanReferral(body.referral_code);
+  // No code typed: the friend who invited them gets the credit (invite links, owner 1 Dec 2026).
+  const referral = cleanReferral(body.referral_code) ?? (await inviterCode(db, auth.user.id).catch(() => null));
   const [row] = must(
     await db.rpc("create_payment_request", {
       p_user_id: auth.user.id,

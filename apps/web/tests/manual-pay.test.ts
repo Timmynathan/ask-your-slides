@@ -135,6 +135,18 @@ describe("POST /api/pay/request", () => {
     expect(t.payment_requests[0].referral_code).toBe("TOLU"); // typed on a later tap, kept
   });
 
+  it("a student who joined through a friend's invite link credits that friend when they type no code (1 Dec 2026)", async () => {
+    t.profiles = [{ id: "u1", created_at: "2026-11-10T10:00:00+01:00", invited_by: "u2" }, { id: "u2", invite_code: "AMAKAZ4Q" }];
+    await send();
+    expect(t.payment_requests[0].referral_code).toBe("AMAKAZ4Q");
+  });
+
+  it("a typed code wins over the invite link", async () => {
+    t.profiles = [{ id: "u1", created_at: "2026-11-10T10:00:00+01:00", invited_by: "u2" }, { id: "u2", invite_code: "AMAKAZ4Q" }];
+    await send({ referral_code: "tolu" });
+    expect(t.payment_requests[0].referral_code).toBe("TOLU");
+  });
+
   const decide = (status: string) => t.payment_requests.forEach((r) => r.status === "pending" && (r.status = status));
 
   it("keeps the student's reference across requests (a taken one is redrawn)", async () => {

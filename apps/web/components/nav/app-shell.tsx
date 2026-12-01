@@ -17,7 +17,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { ASK_ANYTHING_ON } from "@/lib/ask-feature";
 import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { History, House, Menu, MessageCircle, PanelLeft, PencilLine, X, type LucideIcon } from "lucide-react";
+import { History, House, Menu, MessageCircle, PanelLeft, PencilLine, UserPlus, X, type LucideIcon } from "lucide-react";
 import { LogoMark } from "@/components/brand/logo";
 import { AccountMenu } from "@/components/ui/account-menu";
 import { HoverLink } from "@/components/ui/hover-link";
@@ -348,7 +348,8 @@ export function AppShell({
             {ASK_ANYTHING_ON && <RailButton label="Ask anything" href="/chat" active={page === "chat"} icon={MessageCircle} />}
             <RecentChats recent={recent} open={chatsOpen} setOpen={setChatsOpen} />
             <div className="mt-auto flex flex-col gap-3">
-              {/* Feedback (owner, 20 Nov 2026), just above the account. */}
+              {/* Invite friends (owner, 1 Dec 2026), then feedback (20 Nov 2026), just above the account. */}
+              <RailButton label="Invite friends" href="/invite" active={pathname === "/invite"} icon={UserPlus} />
               <RailButton label="Give us feedback" onClick={() => setFeedback(true)} icon={PencilLine} />
               {/* Just the account icon, no name (owner, 21 Nov 2026). */}
               <span className="grid h-11 w-11 shrink-0 place-items-center">
@@ -442,6 +443,10 @@ export function AppShell({
               </ul>
             )}
             <div className="mt-auto">
+              <Link href="/invite" onClick={() => setDrawer(false)} aria-current={pathname === "/invite" ? "page" : undefined} className={`mx-2 mt-2 ${rowCls} w-[calc(100%-1rem)] ${pathname === "/invite" ? "bg-white/12 text-white" : ""}`}>
+                <UserPlus size={18} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
+                Invite friends
+              </Link>
               <button
                 type="button"
                 onClick={() => {

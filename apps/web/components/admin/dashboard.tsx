@@ -122,6 +122,7 @@ export function AdminDashboard({ initial, tab: initialTab, email, emails }: { in
     if (tab === "feedback" && alerts.newFeedback.total > 0) markFeedbackSeen();
   }, [tab, alerts.newFeedback.total, markFeedbackSeen]);
   const { data, courses, plans, heardFrom, devices, recommend, appFeedback } = snap;
+  const inviters = snap.inviters ?? [];
   const t = data.totals;
   // Real students' answers only: a test run's account is deleted afterwards, so its answer has no
   // student (owner, 21 Nov 2026: test runs showed up as errors).
@@ -273,6 +274,16 @@ export function AdminDashboard({ initial, tab: initialTab, email, emails }: { in
               <BarList rows={heardFrom} />
             </Card>
           </div>
+
+          {/* Invite links (owner, 1 Dec 2026): all time, best first. */}
+          <Card title="Top inviters (all time)">
+            <Table
+              compact
+              empty="No one has joined through an invite link yet."
+              head={["Student", "Code", "Friends joined", "Friends on Finals", "Their payments"]}
+              rows={inviters.map((v) => [v.name ? `${v.name} · ${v.email}` : v.email, v.code, n(v.joined), n(v.paid), `₦${n(v.revenueNaira)}`])}
+            />
+          </Card>
 
           <Recommend data={recommend} />
 

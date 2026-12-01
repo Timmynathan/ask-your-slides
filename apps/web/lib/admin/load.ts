@@ -20,6 +20,39 @@ export interface AdminSnapshot {
   devices: DeviceStats;
   recommend: RecommendStats;
   appFeedback: AppFeedbackRow[];
+  /** Invite links, all time (owner, 1 Dec 2026): who brought how many students, and how many paid. */
+  inviters: Inviter[];
+}
+
+export interface Inviter {
+  name: string | null;
+  email: string;
+  code: string;
+  joined: number;
+  paid: number;
+  revenueNaira: number;
+}
+
+/** Top inviters, all time. Empty until the invites migration is pushed. */
+async function inviterStats(db: ReturnType<typeof adminClient>): Promise<Inviter[]> {
+  const [owners, invited, paid] = await Promise.all([
+    db.from("profiles").select("id, email, display_name, invite_code").not("invite_code", "is", null).limit(5000),
+    db.from("profiles").select("invited_by").not("invited_by", "is", null).eq("onboarded", true).limit(5000),
+    db.from("payment_requests").select("referral_code, amount_naira").eq("status", "approved").not("referral_code", "is", null).limit(5000),
+  ]);
+  if (owners.error || invited.error) return [];
+  const joined = new Map<string, number>();
+  for (const r of (invited.data ?? []) as { invited_by: string }[]) joined.set(r.invited_by, (joined.get(r.invited_by) ?? 0) + 1);
+  const pay = new Map<string, { n: number; naira: number }>();
+  for (const r of (paid.data ?? []) as { referral_code: string; amount_naira: number }[]) {
+    const x = pay.get(r.referral_code) ?? { n: 0, naira: 0 };
+    pay.set(r.referral_code, { n: x.n + 1, naira: x.naira + r.amount_naira });
+  }
+  return ((owners.data ?? []) as { id: string; email: string; display_name: string | null; invite_code: string }[])
+    .map((o) => ({ name: o.display_name, email: o.email, code: o.invite_code, joined: joined.get(o.id) ?? 0, paid: pay.get(o.invite_code)?.n ?? 0, revenueNaira: pay.get(o.invite_code)?.naira ?? 0 }))
+    .filter((o) => o.joined > 0 || o.paid > 0)
+    .sort((a, b) => b.paid - a.paid || b.joined - a.joined)
+    .slice(0, 50);
 }
 
 export async function loadAdminSnapshot(range: Range): Promise<AdminSnapshot> {
@@ -37,6 +70,7 @@ export async function loadAdminSnapshot(range: Range): Promise<AdminSnapshot> {
     recommendStats(db, from),
     signInInfo(db),
   ]);
+  const inviters = await inviterStats(db).catch(() => []);
   if (error) throw new Error(`Couldn't load the admin numbers: ${error.message}`);
   const appFeedback = ((appFeedbackRows ?? []) as unknown as { id: string; created_at: string; message: string; sentiment: "good" | "bad" | null; features: string[]; page: string | null; profiles: { email: string } | null }[]).map((r) => ({
     id: r.id,
@@ -55,7 +89,7 @@ export async function loadAdminSnapshot(range: Range): Promise<AdminSnapshot> {
   // admin_overview lists every course in sort_order (unique), so its rows line up with this list.
   const departments = (courses.data ?? []) as { code: string; department: string }[];
   const withDepartments = overview.courses.map((c, i) => ({ ...c, department: departments[i]?.code === c.code ? departments[i].department : "Other" }));
-  return { range, data: overview, courses: withDepartments, plans, heardFrom, devices, recommend, appFeedback };
+  return { range, data: overview, courses: withDepartments, plans, heardFrom, devices, recommend, appFeedback, inviters };
 }
 
 /** The admin numbers, with the owner's and admins' own accounts left out of activity (migration

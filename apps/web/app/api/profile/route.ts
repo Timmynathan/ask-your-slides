@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { HEARD_FROM_IDS } from "@/lib/heard-from";
 import { programmeChoices } from "@/lib/programmes";
+import { cookies } from "next/headers";
+import { claimInvite, INVITE_COOKIE } from "@/lib/invites";
+import { adminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 // Runs as the student: RLS + column grants allow only display_name, onboarded, study_partner,
@@ -37,5 +40,13 @@ export async function POST(request: Request) {
   }
   const { error } = await supabase.from("profiles").update(update).eq("id", auth.user.id);
   if (error) return NextResponse.json({ error: "Couldn't save. Try again." }, { status: 500 });
+  // Opened a friend's invite link before signing up (owner, 1 Dec 2026): record who invited them, once.
+  // claim_invite only takes new accounts, so the cookie is dropped whatever the outcome.
+  const jar = await cookies();
+  const invite = jar.get(INVITE_COOKIE)?.value;
+  if (invite) {
+    await claimInvite(adminClient(), auth.user.id, invite).catch(() => null);
+    jar.delete(INVITE_COOKIE);
+  }
   return NextResponse.json({ ok: true });
 }

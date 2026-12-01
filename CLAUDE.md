@@ -180,8 +180,8 @@ Read this first, then PRD.md (source of truth for behaviour) and `git log -20`.
   and download them from SharePoint (open the link with &download=1 in the signed-in browser).
   Ingested 29 Nov; "COS101 is now on AskYourSlides" emailed the same day to all 33 first-year CS/SEN/DS students
   with updates on (logged in email_sends as newslides), shaddai.ukpe and adenike.ireyomi included.
-- CS 100 level course list (Adenike, 27 Nov): she says an English course they don't take is listed. Check the
-  catalog for computer-science 100-level at the next sync (owner: later on 27 Nov).
+- CS 100 level course list (Adenike, 27 Nov): an English course they don't take is listed. Owner, 1 Dec 2026:
+  leave it as is; students who don't take it can remove it.
 - Other empty 100–300 level folders are listed in data/_reports/ays4-gaps.md (section 3).
 
 ## How to work with the owner
