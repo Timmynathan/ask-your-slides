@@ -4,7 +4,9 @@
 // removed, owner 17 Nov 2026: students found it confusing; questions + answers are enough). Opened from
 // "Past questions" in the Topics panel, or from a topic chat's "N past questions" chip (practice for
 // that topic, with a way back to the chat). Answers are fetched only after an attempt.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Camera, X } from "lucide-react";
+import { blobToDataUrl, shrinkImage } from "@/lib/ui/shrink-image";
 import { useDictation } from "@/lib/ui/use-dictation";
 import "katex/dist/katex.min.css";
 import ReactMarkdown from "react-markdown";
@@ -220,13 +222,16 @@ function Picker({ course, topics, data, onPick }: { course: CourseItem; topics: 
 }
 
 // ── Practice: one question at a time ───────────────────────
+/** Photos per answer (the server accepts the same number: app/api/past/attempt). */
+const MAX_ANSWER_PHOTOS = 3;
+
 type Result = {
   mode: "marked" | "mcq" | "revealed";
   grounding: Grounding | null;
   score?: number;
   max: number;
   correct?: boolean;
-  feedback?: { good: string[]; missing: string[]; summary: string };
+  feedback?: { good: string[]; missing: string[]; summary: string; photos?: number; read?: string };
   model_answer: string | null;
   citations: CitationInfo[];
   answer_key: string | null;
@@ -259,6 +264,10 @@ function Practice(props: {
   const [i, setI] = useState(0);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [results, setResults] = useState<Record<string, Result>>({});
+  // Photos of a handwritten or drawn answer (owner, 1 Dec 2026), per question, shrunk in the browser.
+  const [photos, setPhotos] = useState<Record<string, { id: string; url: string }[]>>({});
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"mark" | "reveal" | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Speak the answer instead of typing it (owner, 17 Nov 2026): the same browser voice typing as
@@ -289,7 +298,24 @@ function Practice(props: {
   // Free: the course's free practice question(s) and nothing else (the server checks again).
   const locked = refused.includes(q.id) || (data.access.plan === "free" && !freeUsed.includes(q.id) && freeUsed.length >= data.access.freeLimit);
 
-  const send = async (payload: { answer?: string; reveal?: true }) => {
+  const shots = photos[q.id] ?? [];
+  const addPhotos = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setPhotoError(null);
+    const room = MAX_ANSWER_PHOTOS - shots.length;
+    const chosen = [...files].filter((f) => f.type.startsWith("image/"));
+    if (chosen.length < files.length) setPhotoError("Add photos (JPEG or PNG). For a PDF, take a photo of the page instead.");
+    if (chosen.length > room) setPhotoError(`Up to ${MAX_ANSWER_PHOTOS} photos per question.`);
+    try {
+      const added = await Promise.all(chosen.slice(0, Math.max(0, room)).map(async (f) => ({ id: crypto.randomUUID(), url: await blobToDataUrl(await shrinkImage(f)) })));
+      setPhotos((m) => ({ ...m, [q.id]: [...(m[q.id] ?? []), ...added] }));
+    } catch (e) {
+      setPhotoError((e as Error).message);
+    }
+  };
+  const removePhoto = (id: string) => setPhotos((m) => ({ ...m, [q.id]: (m[q.id] ?? []).filter((x) => x.id !== id) }));
+
+  const send = async (payload: { answer?: string; reveal?: true; images?: string[] }) => {
     setBusy(payload.reveal ? "reveal" : "mark");
     setError(null);
     try {
@@ -442,13 +468,54 @@ function Practice(props: {
               ) : dictation.listening ? (
                 <p role="status" className="mt-1.5 text-[12px] text-ink">Listening… tap the red button when you&apos;re done, then check your answer.</p>
               ) : null}
+              {/* A drawn or handwritten answer: photos are marked with the typed text. */}
+              <input
+                ref={photoInput}
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  void addPhotos(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {shots.map((ph, k) => (
+                  <div key={ph.id} className="relative">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={ph.url} alt={`Photo ${k + 1} of your answer`} className="h-16 w-16 rounded-lg object-cover ring-1 ring-line" />
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(ph.id)}
+                      aria-label={`Remove photo ${k + 1}`}
+                      className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-ink text-page shadow"
+                    >
+                      <X size={12} strokeWidth={2} aria-hidden />
+                    </button>
+                  </div>
+                ))}
+                {shots.length < MAX_ANSWER_PHOTOS && (
+                  <button
+                    type="button"
+                    disabled={!!busy}
+                    onClick={() => photoInput.current?.click()}
+                    className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[13px] text-ink ring-1 ring-line transition hover:bg-sunken disabled:opacity-40"
+                  >
+                    <Camera size={16} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
+                    {shots.length ? "Add another photo" : "Add a photo of your answer"}
+                  </button>
+                )}
+                {!shots.length && <span className="text-[12px] text-muted">For drawings, diagrams or handwritten working.</span>}
+              </div>
+              {photoError && <p role="alert" className="mt-1.5 text-[12px] text-red-700 dark:text-red-400">{photoError}</p>}
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  disabled={!draft.trim() || !!busy}
+                  disabled={(!draft.trim() && !shots.length) || !!busy}
                   onClick={() => {
                     dictation.stop();
-                    void send({ answer: draft });
+                    void send({ answer: draft, images: shots.map((x) => x.url) });
                   }}
                   className="inline-flex items-center gap-2 rounded-full bg-navy px-5 py-2.5 text-sm text-white transition enabled:hover:opacity-90 enabled:active:scale-95 disabled:opacity-40"
                 >
@@ -472,7 +539,7 @@ function Practice(props: {
         )}
         {error && <p className="mt-3 text-sm text-rose-700 dark:text-rose-300">{error}</p>}
 
-        {result && <ResultView result={result} draft={q.type === "mcq" ? null : draft} course={course} onCite={props.onCite} partnerName={props.partnerName} />}
+        {result && <ResultView result={result} draft={q.type === "mcq" ? null : draft} photos={q.type === "mcq" ? [] : shots.map((x) => x.url)} course={course} onCite={props.onCite} partnerName={props.partnerName} />}
       </article>
 
       <div className="mt-4 flex items-center justify-between">
@@ -487,7 +554,7 @@ function Practice(props: {
   );
 }
 
-function ResultView({ result, draft, course, onCite, partnerName }: { result: Result; draft: string | null; course: CourseItem; onCite(k: string): void; partnerName: string }) {
+function ResultView({ result, draft, photos, course, onCite, partnerName }: { result: Result; draft: string | null; photos: string[]; course: CourseItem; onCite(k: string): void; partnerName: string }) {
   return (
     <div className="mt-5 space-y-4 border-t border-line pt-4">
       {result.grounding === "general" && (
@@ -498,10 +565,24 @@ function ResultView({ result, draft, course, onCite, partnerName }: { result: Re
       {result.grounding === "partial" && (
         <p role="note" className="text-[13px] text-muted">Partly from your slides: the cited parts are from them; the rest is general knowledge.</p>
       )}
-      {draft && result.mode === "marked" && (
+      {(draft || photos.length > 0) && result.mode === "marked" && (
         <details className="text-[14px] text-ink/80">
           <summary className="cursor-pointer text-[13px] text-muted">Your answer</summary>
-          <p className="mt-2 whitespace-pre-wrap">{draft}</p>
+          {draft && <p className="mt-2 whitespace-pre-wrap">{draft}</p>}
+          {photos.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {photos.map((u, k) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={k} src={u} alt={`Photo ${k + 1} of your answer`} className="max-h-48 rounded-lg ring-1 ring-line" />
+              ))}
+            </div>
+          )}
+        </details>
+      )}
+      {result.mode === "marked" && result.feedback?.read && (
+        <details className="text-[14px] text-ink/80">
+          <summary className="cursor-pointer text-[13px] text-muted">What I read from your photo{(result.feedback.photos ?? 1) === 1 ? "" : "s"}</summary>
+          <p className="mt-2 whitespace-pre-wrap">{result.feedback.read}</p>
         </details>
       )}
       {result.mode === "marked" && result.feedback && (

@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { CHAT_MODEL } from "@/lib/agent/run";
 import { effectiveMarks, paperLabel, stems, type PastQuestion } from "@/lib/past/map";
-import { MARKING_INSTRUCTIONS, MarkingOutput, markingPrompt, normaliseScheme, scoreFrom, type SchemePoint } from "@/lib/past/marking";
+import { MARKING_INSTRUCTIONS, MarkingOutput, MarkingOutputWithPhotos, PHOTO_MARKING_NOTE, markingPrompt, normaliseScheme, scoreFrom, type SchemePoint } from "@/lib/past/marking";
 import type { CitationInfo } from "@/lib/study/format";
 import { adminClient, must } from "@/lib/supabase/admin";
 import { PAST_QUESTIONS_LIVE } from "@/lib/past/feature";
@@ -16,6 +16,8 @@ import { logLimitEvent, planState } from "@/lib/plans/entitlement";
 
 // POST /api/past/attempt (PRD F10 B)
 //   {question_id, answer}         written: marked by CHAT_MODEL against the scheme (counts towards the daily cap)
+//   {question_id, answer?, images} written with photos of the answer (handwriting, drawings): the model
+//                                  reads them as part of the answer; the photos aren't kept, what it read is
 //   {question_id, answer: "B"}    multiple choice: instant, no model call
 //   {question_id, reveal: true}   "Show answer": saved as an attempt with no score
 // The model answer, scheme and MCQ key are only ever sent from here, after an attempt.
@@ -24,9 +26,19 @@ export const maxDuration = 60;
 
 const USD_PER_MTOK = { input: 0.1, output: 0.5 }; // Claude Haiku 5.5, as in lib/agent/run.ts
 
+/** Photos of an answer: up to 3, shrunk in the browser (~300 KB each), as in the chat box. */
+export const MAX_ANSWER_PHOTOS = 3;
+const Photo = z.string().regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/, "That photo couldn't be read. Try a JPEG or PNG.").max(2_800_000, "That photo is too large.");
+
 const Body = z.union([
   z.object({ question_id: z.string().uuid(), reveal: z.literal(true) }),
-  z.object({ question_id: z.string().uuid(), answer: z.string().trim().min(1, "Write an answer first.").max(8000, "That answer is too long.") }),
+  z
+    .object({
+      question_id: z.string().uuid(),
+      answer: z.string().trim().max(8000, "That answer is too long.").default(""),
+      images: z.array(Photo).max(MAX_ANSWER_PHOTOS, `Add up to ${MAX_ANSWER_PHOTOS} photos.`).default([]),
+    })
+    .refine((b) => b.answer.length > 0 || b.images.length > 0, "Write an answer or add a photo first."),
 ]);
 
 type Full = PastQuestion & {
@@ -115,17 +127,36 @@ export async function POST(request: Request) {
     question: q.text,
     scheme,
     modelAnswer: q.model_answer ?? "",
-    answer: body.answer,
+    answer: body.answer || (body.images.length ? "(No typed text: the answer is in the attached photos.)" : ""),
   });
+  const photos = body.images;
 
   let result;
   try {
-    result = await generateText({
-      model: anthropic(CHAT_MODEL),
+    const common = { model: anthropic(CHAT_MODEL), maxOutputTokens: photos.length ? 2500 : 1500 };
+    result = photos.length
+      ? await generateText({
+          ...common,
+          system: MARKING_INSTRUCTIONS + PHOTO_MARKING_NOTE,
+          messages: [
+            {
+              role: "user",
+              content: [
+                { type: "text", text: `${prompt}\n\nThe student attached ${photos.length} photo${photos.length === 1 ? "" : "s"} of their answer:` },
+                ...photos.map((url) => ({ type: "image" as const, image: url })),
+              ],
+            },
+          ],
+          output: Output.object({ schema: MarkingOutputWithPhotos }),
+          // A short think (as for marking in chat): without it a correct Venn diagram lost marks for "f in P
+          // only" when P was drawn inside Q (test, 1 Dec 2026).
+          providerOptions: { anthropic: { thinking: { type: "adaptive" }, effort: "low" } },
+        })
+      : await generateText({
+      ...common,
       system: MARKING_INSTRUCTIONS,
       prompt,
       output: Output.object({ schema: MarkingOutput }),
-      maxOutputTokens: 1500,
       providerOptions: { anthropic: { thinking: { type: "disabled" } } },
     });
   } catch (e) {
@@ -134,21 +165,32 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Couldn't mark that just now. Try again." }, { status: 502 });
   }
   const marking = result.output;
+  const read = "read" in marking ? String(marking.read ?? "").trim() : "";
   const score = scoreFrom(scheme, marking.points, max);
-  const feedback = { good: marking.good, missing: marking.missing, summary: marking.summary, points: scheme.map((p, i) => ({ ...p, awarded: marking.points[i]?.awarded ?? "none" })) };
+  const feedback = {
+    good: marking.good,
+    missing: marking.missing,
+    summary: marking.summary,
+    points: scheme.map((p, i) => ({ ...p, awarded: marking.points[i]?.awarded ?? "none" })),
+    ...(photos.length ? { photos: photos.length, read } : {}),
+  };
+  // The photos aren't kept; what was read from them is saved with the answer.
+  const saved = photos.length
+    ? [body.answer, `[${photos.length} photo${photos.length === 1 ? "" : "s"} of the answer, read as]\n${read}`].filter(Boolean).join("\n\n")
+    : body.answer;
 
   const inTok = result.usage.inputTokens ?? 0;
   const outTok = result.usage.outputTokens ?? 0;
   await Promise.all([
-    db.from("practice_attempts").insert({ user_id: auth.user.id, question_id: q.id, answer: body.answer, score, max_score: max, feedback }).then(must),
+    db.from("practice_attempts").insert({ user_id: auth.user.id, question_id: q.id, answer: saved, score, max_score: max, feedback }).then(must),
     db
       .from("traces")
       .insert({
         kind: "marking",
         course_id: q.course_id,
         user_id: auth.user.id,
-        user_message: body.answer,
-        tool_calls: [{ name: "mark", input: { question_id: q.id, number: q.number, max } }],
+        user_message: saved,
+        tool_calls: [{ name: "mark", input: { question_id: q.id, number: q.number, max, photos: photos.length } }],
         output_text: JSON.stringify({ score, ...marking }),
         input_tokens: inTok,
         output_tokens: outTok,

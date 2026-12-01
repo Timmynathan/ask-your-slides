@@ -19,6 +19,22 @@ export const MarkingOutput = z.object({
 });
 export type MarkingResult = z.infer<typeof MarkingOutput>;
 
+/** With photos of a handwritten or drawn answer (owner, 1 Dec 2026: a student couldn't answer a "draw"
+ *  question): the model also says what it read, so the student can check it was read right. */
+export const MarkingOutputWithPhotos = z.object({
+  // First, so the marking that follows rests on a careful reading of the photos.
+  read: z
+    .string()
+    .describe(
+      "Written before marking: what the student's photos show, in plain words. Their written text as written; for a drawing, its parts and labels, and for each labelled item every shape or region that encloses it (a shape drawn inside another is inside both). Say if a photo is unreadable.",
+    ),
+  ...MarkingOutput.shape,
+});
+
+export const PHOTO_MARKING_NOTE = `
+
+The student may attach photos of their answer: handwriting, working, or a drawing (a diagram, graph, flowchart, circuit, table or sketch). The photos are part of the answer: read them carefully and mark what they show together with any typed text. Judge a drawing on what an examiner would look for: the right parts, correct labels and connections, axes and values where they matter, not neatness. Read positions carefully before judging: an item inside a shape that is itself inside another shape belongs to both (a circle drawn inside another circle is a subset of it). If a photo is blurred, unreadable or not an answer to this question, mark only what you can read and say so kindly in the summary (suggest a clearer, well-lit photo).`;
+
 export const MARKING_INSTRUCTIONS = `You mark a student's practice answer to a past exam question at Pan-Atlantic University (PAU), like a fair, consistent examiner. This is revision practice.
 
 You get the question, its marks, the examiner's marking scheme (points with marks) and a model answer. For each marking-scheme point, in order, decide:
