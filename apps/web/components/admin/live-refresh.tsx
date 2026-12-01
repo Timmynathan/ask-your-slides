@@ -1,6 +1,6 @@
 "use client";
 
-// /admin/payments and /admin/promo update themselves every 30 seconds while open (owner, 1 Dec 2026),
+// /admin/payments and /admin/promo update themselves every minute while open (owner, 1 Dec 2026),
 // and the Dashboard link shows a red dot when new feedback came in.
 import Link from "next/link";
 import { useRouter } from "next/navigation";

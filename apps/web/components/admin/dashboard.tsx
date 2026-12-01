@@ -82,8 +82,8 @@ function Dot({ n, label }: { n: number; label: string }) {
 
 export function AdminDashboard({ initial, tab: initialTab, email, emails }: { initial: AdminSnapshot; tab: Tab; email: string; emails: ReactNode }) {
   const [tab, setTab] = useState<Tab>(initialTab);
-  // Live (owner, 1 Dec 2026): the numbers update every 30 seconds while the page is open, and a period
-  // switch shows at once from memory when it was loaded before (the other periods load in the background).
+  // Live (owner, 1 Dec 2026): the numbers update every minute while the page is open, and a period
+  // switch shows at once from memory when it was loaded before.
   const [range, setRange] = useState<Range>(initial.range);
   const [snap, setSnap] = useState<AdminSnapshot>(initial);
   const [loadingRange, setLoadingRange] = useState(false);
@@ -91,7 +91,7 @@ export function AdminDashboard({ initial, tab: initialTab, email, emails }: { in
   const cache = useRef(new Map<Range, AdminSnapshot>([[initial.range, initial]]));
   const rangeRef = useRef(range);
   const load = (r: Range) =>
-    fetch(`/api/admin/overview?range=${r}`, { cache: "no-store" })
+    fetch(`/api/admin/overview?range=${r}`, { cache: "no-store", signal: AbortSignal.timeout(30_000) })
       .then((res) => (res.ok ? (res.json() as Promise<AdminSnapshot>) : Promise.reject(new Error(String(res.status)))))
       .then((x) => {
         cache.current.set(r, x);
@@ -110,17 +110,11 @@ export function AdminDashboard({ initial, tab: initialTab, email, emails }: { in
       .catch(() => {})
       .finally(() => rangeRef.current === r && setLoadingRange(false));
   }
-  useEffect(() => {
-    // The other periods, one after another, shortly after the page opens: switching is then instant.
-    const t = setTimeout(async () => {
-      for (const r of RANGES.map((x) => x.id)) if (!cache.current.has(r)) await load(r).catch(() => {});
-    }, 1500);
-    return () => clearTimeout(t);
-  }, []);
+  // Only the period on screen updates; a period seen before shows its last copy at once when picked.
+  // (The other periods are no longer loaded in the background: 1 Dec 2026, database load.)
   useLive(() => {
-    // Only the period on screen; another period shows its last copy at once when picked, then updates.
-    load(rangeRef.current).catch(() => {});
     setTick((x) => x + 1);
+    return load(rangeRef.current);
   });
   const alerts = useAdminAlerts("Admin · Ask Your Slides");
   const { markFeedbackSeen } = alerts;
@@ -643,7 +637,7 @@ function Answers({ range, tick }: { range: Range; tick: number }) {
       clearTimeout(t);
     };
   }, [range, page, filter, query]);
-  // Live: the same page again every 30 seconds, quietly (no "Loading…", a failed try keeps what's shown).
+  // Live: the same page again every minute, quietly (no "Loading…", a failed try keeps what's shown).
   useEffect(() => {
     if (!tick) return;
     fetch(`/api/admin/answers?range=${range}&page=${page}&filter=${filter}&q=${encodeURIComponent(query)}`)

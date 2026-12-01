@@ -6,31 +6,54 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AdminAlerts } from "@/lib/admin-shared";
 
-export const LIVE_EVERY_MS = 30_000;
+export const LIVE_EVERY_MS = 60_000;
+const MAX_WAIT_MS = 5 * 60_000;
 
-/** Calls `run` every `every` ms while the page is in view, and straight away when the owner comes back
- *  to the tab (a hidden tab doesn't poll). */
-export function useLive(run: () => void, every = LIVE_EVERY_MS) {
+/** Calls `run` every `every` ms while the page is in view, and when the owner comes back to the tab (a
+ *  hidden tab doesn't poll). Never two at once: the next wait starts only when the last run has finished,
+ *  and a failed or slow run doubles the wait (up to 5 minutes), so a struggling database is never piled
+ *  on (1 Dec 2026: overlapping 30-second updates filled the database's connections). */
+export function useLive(run: () => unknown, every = LIVE_EVERY_MS) {
   const ref = useRef(run);
   useEffect(() => {
     ref.current = run;
   });
   useEffect(() => {
+    let wait = every;
+    let busy = false;
     let last = Date.now();
-    const tick = () => {
-      if (document.visibilityState !== "visible") return;
-      last = Date.now();
-      ref.current();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    const schedule = () => {
+      clearTimeout(timer);
+      if (!stopped) timer = setTimeout(tick, wait);
     };
-    const id = setInterval(tick, every);
+    async function tick() {
+      if (busy || stopped) return;
+      if (document.visibilityState !== "visible") return schedule();
+      busy = true;
+      last = Date.now();
+      const started = Date.now();
+      try {
+        await ref.current();
+        wait = Date.now() - started > 10_000 ? Math.min(wait * 2, MAX_WAIT_MS) : every;
+      } catch {
+        wait = Math.min(wait * 2, MAX_WAIT_MS);
+      } finally {
+        busy = false;
+        schedule();
+      }
+    }
+    schedule();
     // Back on the tab after a while: catch up now rather than at the next tick.
     const back = () => {
-      if (document.visibilityState === "visible" && Date.now() - last > 5_000) tick();
+      if (document.visibilityState === "visible" && !busy && Date.now() - last > every) void tick();
     };
     document.addEventListener("visibilitychange", back);
     window.addEventListener("focus", back);
     return () => {
-      clearInterval(id);
+      stopped = true;
+      clearTimeout(timer);
       document.removeEventListener("visibilitychange", back);
       window.removeEventListener("focus", back);
     };
@@ -76,13 +99,16 @@ export function useAdminAlerts(title: string): AlertState {
   });
   const [newSince, setNewSince] = useState<string | null>(null);
 
-  const load = useCallback(() => {
-    fetch("/api/admin/alerts", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((a: AdminAlerts | null) => a && setAlerts(a))
-      .catch(() => {});
-  }, []);
-  useEffect(load, [load]);
+  const load = useCallback(
+    () =>
+      fetch("/api/admin/alerts", { cache: "no-store", signal: AbortSignal.timeout(20_000) })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((a: AdminAlerts) => setAlerts(a)),
+    [],
+  );
+  useEffect(() => {
+    load().catch(() => {});
+  }, [load]);
   useLive(load);
 
   // Compared as times, not text: the database writes "+00:00", the browser "Z".

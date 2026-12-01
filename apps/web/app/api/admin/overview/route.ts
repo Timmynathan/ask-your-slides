@@ -4,7 +4,7 @@ import { loadAdminSnapshot } from "@/lib/admin/load";
 import { createClient } from "@/lib/supabase/server";
 
 // GET /api/admin/overview?range=30d: everything /admin shows for one period (lib/admin/load.ts). The
-// dashboard calls it every 30 seconds while it is open, and when the period changes (owner, 1 Dec 2026).
+// dashboard calls it every minute while it is open, and when the period changes (owner, 1 Dec 2026).
 // Owner-only; anyone else gets a 404.
 export async function GET(request: Request) {
   const supabase = await createClient();
