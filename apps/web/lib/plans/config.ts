@@ -73,3 +73,7 @@ export const MAX_UPLOAD_PHOTOS = 10;
 export const MAX_UPLOAD_PDF_PAGES = 20;
 /** One file, in MB (photos are shrunk on the phone first, so this mostly limits PDFs). */
 export const MAX_UPLOAD_MB = 15;
+/** Web searches a student can run a day (owner, 2 Dec 2026: the chat box's "Search the web" switch, and
+ *  questions asking for help beyond the slides). Each costs ~2–5 US cents; the site-wide cap is
+ *  LOOKUPS_PER_DAY in lib/agent/tools.ts. */
+export const WEB_SEARCHES_A_DAY: Record<PlanId, number> = { free: 3, finals: 15 };

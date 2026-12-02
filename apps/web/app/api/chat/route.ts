@@ -38,6 +38,8 @@ const Body = z.object({
   focus_slide: z.string().regex(SLIDE_KEY_RE).optional(),
   // Photos from the chat box's + (owner, 21 Nov 2026): a test question, a diagram, notes. Shrunk in
   // the browser to ~1600 px JPEG; sent to the model with this question only, not stored.
+  // The chat box's "Search the web" switch (owner, 2 Dec 2026): look beyond the slides on the web for this question.
+  web: z.boolean().optional(),
   images: z.array(z.string().regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/).max(MAX_IMAGE_CHARS)).max(MAX_CHAT_IMAGES).optional(),
 });
 
@@ -53,7 +55,7 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Bad request." }, { status: 400 });
   }
-  const { conversation_id: conversationId, message, message_id: messageId, edit, focus_slide: focusSlide, images = [] } = parsed.data;
+  const { conversation_id: conversationId, message, message_id: messageId, edit, focus_slide: focusSlide, images = [], web = false } = parsed.data;
   // The first slide search usually searches the question itself: start its embedding now, while the
   // checks below run (lib/agent/embed.ts).
   prefetchQueryEmbedding(message);
@@ -184,6 +186,8 @@ export async function POST(request: Request) {
     focusSlide: focusSlide?.startsWith(`${course.code}-`) ? focusSlide : undefined,
     planNote: admitted.planNote,
     refund: admitted.refund,
+    web,
+    plan: admitted.state.plan,
   });
 
   // Finish (and save) the answer even if the student closes the tab mid-stream.

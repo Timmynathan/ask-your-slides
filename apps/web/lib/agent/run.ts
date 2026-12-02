@@ -5,10 +5,11 @@ import { isStepCount, streamText, type ModelMessage, type TextStreamPart, type T
 import { createCitationFilter } from "./citations";
 import { supportsClaim } from "./support";
 import { CORE_INSTRUCTIONS, TURN_REMINDER, chatContext, partnerContext } from "./prompt";
-import { LOOKUP_LOG_NAME, LOOKUPS_PER_DAY, lookupsToday, buildTools, getMaterialPages, listTopics, materialKey, newContext, NO_MATCH_SIMILARITY, searchSlides, viewSlides, type AgentContext, type Citation } from "./tools";
+import { LOOKUP_LOG_NAME, LOOKUPS_PER_DAY, lookupsToday, lookupsTodayFor, buildTools, getMaterialPages, listTopics, materialKey, newContext, NO_MATCH_SIMILARITY, searchSlides, viewSlides, type AgentContext, type Citation } from "./tools";
 import { ASKS_VISUAL, pictureSlides } from "./slide-images";
 import { PROMPT_VERSION } from "./prompt-version";
-import { decideLookup, researchBackground } from "./background-research";
+import { decideLookup, researchBackground, researchTopic } from "./background-research";
+import { WEB_SEARCHES_A_DAY, type PlanId } from "@/lib/plans/config";
 import { adminClient, must } from "@/lib/supabase/admin";
 import { parseSlideKey } from "@/lib/study/course-code";
 
@@ -74,11 +75,19 @@ export interface ChatTurn {
   planNote?: string | null;
   /** Gives back what the plan gate took when the turn produced nothing. */
   refund?: () => Promise<void>;
+  /** The chat box's "Search the web" switch was on (owner, 2 Dec 2026). */
+  web?: boolean;
+  /** The student's plan, for the daily web-search limit (WEB_SEARCHES_A_DAY). */
+  plan?: PlanId;
 }
+
+/** What the answer took from the web, for the line under it: the pages, or why it didn't search. */
+export type WebUse = { sources: { title: string; url: string }[] } | { skipped: "limit" | "paused" | "none" } | null;
 
 export interface TurnSummary {
   citations: Citation[];
   fallback: { topic: string; used: boolean } | null;
+  web: WebUse;
 }
 
 /** Earlier answers go back to the model with their citation markers intact. Stripping them made
@@ -1069,7 +1078,7 @@ export async function runChatTurn(turn: ChatTurn) {
   let backgroundNote: string | null = null;
   if (decided) {
     lookupCost += decided.cost;
-    ctx.toolLog.push({ name: "lookup_decision", purpose: "Decide whether the answer needs facts from outside the slides", input: {}, status: "ok", slide_keys: [], latency_ms: 0, detail: { lookup: decided.lookup, make: decided.make, paper: decided.paper, careful: decided.careful, about: decided.about, cost_usd: decided.cost } });
+    ctx.toolLog.push({ name: "lookup_decision", purpose: "Decide whether the answer needs facts from outside the slides", input: {}, status: "ok", slide_keys: [], latency_ms: 0, detail: { lookup: decided.lookup, beyond: decided.beyond, web_switch: !!turn.web, make: decided.make, paper: decided.paper, careful: decided.careful, about: decided.about, cost_usd: decided.cost } });
   }
   const careTurn = !!decided?.wellbeing;
   const careNote = careTurn
@@ -1086,11 +1095,18 @@ export async function runChatTurn(turn: ChatTurn) {
         pre.push({ id: `presearch_${turn.assistantMessageId}_make${i}`, name: getMaterialPages.name, input: r, output: await getMaterialPages.run(ctx, r as never) });
       }
     }
-    makeNote = `The student is asking you to make something from ${turn.topicId ? "this lecture (its slides are above)" : "the course"}: questions, flashcards, notes, a sample piece of writing or the like. Make it now, from the slides, covering the whole ${turn.topicId ? "lecture" : "part they name"}, in the form they asked for. It is a request, not a question about the slides: never look for it in the slides or say the slides don't contain it. A sample piece of writing (a report, letter, memo; "an actual report with actual information" means this too): write it in full, following the structure the slides teach, with realistic, specific content; say in one line at the start that the facts are made up for practice and must be replaced with real ones, and leave the student's own details as blanks.`;
+    makeNote = `The student is asking you to make something from ${turn.topicId ? "this lecture (its slides are above)" : "the course"}: questions, flashcards, notes, a sample piece of writing or the like. Make it now, from the slides, covering the whole ${turn.topicId ? "lecture" : "part they name"}, in the form they asked for. Questions use fresh numbers, cases and scenarios, never a slide's own worked example or figures (the student has seen those), and each states everything needed to answer it, so it makes sense without the notes; they test the methods and ideas the slides teach. It is a request, not a question about the slides: never look for it in the slides or say the slides don't contain it. A sample piece of writing (a report, letter, memo; "an actual report with actual information" means this too): write it in full, following the structure the slides teach, with realistic, specific content; say in one line at the start that the facts are made up for practice and must be replaced with real ones, and leave the student's own details as blanks.`;
   }
+  // The student's own daily limit (owner, 2 Dec 2026), counted with the site-wide one.
+  const webLimit = WEB_SEARCHES_A_DAY[turn.plan ?? "free"];
+  const studentLookupsLeft = async () => webLimit - (await lookupsTodayFor(db, turn.userId).catch(() => webLimit));
+  let webUse: WebUse = null;
+  let itemsLookup = false;
   if (decided?.lookup && !careTurn && !makeTurn && !chitChat && !answering && !walkthrough) {
+    itemsLookup = true;
     const used = await lookupsToday(db).catch(() => LOOKUPS_PER_DAY);
-    if (used >= LOOKUPS_PER_DAY) {
+    if (used >= LOOKUPS_PER_DAY || (await studentLookupsLeft()) <= 0) {
+      if (turn.web) webUse = { skipped: used >= LOOKUPS_PER_DAY ? "paused" : "limit" };
       backgroundNote = "The student wants background beyond the slides (on a case, law, person or event), but outside lookups are paused for today. Answer from the slides; for anything beyond them, say in a line that you couldn't confirm more details, rather than adding facts from memory.";
     } else {
       if (turn.topicId && !ctx.readMaterial) {
@@ -1124,9 +1140,53 @@ export async function runChatTurn(turn: ChatTurn) {
         detail: { cost_usd: research?.cost ?? 0, notes: research?.notes ?? null },
       });
       const rules = "Give the slides' version first, in your own words with citations; then the background in a <general> block. If the notes give a detail that differs from the slide (a year, court, country, title), keep the slide's version as the main answer and note the difference in these words: \"Some sources describe this differently: … Your slides present it as …; for the exam, follow your slides, and check with your lecturer if unsure.\" Only for a real difference the notes state: when the notes simply couldn't confirm something, say so in one short line (\"I couldn't confirm what the circulars contained.\"), with no \"some sources\", no \"follow your slides\" and no \"check with your lecturer\", and never suggest where to look it up. Never call the slide wrong, a simplification, incomplete or outdated. Cover every item the student asked about (for \"the important cases\" and the like, every one the slides list). Never write about searching, sources you checked or what you found (\"my search\", \"the search returned\"): say what is known, or that you couldn't confirm it.";
+      if (research?.notes) webUse = { sources: [] };
       backgroundNote = research?.notes
         ? `The student wants background beyond the slides. Notes on it, looked up on the web before this reply, are below. Use only these notes for facts beyond the slides; where they say a detail is not confirmed, say "I couldn't confirm …" in one short line instead of stating it. Use "Some sources describe this differently" only for an item listed under Differences in the notes; with no Differences, never use that line or "check with your lecturer". ${rules}\n\nBackground notes (from the web, not the slides):\n${research.notes}`
         : `The student wants background beyond the slides, but nothing reliable could be found outside them. Answer from the slides, and say in one short line that you couldn't confirm more, rather than adding facts from memory. ${rules}`;
+    }
+  }
+  // Beyond the slides on the topic itself (owner, 2 Dec 2026: Tobe's 0/10, "it just reads your slides to me… I need
+  // help from places online"; Chidiogo asked four times for "explanation beyond my slides… from the internet"). Runs
+  // when the chat box's "Search the web" switch is on, or the decision call says the student asked for outside help.
+  // Not for replies the previous answer explains (a quiz answer, a picked item, "keep going"), small talk, a
+  // request to make questions or notes, or a crisis.
+  const wantsWeb = (!!turn.web || !!decided?.beyond) && !itemsLookup;
+  if (wantsWeb && !careTurn && !makeTurn && !chitChat && !shortUnclear && !answering && !picked && !continuing) {
+    if ((await studentLookupsLeft()) <= 0) {
+      if (turn.web) webUse = { skipped: "limit" };
+      backgroundNote = "The student wants help beyond their slides, but their web searches for today are used up. Teach the slides' points, then go well beyond them from your own knowledge in a <general> block that starts with the bold lead-in \"**Going further:**\" (another way to explain it, a worked example, real-world uses, common mistakes). Don't mention searching or limits.";
+    } else if ((await lookupsToday(db).catch(() => LOOKUPS_PER_DAY)) >= LOOKUPS_PER_DAY) {
+      if (turn.web) webUse = { skipped: "paused" };
+      backgroundNote = "The student wants help beyond their slides, but web searches are paused for today. Teach the slides' points, then go well beyond them from your own knowledge in a <general> block that starts with the bold lead-in \"**Going further:**\" (another way to explain it, a worked example, real-world uses, common mistakes). Don't mention searching.";
+    } else {
+      const inScope = [...ctx.slideText].filter(([key]) => !turn.topicId || !ctx.retrieved.get(key)?.outside_topic);
+      const slideLines = (inScope.length ? inScope : [...ctx.slideText]).map(([key, text]) => `[${key}] ${text}`);
+      const t0 = Date.now();
+      mark("web_start");
+      const research = await researchTopic(
+        { question: turn.userMessage, about: decided?.about ?? "", slides: slideLines.join("\n\n"), previousAnswer: previous ?? null, lecture: turn.topicTitle ?? null, course: turn.courseTitle },
+        turn.abortSignal,
+      ).catch((e) => {
+        console.error("topic research failed", e);
+        return null;
+      });
+      mark("web_done");
+      lookupCost += research?.cost ?? 0;
+      ctx.toolLog.push({
+        name: LOOKUP_LOG_NAME,
+        purpose: "Look up what reliable websites add beyond the slides on this question",
+        input: { mode: "topic", switch: !!turn.web, about: decided?.about ?? "", queries: research?.queries ?? [] },
+        status: research?.notes ? "ok" : research ? "not_found" : "failed",
+        slide_keys: [],
+        latency_ms: Date.now() - t0,
+        detail: { cost_usd: research?.cost ?? 0, notes: research?.notes ?? null, sources: research?.sources ?? [] },
+      });
+      webUse = research?.notes ? { sources: research.sources } : turn.web ? { skipped: "none" } : null;
+      const beyondRules = "Teach the slides' points first as usual (cited, in your own voice). Then add what the notes give beyond the slides in a <general> block that starts with the bold lead-in \"**Going further:**\": the other explanations, the example, real-world uses and common mistakes, woven into teaching, not a list of sources. In a long answer (every slide, a whole topic), add the relevant notes at the points they belong, each time in a <general> block. Use only these notes for facts from outside the slides. If the notes list Differences, use rule 5's wording for them; otherwise never use \"Some sources describe this differently\" or \"check with your lecturer\". Write \"**Going further:**\" once, as the first words inside that <general> block (not on each paragraph, and never as a heading of its own before it). Never put a [[s:…]] citation in that block (the app would move the whole paragraph out of it): cite the slides' points before it. Teach these points as your own explanation: never mention the web, websites, sources, searching or what you found (no \"the web sources add\", \"online sources say\", \"my search\"), not even in your opening line, and no links: the app lists the pages under your answer.";
+      backgroundNote = research?.notes
+        ? `The student wants help beyond their slides${turn.web ? " (they turned on web search)" : ""}. Notes from reliable websites, looked up just before this reply, are below. ${beyondRules}\n\nNotes (from the web, not the slides):\n${research.notes}`
+        : "The student wants help beyond their slides. Teach the slides' points, then go well beyond them from your own knowledge in a <general> block that starts with the bold lead-in \"**Going further:**\" (another way to explain it, a worked example, real-world uses, common mistakes). Don't mention searching.";
     }
   }
   // Recorded on the trace with the prompt version: which situation notes this turn added.
@@ -1282,6 +1342,7 @@ export async function runChatTurn(turn: ChatTurn) {
   const summary = (): TurnSummary => ({
     citations: [...cited.values()],
     fallback: turn.topicTitle ? { topic: turn.topicTitle, used: [...cited.values()].some((c) => c.outside_topic) } : null,
+    web: webUse,
   });
 
   return { result, summary };

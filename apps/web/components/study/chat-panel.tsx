@@ -27,7 +27,7 @@ import { asksForQuiz, asksForSummary } from "@/lib/plans/limits";
 import { CONTINUE_TEXT, CutShort } from "@/components/chat/cut-short";
 import { blobToDataUrl, shrinkImage } from "@/lib/ui/shrink-image";
 import { saveUpload, uploadStatus, type UploadStatus } from "@/lib/uploads/client";
-import { BookOpen, FileText, GraduationCap, Lightbulb, ListChecks, MessageCircleQuestion, Plus, Presentation, X, type LucideIcon } from "lucide-react";
+import { BookOpen, FileText, Globe, GraduationCap, Lightbulb, ListChecks, MessageCircleQuestion, Plus, Presentation, X, type LucideIcon } from "lucide-react";
 
 type Meta = {
   citations?: CitationInfo[];
@@ -36,7 +36,12 @@ type Meta = {
   feedback?: Rating;
   /** The answer hit the length limit (app/api/chat/route.ts). */
   truncated?: boolean;
+  /** What the answer took from the web (lib/agent/run.ts WebUse). */
+  web?: { sources: { title: string; url: string }[] } | { skipped: "limit" | "paused" | "none" } | null;
 };
+
+// "Search the web" in the chat box (owner, 2 Dec 2026): remembered on this device, off by default.
+const WEB_KEY = "ays-web-search";
 type Msg = UIMessage<Meta>;
 
 const DAILY_LIMIT = "Daily limit reached. Resets at midnight (WAT).";
@@ -168,6 +173,19 @@ export function ChatPanel({
   // Set the moment Send (or a starter) is pressed, before the request starts streaming, so the
   // button reacts at once and a second press can't send the question twice.
   const [sending, setSending] = useState(false);
+  const [web, setWeb] = useState(false);
+  useEffect(() => {
+    try {
+      setWeb(localStorage.getItem(WEB_KEY) === "1"); // eslint-disable-line react-hooks/set-state-in-effect -- read browser storage after hydration
+    } catch {}
+  }, []);
+  const toggleWeb = () => {
+    const next = !web;
+    setWeb(next);
+    try {
+      localStorage.setItem(WEB_KEY, next ? "1" : "0");
+    } catch {}
+  };
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -187,6 +205,7 @@ export function ChatPanel({
             ...(photosOf(messages.at(-1)).length ? { images: photosOf(messages.at(-1)) } : {}),
             edit: messageId != null,
             ...(body?.focus_slide ? { focus_slide: body.focus_slide } : {}),
+            ...(body?.web ? { web: true } : {}),
           },
         }),
       }),
@@ -401,7 +420,7 @@ export function ChatPanel({
         attached.length
           ? { text, files: attached.map((p, i) => ({ type: "file" as const, mediaType: "image/jpeg", url: p.url, filename: `photo-${i + 1}.jpg` })) }
           : { text },
-        { body: { conversation_id: conversationId.current, ...(focusSlide ? { focus_slide: focusSlide } : {}) } },
+        { body: { conversation_id: conversationId.current, ...(focusSlide ? { focus_slide: focusSlide } : {}), ...(web ? { web: true } : {}) } },
       );
       setSending(false); // from here the chat status (submitted/streaming) shows progress
       await pending;
@@ -416,7 +435,7 @@ export function ChatPanel({
     if (!text || busy || capped || !conversationId.current) return;
     clearError();
     onQuestion();
-    await sendMessage({ text, messageId: id }, { body: { conversation_id: conversationId.current } });
+    await sendMessage({ text, messageId: id }, { body: { conversation_id: conversationId.current, ...(web ? { web: true } : {}) } });
   }
 
   // Photos for the next question (the + in the chat box, owner 21 Nov 2026).
@@ -582,6 +601,7 @@ export function ChatPanel({
                   {!slideOpen && !(busy && m.id === last?.id) && VISUAL_ASK.test(textOf(messages[mi - 1])) && firstCited(textOf(m)) && (
                     <SlideThumb courseId={course.id} slideKey={firstCited(textOf(m))!} onOpen={onCite} />
                   )}
+                  {m.metadata?.web && !(busy && m.id === last?.id) && <WebSources web={m.metadata.web} />}
                   {m.metadata?.truncated && m.id === last?.id && !busy && <CutShort onContinue={() => submit(CONTINUE_TEXT)} disabled={capped} />}
                   {!(busy && m.id === last?.id) && <AnswerActions messageId={m.id} text={textOf(m)} initial={m.metadata?.feedback ?? null} />}
                   </div>
@@ -626,7 +646,7 @@ export function ChatPanel({
             <p className="mt-6 flex items-center gap-3 text-sm text-muted" role="status">
               <Mascot partner={partner} size={28} mood="thinking" />
               {/* Just "Thinking…" (owner, 23 Nov 2026: "Zara is pulling it together…" plus bouncing dots was too much). */}
-              <span className="thinking-fade">Thinking…</span>
+              <span className="thinking-fade">{web ? "Searching the web…" : "Thinking…"}</span>
             </p>
           )}
           {errText && !capped && (
@@ -713,6 +733,20 @@ export function ChatPanel({
               >
                 <Plus size={20} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
               </button>
+              {/* Search the web (owner, 2 Dec 2026): answers add what reliable websites say, beyond the slides. */}
+              <button
+                type="button"
+                onClick={toggleWeb}
+                aria-pressed={web}
+                aria-label="Search the web"
+                title={web ? "Web search is on: answers add what reliable websites say. Tap to turn off." : "Search the web: add what reliable websites say, beyond your slides"}
+                className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full transition active:scale-90 ${
+                  web ? "bg-pau-100 px-3 text-brand dark:bg-white/10" : "w-9 justify-center text-ink/70 hover:bg-black/5 hover:text-ink"
+                }`}
+              >
+                <Globe size={18} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
+                {web && <span className="text-[13px] font-medium">Web</span>}
+              </button>
               <textarea
                 ref={inputRef}
                 value={input}
@@ -733,7 +767,9 @@ export function ChatPanel({
                 placeholder={
                   dictation.listening
                     ? "Listening… speak your question"
-                    : topic
+                    : web
+                      ? "Ask anything…"
+                      : topic
                       ? `Ask about ${topic.title}…`
                       : `Ask about ${course.title}…`
                 }
@@ -801,6 +837,8 @@ export function ChatPanel({
               <span role="alert" className="text-red-700 dark:text-red-400">{dictation.error}</span>
             ) : dictation.listening ? (
               <span role="status" className="text-ink">Listening… tap the red button when you&apos;re done, then Send.</span>
+            ) : web ? (
+              <span>Web search on: answers add what reliable websites say, beyond your slides.</span>
             ) : (
               <span />
             )}
@@ -813,6 +851,33 @@ export function ChatPanel({
           </p>
         </form>
       </div>
+    </div>
+  );
+}
+
+/** Under an answer that used the web: the pages it drew on (or why it couldn't search). */
+function WebSources({ web }: { web: NonNullable<Meta["web"]> }) {
+  if ("skipped" in web) {
+    const why =
+      web.skipped === "limit" ? "You've used today's web searches, so this answer is from your slides and the tutor's own knowledge."
+      : web.skipped === "paused" ? "Web search is paused for today, so this answer is from your slides and the tutor's own knowledge."
+      : "Nothing reliable came up on the web for this, so this answer is from your slides and the tutor's own knowledge.";
+    return <p className="mt-2 flex items-center gap-1.5 text-xs text-muted"><Globe size={13} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />{why}</p>;
+  }
+  return (
+    <div className="mt-3 text-xs text-muted">
+      <p className="flex items-center gap-1.5"><Globe size={13} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />Searched the web{web.sources.length ? ":" : ""}</p>
+      {web.sources.length > 0 && (
+        <ul className="mt-1.5 flex flex-wrap gap-1.5">
+          {web.sources.map((s) => (
+            <li key={s.url}>
+              <a href={s.url} target="_blank" rel="noopener noreferrer" title={s.url} className="block max-w-[240px] truncate rounded-full bg-sunken px-3 py-1 text-ink transition hover:bg-pau-100">
+                {s.title || new URL(s.url).hostname}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

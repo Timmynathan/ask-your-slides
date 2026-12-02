@@ -41,7 +41,9 @@ Also answer no when the student asks the tutor to write a piece of work for them
 
 5. careful: would a correct reply need careful step-by-step reasoning that is easy to get wrong: a calculation or worked example, an answer key or model answers, judging whether the student's answer is right, or applying a definition to a specific case (is this the sample or the population, which division goes with which result)? No for explaining a topic, definitions, summaries, small talk and questions about the app.
 
-Reply with JSON only: {"wellbeing": true or false, "lookup": true or false, "make": true or false, "paper": true or false, "careful": true or false, "about": "what the student is asking about, in their own terms, or empty"}. In "about", never add names or examples the student and the previous reply didn't mention: for "the important cases", write "the important cases in this lecture's slides".`;
+6. beyond: is the student explicitly asking for more than their slides or notes give on the topic, or for help from outside them: from the internet, online sources, websites, textbooks, "not just the notes", "explanation beyond my slides", deeper than the notes, in any wording or English? Answer from their words in this message (or a request in the previous message they are repeating), not from how hard the topic is. No when they only want an explanation, more detail on a slide, or a named case, law, person or event (that is lookup).
+
+Reply with JSON only: {"wellbeing": true or false, "lookup": true or false, "beyond": true or false, "make": true or false, "paper": true or false, "careful": true or false, "about": "what the student is asking about, in their own terms, or empty"}. In "about", never add names or examples the student and the previous reply didn't mention: for "the important cases", write "the important cases in this lecture's slides".`;
 
 export interface LookupDecision {
   /** The student may be in danger or serious distress (prompt rule 18; owner, 25 Nov 2026). */
@@ -53,6 +55,8 @@ export interface LookupDecision {
   paper: boolean;
   /** Needs careful reasoning (owner's review, 30 Nov 2026: sample vs population, swapped answers, a misread titration): the answer thinks briefly first. */
   careful: boolean;
+  /** Asks for help beyond the slides or from the web (owner, 2 Dec 2026: a 0/10 "it just reads your slides to me… I need help from places online"). */
+  beyond: boolean;
   about: string;
   cost: number;
 }
@@ -72,10 +76,10 @@ export async function decideLookup(message: string, previousAnswer: string | nul
       abortSignal: abortSignal ? AbortSignal.any([abortSignal, AbortSignal.timeout(DECIDE_TIMEOUT_MS)]) : AbortSignal.timeout(DECIDE_TIMEOUT_MS),
       providerOptions: { anthropic: { thinking: { type: "disabled" } } },
     });
-    const json = JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as { wellbeing?: unknown; lookup?: unknown; make?: unknown; paper?: unknown; careful?: unknown; about?: unknown };
-    return { wellbeing: json.wellbeing === true, lookup: json.lookup === true, make: json.make === true, paper: photos > 0 && json.paper === true, careful: json.careful === true, about: typeof json.about === "string" ? json.about.slice(0, 200) : "", cost: cost(usage) };
+    const json = JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as { wellbeing?: unknown; lookup?: unknown; make?: unknown; paper?: unknown; careful?: unknown; beyond?: unknown; about?: unknown };
+    return { wellbeing: json.wellbeing === true, lookup: json.lookup === true, make: json.make === true, paper: photos > 0 && json.paper === true, careful: json.careful === true, beyond: json.beyond === true, about: typeof json.about === "string" ? json.about.slice(0, 200) : "", cost: cost(usage) };
   } catch {
-    return { wellbeing: false, lookup: false, make: false, paper: false, careful: false, about: "", cost: 0 };
+    return { wellbeing: false, lookup: false, make: false, paper: false, careful: false, beyond: false, about: "", cost: 0 };
   }
 }
 
@@ -118,4 +122,53 @@ export async function researchBackground(
   const queries = steps.flatMap((s) => s.toolCalls).filter((c) => c.toolName === "web_search").map((c) => String((c.input as { query?: string })?.query ?? ""));
   // No search ran: the notes would be from memory, which is what this step exists to avoid.
   return { notes: queries.length ? text.trim() : "", queries, cost: cost(usage, queries.length) };
+}
+
+// Beyond the slides on a whole topic (owner, 2 Dec 2026): when the student turns on "Search the web" in the chat
+// box, or asks for help from outside their slides. Not named items (that is researchBackground): what reliable
+// sources add to the topic the slides teach.
+export const MAX_TOPIC_SEARCHES = 3;
+
+const RESEARCH_TOPIC = `You research for a university tutor in Nigeria. The student wants more than their lecture slides give on what they are asking about. You get their question and the slides it relates to. Search the web (at most ${MAX_TOPIC_SEARCHES} searches, each on a different angle) for what reliable sources (university course pages, textbooks, professional bodies, encyclopaedias, government or standards sites) add beyond the slides on this question: a clearer or different way to explain it, a worked example, real-world uses (Nigerian ones when they fit), common mistakes and how to avoid them, and related points a textbook covers that the slides don't.
+
+Then write short notes under these headings (leave out a heading with nothing under it):
+- Beyond the slides: the useful points, each in a line or two, with the kind of source in words (a university page, a textbook site, a standards body); no links.
+- Example: one worked example or real case from the sources, with its numbers or facts, if they give one.
+- Differences: only where a source states something that contradicts what the slides state about the same thing, neutrally, with the slide's version beside it.
+Never guess or fill gaps from memory: only what the sources say. Plain text, no preamble.`;
+
+export interface TopicResearch extends BackgroundResearch {
+  sources: { title: string; url: string }[];
+}
+
+export async function researchTopic(
+  input: { question: string; about: string; slides: string; previousAnswer: string | null; lecture: string | null; course: string },
+  abortSignal?: AbortSignal,
+): Promise<TopicResearch> {
+  const { text, usage, steps, sources } = await generateText({
+    model: anthropic(MODEL),
+    system: RESEARCH_TOPIC,
+    messages: [
+      {
+        role: "user",
+        content:
+          `Course: ${input.course}${input.lecture ? `\nLecture: ${input.lecture}` : ""}` +
+          `${input.previousAnswer ? `\n\nThe tutor's previous reply (for what "it" or "that" refers to):\n${input.previousAnswer.slice(0, 2000)}` : ""}` +
+          `\n\nSlides:\n${input.slides.slice(0, 10_000)}\n\nThe student's question: ${input.question.slice(0, 1000)}\nWhat it is about: ${input.about || "(work it out from the question)"}`,
+      },
+    ],
+    tools: { web_search: anthropic.tools.webSearch_20250305({ maxUses: MAX_TOPIC_SEARCHES }) },
+    stopWhen: isStepCount(MAX_TOPIC_SEARCHES + 2),
+    maxOutputTokens: 1500,
+    abortSignal: abortSignal ? AbortSignal.any([abortSignal, AbortSignal.timeout(RESEARCH_TIMEOUT_MS)]) : AbortSignal.timeout(RESEARCH_TIMEOUT_MS),
+    providerOptions: { anthropic: { thinking: { type: "disabled" } } },
+  });
+  const queries = steps.flatMap((s) => s.toolCalls).filter((c) => c.toolName === "web_search").map((c) => String((c.input as { query?: string })?.query ?? ""));
+  const seen = new Set<string>();
+  const links = (sources ?? [])
+    .flatMap((s) => (s.sourceType === "url" && /^https?:\/\//.test(s.url) ? [s] : []))
+    .filter((s) => (seen.has(s.url) ? false : (seen.add(s.url), true)))
+    .slice(0, 4)
+    .map((s) => ({ title: (s.title ?? new URL(s.url).hostname).slice(0, 120), url: s.url }));
+  return { notes: queries.length ? text.trim() : "", queries, sources: queries.length ? links : [], cost: cost(usage, queries.length) };
 }

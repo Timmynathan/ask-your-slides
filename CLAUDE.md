@@ -128,6 +128,14 @@ Read this first, then PRD.md (source of truth for behaviour) and `git log -20`.
   grid/list view switch on My courses was removed (owner, 30 Nov 2026): always cards. Check with
   `BASE=http://localhost:3000 node apps/web/scripts/dark-shots.mts <dir>`.
 
+- Beyond the slides (2 Dec 2026, Tobe's 0/10 "it just reads your slides to me… I need help from places online"; Chidiogo asked
+  4 times): answers teach in their own voice (no "your notes say…" before each point; the chips show the source); practice
+  questions use fresh numbers/cases, never the slides' worked examples. A globe "Web" switch in the chat box (remembered on
+  the device, ays-web-search) and the decision call's `beyond` (student asks for outside help) run researchTopic
+  (background-research.ts: Haiku + up to 3 web searches, ~3.5 c); the answer adds a "Going further:" block and the pages
+  are listed under it ("Searched the web"). Limits: WEB_SEARCHES_A_DAY (plans/config.ts: Free 3, Finals 15 a day) and
+  LOOKUPS_PER_DAY 120 site-wide. Data Science Elementary Maths: copied from SEN (identical files; DS LMS page 4753 is empty).
+
 ## Stack and models
 - Next.js (App Router) on Vercel, Vercel AI SDK for streaming + tools.
 - Supabase: Auth (email OTP, @pau.edu.ng only, custom SMTP via Resend from noreply@mail.askyourslides.com),
