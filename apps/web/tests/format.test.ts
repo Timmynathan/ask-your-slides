@@ -115,3 +115,14 @@ describe("web chips", () => {
     expect(plainAnswer("Hard. [[w:https://x.org/a]] Done.")).toBe("Hard. Done.");
   });
 });
+
+describe("web answers have no 'beyond your slides' box", () => {
+  it("shows a web-only answer as plain text, without <general> or Going further", () => {
+    const text = "CI/CD automates releases. [[w:https://a.org/x]]\n\n<general>\n**Going further:** Pipelines run in stages. [[w:https://b.org/y]]\n</general>";
+    expect(splitAnswer(text)).toEqual([{ kind: "slides", text: "CI/CD automates releases. [[w:https://a.org/x]]\n\n\nPipelines run in stages. [[w:https://b.org/y]]" }]);
+  });
+  it("keeps the box when the answer also cites slides", () => {
+    const text = "Fast. [[s:CSC420-02-21]] [[w:https://a.org/x]]\n<general>\nMore.\n</general>";
+    expect(splitAnswer(text).map((s) => s.kind)).toEqual(["slides", "general"]);
+  });
+});

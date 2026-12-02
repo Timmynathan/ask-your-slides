@@ -21,6 +21,12 @@ const CLOSE = "</general>";
  *  unclosed block runs to the end, and a tag still being typed ("<gen") is hidden. */
 export function splitAnswer(raw: string): Segment[] {
   const text = hidePartialTag(raw);
+  // A "Search the web" answer (web chips, no slide chips) is all from outside the slides: no "beyond your slides"
+  // box and no "Going further:" lead-in (owner, 2 Dec 2026), even when the model copied them from earlier replies.
+  if (isWebAnswer(text)) {
+    const plain = text.replace(/<\/?general>/g, "").replace(/\*\*Going further:\*\*\s*/g, "").trim();
+    return plain ? [{ kind: "slides", text: plain }] : [];
+  }
   const out: Segment[] = [];
   let i = 0;
   while (i < text.length) {
@@ -99,6 +105,11 @@ export function splitReveal(raw: string): RevealPart[] {
     i = close === -1 ? text.length : close + ANSWER_CLOSE.length;
   }
   return out.filter((p) => p.text.trim().length > 0);
+}
+
+/** Cites web pages ([[w:…]]) and no slide: a "Search the web" answer. */
+export function isWebAnswer(text: string): boolean {
+  return text.includes("[[w:") && !text.includes("[[s:");
 }
 
 /** The answer's words without app markup: for copying, and for tools that read answers as plain text. */
