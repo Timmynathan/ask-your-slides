@@ -37,7 +37,7 @@ type Meta = {
   /** The answer hit the length limit (app/api/chat/route.ts). */
   truncated?: boolean;
   /** What the answer took from the web (lib/agent/run.ts WebUse). */
-  web?: { sources: { title: string; url: string }[] } | { skipped: "limit" | "paused" | "none" | "notneeded" } | null;
+  web?: { sources: { title: string; url: string }[] } | { skipped: "limit" | "paused" | "none" } | null;
 };
 
 // "Search the web" in the chat box (owner, 2 Dec 2026): remembered on this device, off by default.
@@ -862,7 +862,6 @@ function WebSources({ web }: { web: NonNullable<Meta["web"]> }) {
     const why =
       web.skipped === "limit" ? "You've used today's web searches, so this answer is from your slides and the tutor's own knowledge."
       : web.skipped === "paused" ? "Web search is paused for today, so this answer is from your slides and the tutor's own knowledge."
-      : web.skipped === "notneeded" ? "No web search for this reply: it follows on from the previous answer, or is made from your slides."
       : "Nothing reliable came up on the web for this, so this answer is from your slides and the tutor's own knowledge.";
     return <p className="mt-2 flex items-center gap-1.5 text-xs text-muted"><Globe size={13} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />{why}</p>;
   }

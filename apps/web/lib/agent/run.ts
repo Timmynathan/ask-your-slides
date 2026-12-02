@@ -82,7 +82,7 @@ export interface ChatTurn {
 }
 
 /** What the answer took from the web, for the line under it: the pages, or why it didn't search. */
-export type WebUse = { sources: { title: string; url: string }[] } | { skipped: "limit" | "paused" | "none" | "notneeded" } | null;
+export type WebUse = { sources: { title: string; url: string }[] } | { skipped: "limit" | "paused" | "none" } | null;
 
 /** Last in the instructions on a web turn, where it weighs most (owner's test, 2 Dec 2026: "give me an example of complex
  *  algorithms" opened with what the slides don't contain, then the slide's own line, before any example). */
@@ -1199,8 +1199,6 @@ export async function runChatTurn(turn: ChatTurn) {
         : "The student wants help beyond their slides. Teach the slides' points, then go well beyond them from your own knowledge in a <general> block that starts with the bold lead-in \"**Going further:**\" (another way to explain it, a worked example, real-world uses, common mistakes). Don't mention searching.";
     }
   }
-  // The switch was on but this reply didn't search (a quiz answer, practice questions, "keep going"): say so under it.
-  if (turn.web && webUse === null) webUse = { skipped: "notneeded" };
   // Recorded on the trace with the prompt version: which situation notes this turn added.
   const activeNotes = Object.entries({ plan: turn.planNote, focus: focusNote, chat: chatNote, shortUnclear: shortUnclearNote, resume: resumeNote, answer: answerNote, photo: photoNote, paper: paperNote, uploads: uploadsNote, part: partNote, lookAgain: lookAgainNote, make: makeNote, draw: drawNote, memory: memoryNote, split: splitNote, topics: topicNote, missedClass: missedClassNote, summary: summaryNote, right: rightNote, wholeTopic: wholeTopicNote, background: backgroundNote, care: careNote })
     .filter(([, note]) => !!note)
