@@ -45,7 +45,9 @@ Also answer no when the student asks the tutor to write a piece of work for them
 
 7. reply: does the previous reply end with a question or offer to the student, and is the latest message the student's answer to it (an answer to a quiz question, "yes", "no", "b", "the second one", "go on")? No when the student asks something new or asks their question again, even a short one.
 
-Reply with JSON only: {"wellbeing": true or false, "lookup": true or false, "beyond": true or false, "reply": true or false, "make": true or false, "paper": true or false, "careful": true or false, "about": "what the student is asking about, in their own terms, or empty"}. In "about", never add names or examples the student and the previous reply didn't mention: for "the important cases", write "the important cases in this lecture's slides".`;
+8. slides: is the student asking about their own course materials themselves: whether their slides or notes cover something, where or in which lecture it is, or what the slides say about it ("is there anywhere in my notes where X was discussed?", "which lecture covers X?", "did we do X?", "what do my slides say about X?")? No for ordinary questions about a topic ("what is X?", "explain X").
+
+Reply with JSON only: {"wellbeing": true or false, "lookup": true or false, "beyond": true or false, "reply": true or false, "slides": true or false, "make": true or false, "paper": true or false, "careful": true or false, "about": "what the student is asking about, in their own terms, or empty"}. In "about", never add names or examples the student and the previous reply didn't mention: for "the important cases", write "the important cases in this lecture's slides".`;
 
 export interface LookupDecision {
   /** The student may be in danger or serious distress (prompt rule 18; owner, 25 Nov 2026). */
@@ -61,6 +63,10 @@ export interface LookupDecision {
   beyond: boolean;
   /** The message answers the previous reply's question or offer (owner's test, 2 Dec 2026: a re-asked question was taken as a reply and the web search skipped). */
   reply: boolean;
+  /** Asks about their own slides (is X in my notes, which lecture): with "Search the web" on, the slides are still
+   *  checked and cited first (owner, 2 Dec 2026: Seyi's "is there anywhere in my notes where onshore and offshore
+   *  outsourcing was discussed?" got "No" from a web-only answer that never saw the outsourcing slides). */
+  slides: boolean;
   about: string;
   cost: number;
 }
@@ -80,10 +86,10 @@ export async function decideLookup(message: string, previousAnswer: string | nul
       abortSignal: abortSignal ? AbortSignal.any([abortSignal, AbortSignal.timeout(DECIDE_TIMEOUT_MS)]) : AbortSignal.timeout(DECIDE_TIMEOUT_MS),
       providerOptions: { anthropic: { thinking: { type: "disabled" } } },
     });
-    const json = JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as { wellbeing?: unknown; lookup?: unknown; make?: unknown; paper?: unknown; careful?: unknown; beyond?: unknown; reply?: unknown; about?: unknown };
-    return { wellbeing: json.wellbeing === true, lookup: json.lookup === true, make: json.make === true, paper: photos > 0 && json.paper === true, careful: json.careful === true, beyond: json.beyond === true, reply: json.reply === true, about: typeof json.about === "string" ? json.about.slice(0, 200) : "", cost: cost(usage) };
+    const json = JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as { wellbeing?: unknown; lookup?: unknown; make?: unknown; paper?: unknown; careful?: unknown; beyond?: unknown; reply?: unknown; slides?: unknown; about?: unknown };
+    return { wellbeing: json.wellbeing === true, lookup: json.lookup === true, make: json.make === true, paper: photos > 0 && json.paper === true, careful: json.careful === true, beyond: json.beyond === true, reply: json.reply === true, slides: json.slides === true, about: typeof json.about === "string" ? json.about.slice(0, 200) : "", cost: cost(usage) };
   } catch {
-    return { wellbeing: false, lookup: false, make: false, paper: false, careful: false, beyond: false, reply: false, about: "", cost: 0 };
+    return { wellbeing: false, lookup: false, make: false, paper: false, careful: false, beyond: false, reply: false, slides: false, about: "", cost: 0 };
   }
 }
 
