@@ -75,5 +75,5 @@ export const MAX_UPLOAD_PDF_PAGES = 20;
 export const MAX_UPLOAD_MB = 15;
 /** Web searches a student can run a day (owner, 2 Dec 2026: the chat box's "Search the web" switch, and
  *  questions asking for help beyond the slides). Each costs ~2–5 US cents; the site-wide cap is
- *  LOOKUPS_PER_DAY in lib/agent/tools.ts. */
-export const WEB_SEARCHES_A_DAY: Record<PlanId, number> = { free: 3, finals: 15 };
+ *  LOOKUPS_PER_DAY in lib/agent/tools.ts. Finals lowered 15 → 10 (owner, 3 Dec 2026: credit lasts ~3–4 days at $5–7 a day). */
+export const WEB_SEARCHES_A_DAY: Record<PlanId, number> = { free: 3, finals: 10 };
