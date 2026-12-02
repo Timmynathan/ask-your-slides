@@ -23,7 +23,8 @@ import { Typewriter } from "@/components/ui/typewriter";
 import { firstCited, SlideThumb, VISUAL_ASK } from "./slide-thumb";
 import { citedKeys } from "@/lib/agent/citations";
 import { prefetchSlide } from "@/lib/study/slide-cache";
-import { asksForQuiz, asksForSummary } from "@/lib/plans/limits";
+import { asksForQuiz, asksForSummary, lagosDay } from "@/lib/plans/limits";
+import { WEB_SEARCHES_A_DAY } from "@/lib/plans/config";
 import { CONTINUE_TEXT, CutShort } from "@/components/chat/cut-short";
 import { blobToDataUrl, shrinkImage } from "@/lib/ui/shrink-image";
 import { saveUpload, uploadStatus, type UploadStatus } from "@/lib/uploads/client";
@@ -38,10 +39,15 @@ type Meta = {
   truncated?: boolean;
   /** What the answer took from the web (lib/agent/run.ts WebUse). */
   web?: { sources: { title: string; url: string }[] } | { skipped: "limit" | "paused" | "none" } | null;
+  plan?: "free" | "finals";
 };
 
-// "Search the web" in the chat box (owner, 2 Dec 2026): remembered on this device, off by default.
-const WEB_KEY = "ays-web-search";
+// "Search the web" in the chat box (owner, 2 Dec 2026). One question at a time, like ChatGPT's search button
+// (owner, 3 Dec 2026): it switches off as the question is sent, so a forgotten switch can't turn every later
+// question (slide buttons included) into a slower, ten-times-dearer web search. When the day's searches are used
+// up (the student's or the site's), the switch says so until Lagos midnight; remembered on this device.
+const WEB_USED_UP_KEY = "ays-web-used-up";
+type WebUsedUp = "limit" | "paused";
 type Msg = UIMessage<Meta>;
 
 const DAILY_LIMIT = "Daily limit reached. Resets at midnight (WAT).";
@@ -174,18 +180,38 @@ export function ChatPanel({
   // button reacts at once and a second press can't send the question twice.
   const [sending, setSending] = useState(false);
   const [web, setWeb] = useState(false);
+  // The question on its way searched the web: its wait shows the search's progress.
+  const [webSent, setWebSent] = useState(false);
   const [webStatus, setWebStatus] = useState<WebStatus | null>(null);
+  const [webUsedUp, setWebUsedUp] = useState<WebUsedUp | null>(null);
+  const [webUsedUpNote, setWebUsedUpNote] = useState(false);
   useEffect(() => {
     try {
-      setWeb(localStorage.getItem(WEB_KEY) === "1"); // eslint-disable-line react-hooks/set-state-in-effect -- read browser storage after hydration
+      const [day, why] = (localStorage.getItem(WEB_USED_UP_KEY) ?? "").split(":");
+      if (day === lagosDay(new Date()) && (why === "limit" || why === "paused")) setWebUsedUp(why); // eslint-disable-line react-hooks/set-state-in-effect -- read browser storage after hydration
     } catch {}
   }, []);
-  const toggleWeb = () => {
-    const next = !web;
-    setWeb(next);
+  const markWebUsedUp = (why: WebUsedUp) => {
+    setWebUsedUp(why);
+    setWeb(false);
     try {
-      localStorage.setItem(WEB_KEY, next ? "1" : "0");
+      localStorage.setItem(WEB_USED_UP_KEY, `${lagosDay(new Date())}:${why}`);
     } catch {}
+  };
+  const toggleWeb = () => {
+    if (webUsedUp) {
+      setWebUsedUpNote(true);
+      return;
+    }
+    setWeb(!web);
+  };
+  /** The web flag for the question being sent; the switch goes off with it. */
+  const takeWeb = () => {
+    const asked = web && !webUsedUp;
+    setWebSent(asked);
+    setWeb(false);
+    setWebUsedUpNote(false);
+    return asked ? { web: true } : {};
   };
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -230,6 +256,8 @@ export function ChatPanel({
       if (part.type === "data-web-status") setWebStatus(part.data as WebStatus);
     },
     onFinish: ({ message }) => {
+      const skipped = message.metadata?.web && "skipped" in message.metadata.web ? message.metadata.web.skipped : null;
+      if (skipped === "limit" || skipped === "paused") markWebUsedUp(skipped);
       const r = message.metadata?.remaining;
       if (typeof r === "number") {
         setLeft(r);
@@ -426,7 +454,7 @@ export function ChatPanel({
         attached.length
           ? { text, files: attached.map((p, i) => ({ type: "file" as const, mediaType: "image/jpeg", url: p.url, filename: `photo-${i + 1}.jpg` })) }
           : { text },
-        { body: { conversation_id: conversationId.current, ...(focusSlide ? { focus_slide: focusSlide } : {}), ...(web ? { web: true } : {}) } },
+        { body: { conversation_id: conversationId.current, ...(focusSlide ? { focus_slide: focusSlide } : {}), ...takeWeb() } },
       );
       setSending(false); // from here the chat status (submitted/streaming) shows progress
       await pending;
@@ -441,7 +469,7 @@ export function ChatPanel({
     if (!text || busy || capped || !conversationId.current) return;
     clearError();
     onQuestion();
-    await sendMessage({ text, messageId: id }, { body: { conversation_id: conversationId.current, ...(web ? { web: true } : {}) } });
+    await sendMessage({ text, messageId: id }, { body: { conversation_id: conversationId.current, ...takeWeb() } });
   }
 
   // Photos for the next question (the + in the chat box, owner 21 Nov 2026).
@@ -607,7 +635,7 @@ export function ChatPanel({
                   {!slideOpen && !(busy && m.id === last?.id) && VISUAL_ASK.test(textOf(messages[mi - 1])) && firstCited(textOf(m)) && (
                     <SlideThumb courseId={course.id} slideKey={firstCited(textOf(m))!} onOpen={onCite} />
                   )}
-                  {m.metadata?.web && !(busy && m.id === last?.id) && <WebSources web={m.metadata.web} />}
+                  {m.metadata?.web && !(busy && m.id === last?.id) && <WebSources web={m.metadata.web} plan={m.metadata.plan} />}
                   {m.metadata?.truncated && m.id === last?.id && !busy && <CutShort onContinue={() => submit(CONTINUE_TEXT)} disabled={capped} />}
                   {!(busy && m.id === last?.id) && <AnswerActions messageId={m.id} text={textOf(m)} initial={m.metadata?.feedback ?? null} />}
                   </div>
@@ -652,7 +680,7 @@ export function ChatPanel({
             <p className="mt-6 flex items-center gap-3 text-sm text-muted" role="status">
               <Mascot partner={partner} size={28} mood="thinking" />
               {/* Just "Thinking…" (owner, 23 Nov 2026: "Zara is pulling it together…" plus bouncing dots was too much). */}
-              {web ? <WebProgress status={webStatus} /> : <span className="thinking-fade">Thinking…</span>}
+              {webSent ? <WebProgress status={webStatus} /> : <span className="thinking-fade">Thinking…</span>}
             </p>
           )}
           {errText && !capped && (
@@ -747,9 +775,9 @@ export function ChatPanel({
                 data-laptop-tour="web"
                 aria-pressed={web}
                 aria-label="Search the web"
-                title={web ? "Web search is on: answers add what reliable websites say. Tap to turn off." : "Search the web: add what reliable websites say, beyond your slides"}
+                title={webUsedUp ? "Web search is used up for today. It resets at midnight." : web ? "This question will search the web. Tap to turn off." : "Search the web for your next question"}
                 className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full transition active:scale-90 ${
-                  web ? "bg-pau-100 px-3 text-brand dark:bg-white/10" : "w-9 justify-center text-ink/70 hover:bg-black/5 hover:text-ink"
+                  web ? "bg-pau-100 px-3 text-brand dark:bg-white/10" : webUsedUp ? "w-9 justify-center text-ink/30" : "w-9 justify-center text-ink/70 hover:bg-black/5 hover:text-ink"
                 }`}
               >
                 <Globe size={18} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
@@ -845,8 +873,10 @@ export function ChatPanel({
               <span role="alert" className="text-red-700 dark:text-red-400">{dictation.error}</span>
             ) : dictation.listening ? (
               <span role="status" className="text-ink">Listening… tap the red button when you&apos;re done, then Send.</span>
+            ) : webUsedUpNote && webUsedUp ? (
+              <span role="status">{webUsedUp === "limit" ? "You've used today's web searches." : "Web search is paused for today."} It resets at midnight.</span>
             ) : web ? (
-              <span>Web search on: answers add what reliable websites say, beyond your slides.</span>
+              <span>This question will search the web. The switch turns off after you send it.</span>
             ) : (
               <span />
             )}
@@ -865,10 +895,11 @@ export function ChatPanel({
 
 /** Under an answer when the web search couldn't run. The pages an answer used are cited in its text (web chips,
  *  owner 2 Dec 2026: "I want the sources in the text, right after each claim"), not listed here. */
-function WebSources({ web }: { web: NonNullable<Meta["web"]> }) {
+function WebSources({ web, plan }: { web: NonNullable<Meta["web"]>; plan?: Meta["plan"] }) {
   if (!("skipped" in web)) return null;
   const why =
-    web.skipped === "limit" ? "You've used today's web searches, so this answer is from your slides and the tutor's own knowledge."
+    web.skipped === "limit"
+      ? `You've used today's ${WEB_SEARCHES_A_DAY[plan ?? "free"]} web searches, so this answer is from your slides and the tutor's own knowledge.${plan === "finals" ? "" : ` Finals gets ${WEB_SEARCHES_A_DAY.finals} a day.`}`
     : web.skipped === "paused" ? "Web search is paused for today, so this answer is from your slides and the tutor's own knowledge."
     : "Nothing reliable came up on the web for this, so this answer is from the tutor's own knowledge.";
   return <p className="mt-2 flex items-center gap-1.5 text-xs text-muted"><Globe size={13} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />{why}</p>;

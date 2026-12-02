@@ -130,8 +130,8 @@ Read this first, then PRD.md (source of truth for behaviour) and `git log -20`.
 
 - Beyond the slides (2 Dec 2026, Tobe's 0/10 "it just reads your slides to me… I need help from places online"; Chidiogo asked
   4 times): answers teach in their own voice (no "your notes say…" before each point; the chips show the source); practice
-  questions use fresh numbers/cases, never the slides' worked examples. A globe "Web" switch in the chat box (remembered on
-  the device, ays-web-search) and the decision call's `beyond` (student asks for outside help) run researchTopic
+  questions use fresh numbers/cases, never the slides' worked examples. A globe "Web" switch in the chat box (one question at a time like ChatGPT's: it turns off as the question is
+  sent, owner 3 Dec 2026; greyed out with "used up for today" after a limit/paused reply, ays-web-used-up) and the decision call's `beyond` (student asks for outside help) run researchTopic
   (background-research.ts: Haiku + up to 3 web searches, ~3.5 c); the answer adds a "Going further:" block. Each web fact is cited in
   the text with a site chip ([[w:N]] → [[w:https://…]] on the stream, citations.ts; pages numbered by the server from
   the addresses in the notes, numberWebPages), and while it searches the chat shows "Searching the web for …" then

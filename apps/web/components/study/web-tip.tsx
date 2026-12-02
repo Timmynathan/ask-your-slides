@@ -21,7 +21,7 @@ export function markWebTipSeen(account: string) {
 
 export const WEB_TIP = {
   title: "New: Search the web",
-  body: "Want more than your slides? Turn this on to get answers that explain the topic from the internet, like ChatGPT would.",
+  body: "Want more than your slides? Tap this before a question to get an answer that explains the topic from the internet, like ChatGPT would.",
 };
 
 function target(): HTMLElement | null {
