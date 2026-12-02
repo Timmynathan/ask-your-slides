@@ -875,8 +875,6 @@ export function ChatPanel({
               <span role="status" className="text-ink">Listening… tap the red button when you&apos;re done, then Send.</span>
             ) : webUsedUpNote && webUsedUp ? (
               <span role="status">{webUsedUp === "limit" ? "You've used today's web searches." : "Web search is paused for today."} It resets at midnight.</span>
-            ) : web ? (
-              <span>This question will search the web. The switch turns off after you send it.</span>
             ) : (
               <span />
             )}
