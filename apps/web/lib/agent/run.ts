@@ -82,7 +82,7 @@ export interface ChatTurn {
 }
 
 /** What the answer took from the web, for the line under it: the pages, or why it didn't search. */
-export type WebUse = { sources: { title: string; url: string }[] } | { skipped: "limit" | "paused" | "none" } | null;
+export type WebUse = { sources: { title: string; url: string }[] } | { skipped: "limit" | "paused" | "none" | "notneeded" } | null;
 
 /** Last in the instructions on a web turn, where it weighs most (owner's test, 2 Dec 2026: "give me an example of complex
  *  algorithms" opened with what the slides don't contain, then the slide's own line, before any example). */
@@ -1083,7 +1083,7 @@ export async function runChatTurn(turn: ChatTurn) {
   let backgroundNote: string | null = null;
   if (decided) {
     lookupCost += decided.cost;
-    ctx.toolLog.push({ name: "lookup_decision", purpose: "Decide whether the answer needs facts from outside the slides", input: {}, status: "ok", slide_keys: [], latency_ms: 0, detail: { lookup: decided.lookup, beyond: decided.beyond, web_switch: !!turn.web, make: decided.make, paper: decided.paper, careful: decided.careful, about: decided.about, cost_usd: decided.cost } });
+    ctx.toolLog.push({ name: "lookup_decision", purpose: "Decide whether the answer needs facts from outside the slides", input: {}, status: "ok", slide_keys: [], latency_ms: 0, detail: { lookup: decided.lookup, beyond: decided.beyond, reply: decided.reply, web_switch: !!turn.web, make: decided.make, paper: decided.paper, careful: decided.careful, about: decided.about, cost_usd: decided.cost } });
   }
   const careTurn = !!decided?.wellbeing;
   const careNote = careTurn
@@ -1158,7 +1158,10 @@ export async function runChatTurn(turn: ChatTurn) {
   // request to make questions or notes, or a crisis.
   const wantsWeb = (!!turn.web || !!decided?.beyond) && !itemsLookup;
   let beyondTurn = false;
-  if (wantsWeb && !careTurn && !makeTurn && !chitChat && !shortUnclear && !answering && !picked && !continuing) {
+  // A short message after the previous reply's question counts as an answer to it (answering, above), but the decision
+  // call judges that too: a question asked again is not a reply, and gets its search.
+  const replyTurn = answering && (decided ? decided.reply : true);
+  if (wantsWeb && !careTurn && !makeTurn && !chitChat && !shortUnclear && !replyTurn && !picked && !continuing) {
     if ((await studentLookupsLeft()) <= 0) {
       if (turn.web) webUse = { skipped: "limit" };
       backgroundNote = "The student wants help beyond their slides, but their web searches for today are used up. Teach the slides' points, then go well beyond them from your own knowledge in a <general> block that starts with the bold lead-in \"**Going further:**\" (another way to explain it, a worked example, real-world uses, common mistakes). Don't mention searching or limits.";
@@ -1196,6 +1199,8 @@ export async function runChatTurn(turn: ChatTurn) {
         : "The student wants help beyond their slides. Teach the slides' points, then go well beyond them from your own knowledge in a <general> block that starts with the bold lead-in \"**Going further:**\" (another way to explain it, a worked example, real-world uses, common mistakes). Don't mention searching.";
     }
   }
+  // The switch was on but this reply didn't search (a quiz answer, practice questions, "keep going"): say so under it.
+  if (turn.web && webUse === null) webUse = { skipped: "notneeded" };
   // Recorded on the trace with the prompt version: which situation notes this turn added.
   const activeNotes = Object.entries({ plan: turn.planNote, focus: focusNote, chat: chatNote, shortUnclear: shortUnclearNote, resume: resumeNote, answer: answerNote, photo: photoNote, paper: paperNote, uploads: uploadsNote, part: partNote, lookAgain: lookAgainNote, make: makeNote, draw: drawNote, memory: memoryNote, split: splitNote, topics: topicNote, missedClass: missedClassNote, summary: summaryNote, right: rightNote, wholeTopic: wholeTopicNote, background: backgroundNote, care: careNote })
     .filter(([, note]) => !!note)

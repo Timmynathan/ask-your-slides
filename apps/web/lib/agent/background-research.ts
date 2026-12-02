@@ -43,7 +43,9 @@ Also answer no when the student asks the tutor to write a piece of work for them
 
 6. beyond: is the student explicitly asking for more than their slides or notes give on the topic, or for help from outside them: from the internet, online sources, websites, textbooks, "not just the notes", "explanation beyond my slides", deeper than the notes, in any wording or English? Answer from their words in this message (or a request in the previous message they are repeating), not from how hard the topic is. No when they only want an explanation, more detail on a slide, or a named case, law, person or event (that is lookup).
 
-Reply with JSON only: {"wellbeing": true or false, "lookup": true or false, "beyond": true or false, "make": true or false, "paper": true or false, "careful": true or false, "about": "what the student is asking about, in their own terms, or empty"}. In "about", never add names or examples the student and the previous reply didn't mention: for "the important cases", write "the important cases in this lecture's slides".`;
+7. reply: does the previous reply end with a question or offer to the student, and is the latest message the student's answer to it (an answer to a quiz question, "yes", "no", "b", "the second one", "go on")? No when the student asks something new or asks their question again, even a short one.
+
+Reply with JSON only: {"wellbeing": true or false, "lookup": true or false, "beyond": true or false, "reply": true or false, "make": true or false, "paper": true or false, "careful": true or false, "about": "what the student is asking about, in their own terms, or empty"}. In "about", never add names or examples the student and the previous reply didn't mention: for "the important cases", write "the important cases in this lecture's slides".`;
 
 export interface LookupDecision {
   /** The student may be in danger or serious distress (prompt rule 18; owner, 25 Nov 2026). */
@@ -57,6 +59,8 @@ export interface LookupDecision {
   careful: boolean;
   /** Asks for help beyond the slides or from the web (owner, 2 Dec 2026: a 0/10 "it just reads your slides to me… I need help from places online"). */
   beyond: boolean;
+  /** The message answers the previous reply's question or offer (owner's test, 2 Dec 2026: a re-asked question was taken as a reply and the web search skipped). */
+  reply: boolean;
   about: string;
   cost: number;
 }
@@ -76,10 +80,10 @@ export async function decideLookup(message: string, previousAnswer: string | nul
       abortSignal: abortSignal ? AbortSignal.any([abortSignal, AbortSignal.timeout(DECIDE_TIMEOUT_MS)]) : AbortSignal.timeout(DECIDE_TIMEOUT_MS),
       providerOptions: { anthropic: { thinking: { type: "disabled" } } },
     });
-    const json = JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as { wellbeing?: unknown; lookup?: unknown; make?: unknown; paper?: unknown; careful?: unknown; beyond?: unknown; about?: unknown };
-    return { wellbeing: json.wellbeing === true, lookup: json.lookup === true, make: json.make === true, paper: photos > 0 && json.paper === true, careful: json.careful === true, beyond: json.beyond === true, about: typeof json.about === "string" ? json.about.slice(0, 200) : "", cost: cost(usage) };
+    const json = JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as { wellbeing?: unknown; lookup?: unknown; make?: unknown; paper?: unknown; careful?: unknown; beyond?: unknown; reply?: unknown; about?: unknown };
+    return { wellbeing: json.wellbeing === true, lookup: json.lookup === true, make: json.make === true, paper: photos > 0 && json.paper === true, careful: json.careful === true, beyond: json.beyond === true, reply: json.reply === true, about: typeof json.about === "string" ? json.about.slice(0, 200) : "", cost: cost(usage) };
   } catch {
-    return { wellbeing: false, lookup: false, make: false, paper: false, careful: false, beyond: false, about: "", cost: 0 };
+    return { wellbeing: false, lookup: false, make: false, paper: false, careful: false, beyond: false, reply: false, about: "", cost: 0 };
   }
 }
 
