@@ -24,6 +24,7 @@ import { SourcesPanel } from "./sources-panel";
 import { ResizeHandle } from "./resize-handle";
 import { StudyTour, useStudyTour } from "./study-tour";
 import { LaptopTour, useLaptopTour } from "./laptop-tour";
+import { useWebTip, WebTip } from "./web-tip";
 import { PricingSheet, type LimitCode } from "@/components/plans/pricing-sheet";
 
 // Inside one course: the app's sidebar holds the course's topics (tablets up), then the chat with a
@@ -83,6 +84,8 @@ export function Workspace(data: WorkspaceData) {
   const tour = useStudyTour(data.user.id, !data.initialPast);
   // Tablets and laptops: a guided walk of the page instead (laptop-tour.tsx).
   const laptopTour = useLaptopTour(data.user.id, !data.initialPast && !data.initialAsk);
+  // The new "Search the web" switch, once, after the tour (web-tip.tsx).
+  const webTip = useWebTip(data.user.id, tour.step === null && laptopTour.step === null && !data.initialPast);
   const { advance } = tour;
   const openDrawer = () => {
     setDrawerOpen(true);
@@ -299,7 +302,7 @@ export function Workspace(data: WorkspaceData) {
               </button>
             )}
             <IconButton label="Sources" onClick={openSources} tour="sources" laptopTour="sources" className={sourcesHidden && !preview && !past ? "" : "xl:hidden"} icon={FileText} />
-            <PartnerSwitch partner={partner} onChanged={setPartner} open={pickingPartner} onOpenChange={setPickingPartner} account={data.user.id} quiet={tour.step !== null || laptopTour.step !== null} />
+            <PartnerSwitch partner={partner} onChanged={setPartner} open={pickingPartner} onOpenChange={setPickingPartner} account={data.user.id} quiet={tour.step !== null || laptopTour.step !== null || webTip.show} />
           </div>
         </header>
 
@@ -498,6 +501,7 @@ export function Workspace(data: WorkspaceData) {
           setSourcesOpen(false);
         }}
       />
+      <WebTip show={webTip.show && tour.step === null && laptopTour.step === null} onClose={webTip.close} />
       {sheet && <PricingSheet code={sheet.code} resetsAt={sheet.resetsAt} offer={data.plan.offer} onClose={closeSheet} />}
     </div>
   );
