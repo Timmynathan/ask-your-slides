@@ -1,5 +1,5 @@
 import "server-only";
-import { editOpening, OPENING_EDITOR_ON } from "./opening-editor";
+import { dropSelfRemarks, editOpening, OPENING_EDITOR_ON, openingPieces } from "./opening-editor";
 import { anthropic } from "@ai-sdk/anthropic";
 import { isStepCount, streamText, type ModelMessage, type TextStreamPart, type ToolSet } from "ai";
 import { createCitationFilter } from "./citations";
@@ -563,7 +563,13 @@ export async function runChatTurn(turn: ChatTurn) {
     // With the opening editor on, the answer's first block is held to about this length (two or three
     // sentences) before the editor reads it.
     const OPENING_EDITOR_HOLD = 400;
-    type Held = { start: TextStreamPart<ToolSet>; raw: string; end?: TextStreamPart<ToolSet> };
+    // Speed (owner, 2 Dec 2026: "lagss"): 9 answers in 10 open with real content, so the editor first reads
+    // just the first sentence, as soon as it is complete (and at least this long). If that sentence is part of
+    // the answer, nothing can be trimmed (the editor only removes sentences from the start), so the answer goes
+    // out at once instead of waiting for OPENING_EDITOR_HOLD characters; otherwise the full check runs as before.
+    const EARLY_EDITOR_MIN = 80;
+    type Held = { start: TextStreamPart<ToolSet>; raw: string; end?: TextStreamPart<ToolSet>; early?: "pending" | "ok" | "no"; earlyDone?: Promise<void> };
+    const editorApplies = () => OPENING_EDITOR_ON && !output.trim() && !careTurn && !isSmallTalk(turn.userMessage);
     const held = new Map<string, Held>();
     type Ctrl = TransformStreamDefaultController<TextStreamPart<ToolSet>>;
     // Trailing narration: a block that is clearly an answer can still end with "…let me pull the
@@ -618,7 +624,17 @@ export async function runChatTurn(turn: ChatTurn) {
         // 4 line for the tag, then the opening editor (opening-editor.ts) takes out planning, search talk
         // and filler the phrase filters don't know. Not for greetings or the fixed not-covered line.
         text = trimApologyOpening(text);
-        if (OPENING_EDITOR_ON && !text.startsWith(NOT_COVERED) && !isSmallTalk(turn.userMessage)) {
+        // The first-sentence check is already on its way (it started earlier than a full check would): wait
+        // for it rather than starting a second call.
+        if (h.early === "pending") await h.earlyDone;
+        if (h.early === "ok") {
+          // The first sentence was already read and kept: only the self-remark safety net remains.
+          const after = dropSelfRemarks(text);
+          if (after.dropped) {
+            errors.push({ code: "opening_trimmed", detail: after.dropped.slice(0, 200) });
+            text = after.text;
+          }
+        } else if (OPENING_EDITOR_ON && !text.startsWith(NOT_COVERED) && !isSmallTalk(turn.userMessage)) {
           mark("editor_start");
           const edited = await editOpening(text, turn.userMessage);
           mark("editor_done");
@@ -657,7 +673,20 @@ export async function runChatTurn(turn: ChatTurn) {
               const notCoveredPending = !output.trim() && NOT_COVERED_PREAMBLE.test(h.raw) && !h.raw.includes("<general>") && !h.raw.includes(NOT_COVERED_TAG);
               // The first block waits a little longer when the editor is on, so it sees whole sentences.
               const max = !output.trim() && OPENING_EDITOR_ON ? OPENING_EDITOR_HOLD : NARRATION_MAX;
-              if (h.raw.length > NARRATION_HARD_MAX || (h.raw.length > max && !PLANNING.test(h.raw) && !notCoveredPending)) await release(controller, part.id);
+              if (!h.early && editorApplies() && h.raw.length >= EARLY_EDITOR_MIN && openingPieces(h.raw).length >= 2) {
+                const first = trimApologyOpening(h.raw);
+                if (!first.startsWith(NOT_COVERED)) {
+                  h.early = "pending";
+                  mark("early_editor_start");
+                  h.earlyDone = editOpening(first, turn.userMessage).then((r) => {
+                    mark("early_editor_done");
+                    editorCost += r.cost;
+                    if (h.early === "pending") h.early = r.dropped ? "no" : "ok";
+                  });
+                }
+              }
+              const clear = !PLANNING.test(h.raw) && !notCoveredPending;
+              if (h.raw.length > NARRATION_HARD_MAX || (h.raw.length > max && clear) || (h.early === "ok" && clear && h.raw.length >= EARLY_EDITOR_MIN)) await release(controller, part.id);
               return;
             }
             streamText_(controller, part.id, part.text);

@@ -1,3 +1,4 @@
+import { prefetchQueryEmbedding } from "@/lib/agent/embed";
 import { createUIMessageStreamResponse, toUIMessageStream, type ModelMessage } from "ai";
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
@@ -53,6 +54,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Bad request." }, { status: 400 });
   }
   const { conversation_id: conversationId, message, message_id: messageId, edit, focus_slide: focusSlide, images = [] } = parsed.data;
+  // The first slide search usually searches the question itself: start its embedding now, while the
+  // checks below run (lib/agent/embed.ts).
+  prefetchQueryEmbedding(message);
   if (edit && !messageId) return NextResponse.json({ error: EDIT_GONE_MESSAGE }, { status: 400 });
 
   // Read as the student: RLS returns the conversation only if it is theirs. Course and topic come
