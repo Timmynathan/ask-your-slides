@@ -13,7 +13,7 @@ const TOUR_DONE = (account: string) => [`ays-laptop-tour-seen:${account.toLowerC
 
 export const WEB_TIP = {
   title: "New: Search the web",
-  body: "Want more than your slides? Turn this on and answers also explain the topic from the internet, like ChatGPT would, with the websites listed under each answer. Your slides still come first. Tap it again to turn it off.",
+  body: "Want more than your slides? Turn this on to get answers that explain the topic from the internet, like ChatGPT would.",
 };
 
 function target(): HTMLElement | null {
