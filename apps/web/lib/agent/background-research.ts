@@ -45,7 +45,7 @@ Also answer no when the student asks the tutor to write a piece of work for them
 
 7. reply: does the previous reply end with a question or offer to the student, and is the latest message the student's answer to it (an answer to a quiz question, "yes", "no", "b", "the second one", "go on")? No when the student asks something new or asks their question again, even a short one.
 
-8. slides: is the student asking about their own course materials themselves: whether their slides or notes cover something, where or in which lecture it is, or what the slides say about it ("is there anywhere in my notes where X was discussed?", "which lecture covers X?", "did we do X?", "what do my slides say about X?")? No for ordinary questions about a topic ("what is X?", "explain X").
+8. slides: is the student asking about their own course materials themselves: whether their slides or notes cover something, where or in which lecture it is, or what the slides say about it ("is there anywhere in my notes where X was discussed?", "which lecture covers X?", "did we do X?", "what do my slides say about X?"), or asking to explain, summarise, solve or go through a particular slide, lecture, deck, topic or question of theirs ("explain slide 9 of …", "explain every slide of …", "explain this lecture like I missed the class", "solve the question on slide 25", "summarise the week one slides"), or continuing such a walk-through ("next", "keep going", a number or letter picking an item from the previous reply)? No for ordinary questions about a topic ("what is X?", "explain X", "how does X work?").
 
 Reply with JSON only: {"wellbeing": true or false, "lookup": true or false, "beyond": true or false, "reply": true or false, "slides": true or false, "make": true or false, "paper": true or false, "careful": true or false, "about": "what the student is asking about, in their own terms, or empty"}. In "about", never add names or examples the student and the previous reply didn't mention: for "the important cases", write "the important cases in this lecture's slides".`;
 
@@ -123,7 +123,7 @@ export async function researchBackground(
           `\n\nSlides:\n${input.slides.slice(0, 12_000)}\n\nThe student's question: ${input.question.slice(0, 1000)}\nWhat to look up: ${input.about || "(work it out from the question)"}`,
       },
     ],
-    tools: { web_search: anthropic.tools.webSearch_20250305({ maxUses: MAX_LOOKUPS }) },
+    tools: { web_search: anthropic.tools.webSearch_20250305({ maxUses: MAX_LOOKUPS, blockedDomains: WEB_BLOCKED_SITES }) },
     stopWhen: isStepCount(MAX_LOOKUPS + 2),
     maxOutputTokens: 1500,
     abortSignal: abortSignal ? AbortSignal.any([abortSignal, AbortSignal.timeout(RESEARCH_TIMEOUT_MS)]) : AbortSignal.timeout(RESEARCH_TIMEOUT_MS),
@@ -133,6 +133,28 @@ export async function researchBackground(
   // No search ran: the notes would be from memory, which is what this step exists to avoid.
   return { notes: queries.length ? text.trim() : "", queries, cost: cost(usage, queries.length) };
 }
+
+// Sites the web search never uses (owner, 2 Dec 2026: "fix the weaker websites"). Built from the 400-odd sites the
+// first day's searches used: uploaded student documents and essay banks (anyone can post, often wrong), homework
+// Q&A and forums, AI-written content sites, open blogging platforms, social media, shops, patents and machine-
+// translated copies. Subdomains are included (blogspot.com covers every *.blogspot.com). Good sites (Wikipedia,
+// university pages, OpenStax, LibreTexts, Britannica, professional bodies) stay in by not being here.
+export const WEB_BLOCKED_SITES = [
+  // uploaded documents, essay and notes banks
+  "scribd.com", "studocu.com", "coursehero.com", "slideshare.net", "academia.edu", "docsity.com", "ukessays.com", "ipl.org", "bartleby.com", "studymode.com",
+  // homework answers, Q&A and forums
+  "brainly.com", "chegg.com", "quizlet.com", "quora.com", "reddit.com", "wyzant.com", "proprofs.com", "mathforums.com", "answers.com",
+  // research papers and patents (too specialised for revision)
+  "arxiv.org", "researchgate.net", "uspto.gov", "patents.google.com",
+  // AI-written or content-farm sites seen in the first day's results
+  "thinka.ai", "financebrain.ai", "lawwriter.ai", "ai-math.ai", "oreateai.com", "mathblog.com", "locall.host", "pastpaperhero.com", "sparkl.me", "fastercapital.com", "indiafreenotes.com", "geektonight.com",
+  // open blogging platforms
+  "medium.com", "dev.to", "substack.com", "blogspot.com", "weebly.com", "wordpress.com", "hubpages.com",
+  // social media, video and shops
+  "linkedin.com", "facebook.com", "instagram.com", "x.com", "twitter.com", "tiktok.com", "pinterest.com", "youtube.com", "alibaba.com", "amazon.com",
+  // machine-translated copies of other pages
+  "translate.goog",
+];
 
 // Beyond the slides on a whole topic (owner, 2 Dec 2026): when the student turns on "Search the web" in the chat
 // box, or asks for help from outside their slides. Not named items (that is researchBackground): what reliable
@@ -170,7 +192,7 @@ export async function researchTopic(
           `\n\nSlides:\n${input.slides.slice(0, 10_000)}\n\nThe student's question: ${input.question.slice(0, 1000)}\nWhat it is about: ${input.about || "(work it out from the question)"}`,
       },
     ],
-    tools: { web_search: anthropic.tools.webSearch_20250305({ maxUses: MAX_TOPIC_SEARCHES }) },
+    tools: { web_search: anthropic.tools.webSearch_20250305({ maxUses: MAX_TOPIC_SEARCHES, blockedDomains: WEB_BLOCKED_SITES }) },
     stopWhen: isStepCount(MAX_TOPIC_SEARCHES + 2),
     maxOutputTokens: 1500,
     abortSignal: abortSignal ? AbortSignal.any([abortSignal, AbortSignal.timeout(RESEARCH_TIMEOUT_MS)]) : AbortSignal.timeout(RESEARCH_TIMEOUT_MS),

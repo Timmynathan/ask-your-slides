@@ -7,6 +7,7 @@
 //   lectures  the course panel's list of lectures (Whole course first)
 //   past      the Past questions card (owner, 22 Nov 2026: its own step); skipped in courses without papers
 //   chatbox   the chat box: ask anything, + to send a photo
+//   web       the chat box's "Search the web" switch (owner, 2 Dec 2026: a step of the tour, in the web tip's words)
 //   sources   the slides: when Sources is closed, the tip asks the student to click its icon and waits
 //             (no Next) until they do; then Sources is lit with "Here are your slides", and Done closes
 //             it again (owner, 22 Nov 2026: the student clicks, not an animation)
@@ -16,8 +17,9 @@
 // Shown once per account in this browser. A step whose area isn't on screen is skipped.
 import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { markWebTipSeen, WEB_TIP } from "./web-tip";
 
-const STEPS = ["lectures", "past", "chatbox", "sources"] as const;
+const STEPS = ["lectures", "past", "chatbox", "web", "sources"] as const;
 export type LaptopStep = (typeof STEPS)[number];
 const KEY = "ays-laptop-tour-seen";
 const keyFor = (account: string) => `${KEY}:${account.toLowerCase()}`;
@@ -26,6 +28,7 @@ const TIPS: Record<LaptopStep, { title: string; body: string }> = {
   lectures: { title: "Your PAU lectures", body: "Pick a lecture to focus the chat on it, or stay on Whole course." },
   past: { title: "Past questions", body: "Real questions from past PAU papers, to practise with." },
   chatbox: { title: "Ask anything", body: "Type your question here." },
+  web: WEB_TIP,
   sources: { title: "Here are your slides", body: "Every lecture's slides, in one place. Open a lecture to see its files." },
 };
 
@@ -56,6 +59,10 @@ export function useLaptopTour(account: string, enabled: boolean) {
     }, 900);
     return () => clearTimeout(t);
   }, [account, enabled]);
+  // Seen in the tour: the separate "New: Search the web" pop-up isn't shown afterwards.
+  useEffect(() => {
+    if (step === "web") markWebTipSeen(account);
+  }, [step, account]);
 
   const finish = useCallback(() => {
     try {
@@ -122,15 +129,18 @@ export function LaptopTour({ step, onNext, onSkip, onCloseSources }: {
   const tip = step === "sources" && press ? SOURCES_BUTTON : TIPS[step];
   const index = STEPS.indexOf(step);
   const last = !STEPS.slice(index + 1).some((s) => target(s));
-  const pad = 8;
+  const pad = step === "web" ? 6 : 8;
+  const round = step === "web" ? "rounded-full" : "rounded-[20px]";
   const hole = { top: rect.top - pad, left: rect.left - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 };
   const W = 360;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   // The card goes beside the lit area: to its right, else its left, else above it.
   const clampTop = (t: number) => Math.min(Math.max(16, t), vh - 230);
-  const pos =
-    hole.left + hole.width + 20 + W < vw
+  // The web switch sits at the bottom of the screen: its card goes above it, anchored by its bottom edge.
+  const pos: { left: number; top?: number; bottom?: number } = step === "web"
+    ? { left: Math.min(Math.max(16, hole.left + hole.width / 2 - 60), vw - W - 16), bottom: vh - hole.top + 18 }
+    : hole.left + hole.width + 20 + W < vw
       ? { left: hole.left + hole.width + 20, top: clampTop(hole.top + 8) }
       : hole.left - 20 - W > 0
         ? { left: hole.left - 20 - W, top: clampTop(hole.top + 8) }
@@ -158,10 +168,10 @@ export function LaptopTour({ step, onNext, onSkip, onCloseSources }: {
       )}
       <div
         aria-hidden
-        className="pointer-events-none fixed z-[70] rounded-[20px] shadow-[0_0_0_200vmax_rgb(0_0_0/0.45)] transition-all duration-300 ease-out"
+        className={`pointer-events-none fixed z-[70] ${round} shadow-[0_0_0_200vmax_rgb(0_0_0/0.45)] transition-all duration-300 ease-out`}
         style={{ top: hole.top, left: hole.left, width: hole.width, height: hole.height }}
       >
-        <span className="absolute -inset-[5px] rounded-[24px] border-[5px] border-white/75 shadow-[0_0_0_10px_rgb(255_255_255/0.12)]" />
+        <span className={`absolute -inset-[5px] ${step === "web" ? "rounded-full" : "rounded-[24px]"} border-[5px] border-white/75 shadow-[0_0_0_10px_rgb(255_255_255/0.12)]`} />
         {press && <span className="tour-ring absolute inset-0 rounded-[20px]" />}
       </div>
       <div

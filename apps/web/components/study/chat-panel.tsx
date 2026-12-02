@@ -744,6 +744,7 @@ export function ChatPanel({
                 type="button"
                 onClick={toggleWeb}
                 data-web-tip
+                data-laptop-tour="web"
                 aria-pressed={web}
                 aria-label="Search the web"
                 title={web ? "Web search is on: answers add what reliable websites say. Tap to turn off." : "Search the web: add what reliable websites say, beyond your slides"}

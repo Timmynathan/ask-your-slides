@@ -2,14 +2,22 @@
 
 // "New: Search the web" (owner, 2 Dec 2026): one spotlight on the chat box's globe switch, in the course tour's
 // style (laptop-tour.tsx: the page dims, the button is lit, a white card beside it). Shown once per account in
-// this browser, to everyone, after the course tour (so a new student sees it as the tour's last stop and a
-// returning student sees it on their next visit). "Try it" turns the switch on; "Got it" just closes.
+// this browser, after the course tour, to students who didn't see it there: on laptops it is the tour's "web"
+// step (laptop-tour.tsx), so this pop-up is for phones (after their tour) and for students who took the tour
+// before the switch existed. "Try it" turns the switch on; "Got it" just closes.
 import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
 
 const KEY = "ays-web-tip-seen";
 const keyFor = (account: string) => `${KEY}:${account.toLowerCase()}`;
 const TOUR_DONE = (account: string) => [`ays-laptop-tour-seen:${account.toLowerCase()}`, `ays-study-tour-seen:${account.toLowerCase()}`];
+
+/** The course tour's "web" step shows the same words (laptop-tour.tsx): no pop-up after it. */
+export function markWebTipSeen(account: string) {
+  try {
+    localStorage.setItem(keyFor(account), "1");
+  } catch {}
+}
 
 export const WEB_TIP = {
   title: "New: Search the web",

@@ -136,7 +136,7 @@ Read this first, then PRD.md (source of truth for behaviour) and `git log -20`.
   the text with a site chip ([[w:N]] → [[w:https://…]] on the stream, citations.ts; pages numbered by the server from
   the addresses in the notes, numberWebPages), and while it searches the chat shows "Searching the web for …" then
   "Read N pages: …" (data-web-status, route.ts). Limits: WEB_SEARCHES_A_DAY (plans/config.ts: Free 3, Finals 15 a day) and
-  LOOKUPS_PER_DAY 120 site-wide. Data Science Elementary Maths: copied from SEN (identical files; DS LMS page 4753 is empty).
+  LOOKUPS_PER_DAY 120 site-wide (the counter never counted until 3 Dec: .contains() on the jsonb tool_calls failed silently; now a JSON `cs` filter, and a failed count stops searches). With the switch on, turns about the student's own slides (a slide from the viewer, explain every slide / missed class / summary / whole topic, or the decision call's `slides`) keep the slides and add "Going further:"; only topic questions are web-only (2 Dec: 47 slide-button turns got "I can't see the slides"). Weak sites are blocked in both searches (WEB_BLOCKED_SITES, background-research.ts). Laptop tour step 4 of 5 is the web switch. Data Science Elementary Maths: copied from SEN (identical files; DS LMS page 4753 is empty).
 
 ## Stack and models
 - Next.js (App Router) on Vercel, Vercel AI SDK for streaming + tools.

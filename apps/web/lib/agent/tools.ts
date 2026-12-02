@@ -527,16 +527,23 @@ export const viewSlides = defineTool({
 export const LOOKUPS_PER_DAY = 120;
 export const LOOKUP_LOG_NAME = "background_lookup";
 
+// The filter is JSON: .contains() with an array of objects is sent as a Postgres array literal, which the jsonb
+// column rejects (400), and the count came back empty, so no limit ever applied (found 2 Dec 2026). An error
+// throws: the callers then treat the limit as reached.
+const LOOKUP_FILTER = JSON.stringify([{ name: LOOKUP_LOG_NAME }]);
+
 /** Web lookups already run today (Lagos day), across the site. */
 export async function lookupsToday(db: SupabaseClient): Promise<number> {
-  const { count } = await db.from("traces").select("id", { count: "exact", head: true }).gte("created_at", lagosDayStart()).contains("tool_calls", [{ name: LOOKUP_LOG_NAME }]);
-  return count ?? 0;
+  const { count, error } = await db.from("traces").select("id", { count: "exact", head: true }).gte("created_at", lagosDayStart()).filter("tool_calls", "cs", LOOKUP_FILTER);
+  if (error || count === null) throw new Error(`lookup count failed: ${error?.message || "no count"}`);
+  return count;
 }
 
 /** One student's web lookups today (Lagos day). */
 export async function lookupsTodayFor(db: SupabaseClient, userId: string): Promise<number> {
-  const { count } = await db.from("traces").select("id", { count: "exact", head: true }).eq("user_id", userId).gte("created_at", lagosDayStart()).contains("tool_calls", [{ name: LOOKUP_LOG_NAME }]);
-  return count ?? 0;
+  const { count, error } = await db.from("traces").select("id", { count: "exact", head: true }).eq("user_id", userId).gte("created_at", lagosDayStart()).filter("tool_calls", "cs", LOOKUP_FILTER);
+  if (error || count === null) throw new Error(`lookup count failed: ${error?.message || "no count"}`);
+  return count;
 }
 
 /** Midnight in Lagos (UTC+1, no daylight saving), as an ISO time. */
