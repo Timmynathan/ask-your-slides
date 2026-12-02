@@ -13,3 +13,8 @@ evals/exports/
 # Screenshots taken while testing (root only)
 /*.png
 /ipad-snapshots/
+
+# Claude/AI files live in the private ask-your-slides-claude-context repo (symlinked into .claude/)
+.claude/
+/CLAUDE.md
+apps/web/AGENTS.md
