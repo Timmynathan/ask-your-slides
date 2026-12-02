@@ -869,7 +869,7 @@ function WebSources({ web }: { web: NonNullable<Meta["web"]> }) {
   const why =
     web.skipped === "limit" ? "You've used today's web searches, so this answer is from your slides and the tutor's own knowledge."
     : web.skipped === "paused" ? "Web search is paused for today, so this answer is from your slides and the tutor's own knowledge."
-    : "Nothing reliable came up on the web for this, so this answer is from your slides and the tutor's own knowledge.";
+    : "Nothing reliable came up on the web for this, so this answer is from the tutor's own knowledge.";
   return <p className="mt-2 flex items-center gap-1.5 text-xs text-muted"><Globe size={13} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />{why}</p>;
 }
 
