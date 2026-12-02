@@ -135,7 +135,9 @@ Then write short notes under these headings (leave out a heading with nothing un
 - Beyond the slides: the useful points, each in a line or two, with the kind of source in words (a university page, a textbook site, a standards body); no links.
 - Example: one worked example or real case from the sources, with its numbers or facts, if they give one.
 - Differences: only where a source states something that contradicts what the slides state about the same thing, neutrally, with the slide's version beside it.
-Never guess or fill gaps from memory: only what the sources say. Plain text, no preamble.`;
+Prefer university and textbook pages, encyclopaedias, professional and standards bodies; leave out forums, interview-prep sites, opinion blogs and research papers unless nothing better covers the point.
+Never guess or fill gaps from memory: only what the sources say. Plain text, no preamble, no remarks about your searching or the sources' quality.
+Last, on its own line, write "SOURCES USED:" followed by the URLs of the pages your notes actually rely on (at most 4), one per line.`;
 
 export interface TopicResearch extends BackgroundResearch {
   sources: { title: string; url: string }[];
@@ -164,11 +166,20 @@ export async function researchTopic(
     providerOptions: { anthropic: { thinking: { type: "disabled" } } },
   });
   const queries = steps.flatMap((s) => s.toolCalls).filter((c) => c.toolName === "web_search").map((c) => String((c.input as { query?: string })?.query ?? ""));
+  // Only the last step's text: earlier steps hold the model's lines before each search ("I'll run a search…").
+  const finalText = (steps.at(-1)?.text ?? text).trim();
+  const cut = finalText.search(/^\s*SOURCES USED:/im);
+  let notes = (cut >= 0 ? finalText.slice(0, cut) : finalText).trim();
+  // A line before the notes about searching ("I'll run a search on …"): the notes start at their first heading.
+  const head = notes.search(/(^|\n|\.)\s*(Beyond the slides|Example|Differences)\b/);
+  if (head > 0 && head < 400) notes = notes.slice(head).replace(/^[.\s]+/, "");
+  // The pages the notes rely on, as the model listed them; only those are shown under the answer.
+  const used = new Set(cut >= 0 ? [...finalText.slice(cut).matchAll(/https?:\/\/\S+/g)].map((m) => m[0].replace(/[).,]+$/, "")) : []);
   const seen = new Set<string>();
   const links = (sources ?? [])
-    .flatMap((s) => (s.sourceType === "url" && /^https?:\/\//.test(s.url) ? [s] : []))
+    .flatMap((s) => (s.sourceType === "url" && /^https?:\/\//.test(s.url) && used.has(s.url) ? [s] : []))
     .filter((s) => (seen.has(s.url) ? false : (seen.add(s.url), true)))
     .slice(0, 4)
     .map((s) => ({ title: (s.title ?? new URL(s.url).hostname).slice(0, 120), url: s.url }));
-  return { notes: queries.length ? text.trim() : "", queries, sources: queries.length ? links : [], cost: cost(usage, queries.length) };
+  return { notes: queries.length ? notes : "", queries, sources: queries.length ? links : [], cost: cost(usage, queries.length) };
 }

@@ -84,6 +84,11 @@ export interface ChatTurn {
 /** What the answer took from the web, for the line under it: the pages, or why it didn't search. */
 export type WebUse = { sources: { title: string; url: string }[] } | { skipped: "limit" | "paused" | "none" } | null;
 
+/** Last in the instructions on a web turn, where it weighs most (owner's test, 2 Dec 2026: "give me an example of complex
+ *  algorithms" opened with what the slides don't contain, then the slide's own line, before any example). */
+const BEYOND_REMINDER =
+  "This reply uses the web notes above. Your first sentence answers the student's question itself (for \"give me an example of X\", it names and starts explaining an example). Never open with, or anywhere say, what the slides do or don't contain or cover (not \"The slides don't define…\", \"Your slides don't give examples…\", \"Your slides mention…, but…\"; write \"An algorithm is complex when…\" or \"A classic example is…\" instead), and never point out gaps, wording or imprecision in the slides. Keep every [[s:…]] citation outside <general> blocks.";
+
 export interface TurnSummary {
   citations: Citation[];
   fallback: { topic: string; used: boolean } | null;
@@ -1152,6 +1157,7 @@ export async function runChatTurn(turn: ChatTurn) {
   // Not for replies the previous answer explains (a quiz answer, a picked item, "keep going"), small talk, a
   // request to make questions or notes, or a crisis.
   const wantsWeb = (!!turn.web || !!decided?.beyond) && !itemsLookup;
+  let beyondTurn = false;
   if (wantsWeb && !careTurn && !makeTurn && !chitChat && !shortUnclear && !answering && !picked && !continuing) {
     if ((await studentLookupsLeft()) <= 0) {
       if (turn.web) webUse = { skipped: "limit" };
@@ -1160,6 +1166,7 @@ export async function runChatTurn(turn: ChatTurn) {
       if (turn.web) webUse = { skipped: "paused" };
       backgroundNote = "The student wants help beyond their slides, but web searches are paused for today. Teach the slides' points, then go well beyond them from your own knowledge in a <general> block that starts with the bold lead-in \"**Going further:**\" (another way to explain it, a worked example, real-world uses, common mistakes). Don't mention searching.";
     } else {
+      beyondTurn = true;
       const inScope = [...ctx.slideText].filter(([key]) => !turn.topicId || !ctx.retrieved.get(key)?.outside_topic);
       const slideLines = (inScope.length ? inScope : [...ctx.slideText]).map(([key, text]) => `[${key}] ${text}`);
       const t0 = Date.now();
@@ -1183,7 +1190,7 @@ export async function runChatTurn(turn: ChatTurn) {
         detail: { cost_usd: research?.cost ?? 0, notes: research?.notes ?? null, sources: research?.sources ?? [] },
       });
       webUse = research?.notes ? { sources: research.sources } : turn.web ? { skipped: "none" } : null;
-      const beyondRules = "Teach the slides' points first as usual (cited, in your own voice). Then add what the notes give beyond the slides in a <general> block that starts with the bold lead-in \"**Going further:**\": the other explanations, the example, real-world uses and common mistakes, woven into teaching, not a list of sources. In a long answer (every slide, a whole topic), add the relevant notes at the points they belong, each time in a <general> block. Use only these notes for facts from outside the slides. If the notes list Differences, use rule 5's wording for them; otherwise never use \"Some sources describe this differently\" or \"check with your lecturer\". Write \"**Going further:**\" once, as the first words inside that <general> block (not on each paragraph, and never as a heading of its own before it). Never put a [[s:…]] citation in that block (the app would move the whole paragraph out of it): cite the slides' points before it. Teach these points as your own explanation: never mention the web, websites, sources, searching or what you found (no \"the web sources add\", \"online sources say\", \"my search\"), not even in your opening line, and no links: the app lists the pages under your answer.";
+      const beyondRules = "Answer the student's actual question directly and fully, as a strong tutor would, starting with the answer itself. Where the slides cover a point, teach it in your own words with its citation. Everything beyond the slides goes in <general> blocks, using only these notes for outside facts; when the reply also has slide points before it, start the first such block with \"**Going further:**\" (once, as its first words, never as a heading of its own). If the slides don't really answer the question, don't say so and don't open with what the slides do say: lead with the answer from the notes, and bring in a slide only where it truly connects. When the student asks for an example, walk through at least one in detail (what it does and how it works, step by step on a small case), then name others briefly. In a long answer (every slide, a whole topic), add the relevant notes at the points they belong. If the notes list Differences, use rule 5's wording for them; otherwise never use \"Some sources describe this differently\" or \"check with your lecturer\". Never put a [[s:…]] citation inside a <general> block. Teach these points as your own explanation: never mention the web, websites, sources, searching, general knowledge or what you found or will draw on (no \"the web sources add\", \"I'll draw on general knowledge\", \"my search\"), not even in your opening line, and no links: the app lists the pages under your answer";
       backgroundNote = research?.notes
         ? `The student wants help beyond their slides${turn.web ? " (they turned on web search)" : ""}. Notes from reliable websites, looked up just before this reply, are below. ${beyondRules}\n\nNotes (from the web, not the slides):\n${research.notes}`
         : "The student wants help beyond their slides. Teach the slides' points, then go well beyond them from your own knowledge in a <general> block that starts with the bold lead-in \"**Going further:**\" (another way to explain it, a worked example, real-world uses, common mistakes). Don't mention searching.";
@@ -1201,7 +1208,7 @@ export async function runChatTurn(turn: ChatTurn) {
     // students (Haiku 5.5 caches from 512 tokens). The chat-specific line comes after it.
     instructions: [
       { role: "system", content: CORE_INSTRUCTIONS, providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } } },
-      { role: "system", content: [chatContext(turn), turn.planNote, partnerContext(turn.partnerVoice ?? null, turn.studentName ?? null, turn.studentFullName ?? null), focusNote, chatNote, shortUnclearNote, resumeNote, answerNote, photoNote, paperNote, uploadsNote, partNote, lookAgainNote, makeNote, drawNote, memoryNote, splitNote, topicNote, missedClassNote, summaryNote, rightNote, wholeTopicNote, backgroundNote, careNote, TURN_REMINDER].filter(Boolean).join("\n\n") },
+      { role: "system", content: [chatContext(turn), turn.planNote, partnerContext(turn.partnerVoice ?? null, turn.studentName ?? null, turn.studentFullName ?? null), focusNote, chatNote, shortUnclearNote, resumeNote, answerNote, photoNote, paperNote, uploadsNote, partNote, lookAgainNote, makeNote, drawNote, memoryNote, splitNote, topicNote, missedClassNote, summaryNote, rightNote, wholeTopicNote, backgroundNote, careNote, TURN_REMINDER, beyondTurn ? BEYOND_REMINDER : null].filter(Boolean).join("\n\n") },
     ],
     messages: [
       ...turn.history,
