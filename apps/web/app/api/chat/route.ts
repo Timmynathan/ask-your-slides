@@ -1,5 +1,5 @@
 import { prefetchQueryEmbedding } from "@/lib/agent/embed";
-import { createUIMessageStreamResponse, toUIMessageStream, type ModelMessage } from "ai";
+import { createUIMessageStream, createUIMessageStreamResponse, toUIMessageStream, type ModelMessage } from "ai";
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { HISTORY_LIMIT, HISTORY_MAX_CHARS, historyText, runChatTurn } from "@/lib/agent/run";
@@ -162,7 +162,8 @@ export async function POST(request: Request) {
   }
 
   const assistantMessageId = crypto.randomUUID();
-  const { result, summary } = await runChatTurn({
+  const turn = (onStatus?: Parameters<typeof runChatTurn>[0]["onStatus"]) => runChatTurn({
+    onStatus,
     userId: auth.user.id,
     conversationId,
     courseId: convo.course_id,
@@ -190,9 +191,6 @@ export async function POST(request: Request) {
     plan: admitted.state.plan,
   });
 
-  // Finish (and save) the answer even if the student closes the tab mid-stream.
-  result.consumeStream();
-
   // Photos aren't kept, but their text is (chat memory, owner 23 Nov 2026): read once, after the
   // response, and saved on the question so the next turns can still see the paper.
   if (images.length) {
@@ -209,8 +207,9 @@ export async function POST(request: Request) {
     });
   }
 
-  return createUIMessageStreamResponse({
-    stream: toUIMessageStream({
+  type Turn = Awaited<ReturnType<typeof runChatTurn>>;
+  const answerStream = ({ result, summary }: Turn) =>
+    toUIMessageStream({
       stream: result.stream,
       generateMessageId: () => assistantMessageId,
       messageMetadata: ({ part }) =>
@@ -222,6 +221,29 @@ export async function POST(request: Request) {
         console.error("chat stream error", e);
         return "Something went wrong while answering. Please try again.";
       },
-    }),
-  });
+    });
+
+  // "Search the web" on (owner, 2 Dec 2026: "it needs to feel like I'm actually searching the web"): the response
+  // starts at once and the search's progress ("Searching the web for …", "Read …") goes out while it runs, as
+  // transient data the chat shows in place of "Thinking…". The answer follows in the same stream.
+  if (web) {
+    return createUIMessageStreamResponse({
+      stream: createUIMessageStream({
+        execute: async ({ writer }) => {
+          const t = await turn((status) => writer.write({ type: "data-web-status", data: status, transient: true }));
+          t.result.consumeStream(); // finish (and save) the answer even if the tab closes
+          writer.merge(answerStream(t));
+        },
+        onError: (e) => {
+          console.error("chat stream error", e);
+          return "Something went wrong while answering. Please try again.";
+        },
+      }),
+    });
+  }
+
+  const t = await turn();
+  // Finish (and save) the answer even if the student closes the tab mid-stream.
+  t.result.consumeStream();
+  return createUIMessageStreamResponse({ stream: answerStream(t) });
 }

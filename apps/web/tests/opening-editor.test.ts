@@ -67,3 +67,14 @@ describe("walkthrough openers about the reply itself", () => {
     expect(r.text.startsWith("**Slide 1")).toBe(true);
   });
 });
+
+describe("web markers at the opening (Search the web, 2 Dec 2026)", () => {
+  it("can drop an opening sentence that carries a web marker, and takes the marker with it", () => {
+    const text = "The slides don't cover this, so I'll answer from the web notes. [[w:1]] A complex algorithm is one whose cost grows fast. [[w:2]] More text follows here.";
+    const r = applyDrop(text, 1);
+    expect(r.text).toBe("A complex algorithm is one whose cost grows fast. [[w:2]] More text follows here.");
+  });
+  it("never drops a sentence with a slide citation", () => {
+    expect(applyDrop("Indexes help. [[s:CSC420-02-21]] More.", 1).dropped).toBeNull();
+  });
+});

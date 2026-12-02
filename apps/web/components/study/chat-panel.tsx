@@ -174,6 +174,7 @@ export function ChatPanel({
   // button reacts at once and a second press can't send the question twice.
   const [sending, setSending] = useState(false);
   const [web, setWeb] = useState(false);
+  const [webStatus, setWebStatus] = useState<WebStatus | null>(null);
   useEffect(() => {
     try {
       setWeb(localStorage.getItem(WEB_KEY) === "1"); // eslint-disable-line react-hooks/set-state-in-effect -- read browser storage after hydration
@@ -224,6 +225,10 @@ export function ChatPanel({
     transport,
     // UUIDs, so a question's id here is its id in the database (needed to edit it later).
     generateId: () => crypto.randomUUID(),
+    // A web search's progress, before the answer starts (app/api/chat/route.ts).
+    onData: (part) => {
+      if (part.type === "data-web-status") setWebStatus(part.data as WebStatus);
+    },
     onFinish: ({ message }) => {
       const r = message.metadata?.remaining;
       if (typeof r === "number") {
@@ -414,6 +419,7 @@ export function ChatPanel({
       // A typed "this slide" / "this page" with a slide open means that slide (the bot used to guess).
       const focusSlide = focus && text.startsWith(focus.text.slice(0, -1)) ? focus.key : openSlide && THIS_SLIDE.test(text) ? openSlide : undefined;
       setFocus(null);
+      setWebStatus(null);
       setPhotos([]);
       setPhotoError(null);
       const pending = sendMessage(
@@ -646,7 +652,7 @@ export function ChatPanel({
             <p className="mt-6 flex items-center gap-3 text-sm text-muted" role="status">
               <Mascot partner={partner} size={28} mood="thinking" />
               {/* Just "Thinking…" (owner, 23 Nov 2026: "Zara is pulling it together…" plus bouncing dots was too much). */}
-              <span className="thinking-fade">{web ? "Searching the web…" : "Thinking…"}</span>
+              {web ? <WebProgress status={webStatus} /> : <span className="thinking-fade">Thinking…</span>}
             </p>
           )}
           {errText && !capped && (
@@ -856,29 +862,39 @@ export function ChatPanel({
   );
 }
 
-/** Under an answer that used the web: the pages it drew on (or why it couldn't search). */
+/** Under an answer when the web search couldn't run. The pages an answer used are cited in its text (web chips,
+ *  owner 2 Dec 2026: "I want the sources in the text, right after each claim"), not listed here. */
 function WebSources({ web }: { web: NonNullable<Meta["web"]> }) {
-  if ("skipped" in web) {
-    const why =
-      web.skipped === "limit" ? "You've used today's web searches, so this answer is from your slides and the tutor's own knowledge."
-      : web.skipped === "paused" ? "Web search is paused for today, so this answer is from your slides and the tutor's own knowledge."
-      : "Nothing reliable came up on the web for this, so this answer is from your slides and the tutor's own knowledge.";
-    return <p className="mt-2 flex items-center gap-1.5 text-xs text-muted"><Globe size={13} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />{why}</p>;
-  }
+  if (!("skipped" in web)) return null;
+  const why =
+    web.skipped === "limit" ? "You've used today's web searches, so this answer is from your slides and the tutor's own knowledge."
+    : web.skipped === "paused" ? "Web search is paused for today, so this answer is from your slides and the tutor's own knowledge."
+    : "Nothing reliable came up on the web for this, so this answer is from your slides and the tutor's own knowledge.";
+  return <p className="mt-2 flex items-center gap-1.5 text-xs text-muted"><Globe size={13} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />{why}</p>;
+}
+
+type WebStatus = { stage: "searching"; about: string } | { stage: "read"; sites: string[] };
+
+/** While a web search runs: what it is searching for, then the sites it read (route.ts streams them). */
+function WebProgress({ status }: { status: WebStatus | null }) {
+  if (!status) return <span className="thinking-fade">Searching the web…</span>;
+  if (status.stage === "searching")
+    return (
+      <span className="thinking-fade flex min-w-0 items-center gap-1.5">
+        <Globe size={14} absoluteStrokeWidth strokeWidth={1.5} aria-hidden className="shrink-0" />
+        <span className="min-w-0 truncate">Searching the web for &ldquo;{status.about}&rdquo;…</span>
+      </span>
+    );
   return (
-    <div className="mt-3 text-xs text-muted">
-      <p className="flex items-center gap-1.5"><Globe size={13} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />Searched the web{web.sources.length ? ":" : ""}</p>
-      {web.sources.length > 0 && (
-        <ul className="mt-1.5 flex flex-wrap gap-1.5">
-          {web.sources.map((s) => (
-            <li key={s.url}>
-              <a href={s.url} target="_blank" rel="noopener noreferrer" title={s.url} className="block max-w-[240px] truncate rounded-full bg-sunken px-3 py-1 text-ink transition hover:bg-pau-100">
-                {s.title || new URL(s.url).hostname}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <span className="flex min-w-0 flex-col gap-1">
+      <span className="flex flex-wrap items-center gap-1.5">
+        <Globe size={14} absoluteStrokeWidth strokeWidth={1.5} aria-hidden className="shrink-0" />
+        Read {status.sites.length} page{status.sites.length === 1 ? "" : "s"}:
+        {status.sites.map((s) => (
+          <span key={s} className="rounded-full bg-sunken px-2 py-px text-[11.5px] text-ink/70">{s}</span>
+        ))}
+      </span>
+      <span className="thinking-fade">Writing your answer…</span>
+    </span>
   );
 }

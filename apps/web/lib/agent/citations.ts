@@ -14,6 +14,11 @@ const PARTIAL = /^\[(?:\[(?:s(?::[A-Za-z0-9-]{0,40}\]?)?)?)?$/;
 // A made-up marker ("[[nothing cited here]]", owner's eval 25 Nov 2026: written inside a background block to
 // show it had no slide): dropped. [[not-covered]] is the app's own tag and passes through.
 // Words with spaces only, so code such as [[nested]] or df[['col']] is left alone.
+// A web page cited in a "Search the web" answer (owner, 2 Dec 2026: sources in the text, after each claim). The
+// model writes [[w:2]], the number of the page in its web notes; it goes out as [[w:https://…]], the page itself,
+// so the chip works in saved chats too. A number with no page is dropped.
+const WEB_MARKER = /^\[\[w:(\d{1,2})\]\]/;
+const WEB_PARTIAL = /^\[\[w(?::\d{0,2}\]?)?$/;
 const STRAY = /^\[\[(?!s:|not-covered\]\])[A-Za-z][A-Za-z,.'-]*(?: [A-Za-z,.'-]+){1,8}\]\]/;
 const STRAY_PARTIAL = /^\[\[(?!s:)[A-Za-z][A-Za-z ,.'-]{0,60}\]?$/;
 
@@ -24,6 +29,8 @@ export interface CitationFilterEvents {
   /** Does this (allowed) slide support the sentence citing it? Left out: always yes. */
   supports?(key: string, claim: string): boolean;
   onUnsupported?(key: string): void;
+  /** The web page with this number in the notes, or null (no web notes, or no such page). */
+  webUrl?(n: number): string | null;
 }
 
 /** Stateful filter for one text block. push() returns what is safe to show now; flush() the rest. */
@@ -82,6 +89,16 @@ export function createCitationFilter(events: CitationFilterEvents) {
         pending = pending.slice(m[0].length);
         continue;
       }
+      const web = pending.match(WEB_MARKER);
+      if (web) {
+        const url = events.webUrl?.(Number(web[1])) ?? null;
+        if (url) {
+          claimFor();
+          out += `[[w:${url.replace(/[\]\s]/g, encodeURIComponent)}]]`;
+        } else skipSpace = /\s$/.test(sinceMarker);
+        pending = pending.slice(web[0].length);
+        continue;
+      }
       const stray = pending.match(STRAY);
       if (stray) {
         // Drop it with one of the spaces around it, so no double space is left behind.
@@ -89,7 +106,7 @@ export function createCitationFilter(events: CitationFilterEvents) {
         skipSpace = /\s$/.test(sinceMarker);
         continue;
       }
-      if (!final && (PARTIAL.test(pending) || STRAY_PARTIAL.test(pending))) break; // wait for more text
+      if (!final && (PARTIAL.test(pending) || WEB_PARTIAL.test(pending) || STRAY_PARTIAL.test(pending))) break; // wait for more text
       keep("[");
       pending = pending.slice(1);
     }

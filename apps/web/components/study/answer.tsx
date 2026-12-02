@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Globe } from "lucide-react";
 import "katex/dist/katex.min.css";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { Diagram } from "./diagram";
@@ -11,6 +11,7 @@ import {
   chipParts,
   citeKey,
   isCiteHref,
+  isWebHref,
   markersToLinks,
   splitAnswer,
   splitReveal,
@@ -62,6 +63,22 @@ export const Answer = memo(function Answer({ text, citations, fallback, topicTit
             {parts.title && <span className="min-w-0 truncate">{parts.title}</span>}
             <span className="shrink-0 whitespace-pre">{parts.title ? " · " : ""}{parts.unit}</span>
           </button>
+        );
+      }
+      if (isWebHref(href)) {
+        // A web page the answer drew on ("Search the web"): its site, opening the page.
+        const url = String(href as string | undefined).slice("#web:".length);
+        return (
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={url}
+            className="mx-0.5 inline-flex max-w-[16rem] translate-y-[-1px] items-center gap-1 rounded-full bg-sunken px-2 py-px align-middle text-[11.5px] text-ink/70 no-underline transition-colors hover:bg-pau-100 hover:text-brand"
+          >
+            <Globe size={11} absoluteStrokeWidth strokeWidth={1.5} aria-hidden className="shrink-0" />
+            <span className="min-w-0 truncate">{children}</span>
+          </a>
         );
       }
       return (

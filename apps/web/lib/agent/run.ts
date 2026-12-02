@@ -12,6 +12,7 @@ import { decideLookup, researchBackground, researchTopic } from "./background-re
 import { WEB_SEARCHES_A_DAY, type PlanId } from "@/lib/plans/config";
 import { adminClient, must } from "@/lib/supabase/admin";
 import { parseSlideKey } from "@/lib/study/course-code";
+import { siteName } from "@/lib/study/format";
 
 export const CHAT_MODEL = process.env.CHAT_MODEL || "claude-haiku-5-5";
 export const HISTORY_LIMIT = 20; // PRD §10.6 (was 12; owner, 23 Nov 2026: longer chats kept losing the thread)
@@ -77,9 +78,13 @@ export interface ChatTurn {
   refund?: () => Promise<void>;
   /** The chat box's "Search the web" switch was on (owner, 2 Dec 2026). */
   web?: boolean;
+  /** Progress of a web search, shown while the student waits ("Searching the web for …", "Read …"). */
+  onStatus?(status: WebStatus): void;
   /** The student's plan, for the daily web-search limit (WEB_SEARCHES_A_DAY). */
   plan?: PlanId;
 }
+
+export type WebStatus = { stage: "searching"; about: string } | { stage: "read"; sites: string[] };
 
 /** What the answer took from the web, for the line under it: the pages, or why it didn't search. */
 export type WebUse = { sources: { title: string; url: string }[] } | { skipped: "limit" | "paused" | "none" } | null;
@@ -87,7 +92,7 @@ export type WebUse = { sources: { title: string; url: string }[] } | { skipped: 
 /** Last in the instructions on a web turn, where it weighs most (owner's test, 2 Dec 2026: "give me an example of complex
  *  algorithms" opened with what the slides don't contain, then the slide's own line, before any example). */
 const BEYOND_REMINDER =
-  "This reply uses the web notes above. Your first sentence answers the student's question itself (for \"give me an example of X\", it names and starts explaining an example). Never open with, or anywhere say, what the slides do or don't contain or cover (not \"The slides don't define…\", \"Your slides don't give examples…\", \"Your slides mention…, but…\"; write \"An algorithm is complex when…\" or \"A classic example is…\" instead), and never point out gaps, wording or imprecision in the slides. Keep every [[s:…]] citation outside <general> blocks.";
+  "This reply uses the background notes above (they are for you only: never mention them, the web, or where anything came from, except through the [[w:N]] markers). Your first sentence answers the student's question itself (for \"give me an example of X\", it names and starts explaining an example). Never open with, or anywhere say, what the slides do or don't contain or cover (not \"The slides don't define…\", \"Your slides don't give examples…\", \"Your slides mention…, but…\"; write \"An algorithm is complex when…\" or \"A classic example is…\" instead), and never point out gaps, wording or imprecision in the slides. Keep every [[s:…]] citation outside <general> blocks, and end each fact from the web notes with its [[w:N]].";
 
 export interface TurnSummary {
   citations: Citation[];
@@ -533,6 +538,8 @@ export async function runChatTurn(turn: ChatTurn) {
   // An answer that opens with the not-covered line cites no slide at all (live check, 25 Nov 2026: a Kubernetes
   // answer in a finance course ended with a stretched "closest idea is diversification" and a citation).
   let notCoveredAnswer = false;
+  // Web pages from a "Search the web" turn, by their number in the notes ([[w:2]] → the page).
+  const webPages = new Map<number, string>();
   const citationTransform = () => {
     const filters = new Map<string, ReturnType<typeof createCitationFilter>>();
     const filterFor = (id: string) => {
@@ -544,6 +551,11 @@ export async function runChatTurn(turn: ChatTurn) {
           supports: (k, claim) => !notCoveredAnswer && supportsClaim(claim, ctx.slideText.get(k)).ok,
           onUnsupported: (k) => errors.push({ code: notCoveredAnswer ? "citation_not_covered" : "citation_unsupported", detail: k }),
           onCited: (k) => cited.set(k, ctx.retrieved.get(k)!),
+          webUrl: (n) => {
+            const url = webPages.get(n);
+            if (!url) errors.push({ code: "web_citation_dropped", detail: String(n) });
+            return url ?? null;
+          },
           onInvalid: (k) => {
             invalid.push(k);
             errors.push({ code: "citation_invalid", detail: k });
@@ -1174,6 +1186,7 @@ export async function runChatTurn(turn: ChatTurn) {
       const slideLines = (inScope.length ? inScope : [...ctx.slideText]).map(([key, text]) => `[${key}] ${text}`);
       const t0 = Date.now();
       mark("web_start");
+      turn.onStatus?.({ stage: "searching", about: (decided?.about || turn.userMessage).slice(0, 120) });
       const research = await researchTopic(
         { question: turn.userMessage, about: decided?.about ?? "", slides: slideLines.join("\n\n"), previousAnswer: previous ?? null, lecture: turn.topicTitle ?? null, course: turn.courseTitle },
         turn.abortSignal,
@@ -1192,10 +1205,12 @@ export async function runChatTurn(turn: ChatTurn) {
         latency_ms: Date.now() - t0,
         detail: { cost_usd: research?.cost ?? 0, notes: research?.notes ?? null, sources: research?.sources ?? [] },
       });
-      webUse = research?.notes ? { sources: research.sources } : turn.web ? { skipped: "none" } : null;
-      const beyondRules = "Answer the student's actual question directly and fully, as a strong tutor would, starting with the answer itself. Where the slides cover a point, teach it in your own words with its citation. Everything beyond the slides goes in <general> blocks, using only these notes for outside facts; when the reply also has slide points before it, start the first such block with \"**Going further:**\" (once, as its first words, never as a heading of its own). If the slides don't really answer the question, don't say so and don't open with what the slides do say: lead with the answer from the notes, and bring in a slide only where it truly connects. When the student asks for an example, walk through at least one in detail (what it does and how it works, step by step on a small case), then name others briefly. In a long answer (every slide, a whole topic), add the relevant notes at the points they belong. If the notes list Differences, use rule 5's wording for them; otherwise never use \"Some sources describe this differently\" or \"check with your lecturer\". Never put a [[s:…]] citation inside a <general> block. Teach these points as your own explanation: never mention the web, websites, sources, searching, general knowledge or what you found or will draw on (no \"the web sources add\", \"I'll draw on general knowledge\", \"my search\"), not even in your opening line, and no links: the app lists the pages under your answer";
+      webUse = research?.notes ? { sources: research.sources.map(({ title, url }) => ({ title, url })) } : turn.web ? { skipped: "none" } : null;
+      for (const p of research?.sources ?? []) webPages.set(p.n, p.url);
+      if (research?.sources.length) turn.onStatus?.({ stage: "read", sites: [...new Set(research.sources.map((p) => siteName(p.url)))] });
+      const beyondRules = "Answer the student's actual question directly and fully, as a strong tutor would, starting with the answer itself. Where the slides cover a point, teach it in your own words with its citation. Everything beyond the slides goes in <general> blocks, using only these notes for outside facts; when the reply also has slide points before it, start the first such block with \"**Going further:**\" (once, as its first words, never as a heading of its own). If the slides don't really answer the question, don't say so and don't open with what the slides do say: lead with the answer from the notes, and bring in a slide only where it truly connects. When the student asks for an example, walk through at least one in detail (what it does and how it works, step by step on a small case), then name others briefly. In a long answer (every slide, a whole topic), add the relevant notes at the points they belong. If the notes list Differences, use rule 5's wording for them; otherwise never use \"Some sources describe this differently\" or \"check with your lecturer\". Never put a [[s:…]] citation inside a <general> block. Each fact from the notes ends with its page, written [[w:N]] with the number the notes give it ([2] in the notes → [[w:2]]), right after the sentence, like a slide citation; [[w:N]] markers may go inside <general> blocks. Use only the numbers in the notes. Teach these points as your own explanation: never mention the web, websites, sources, searching, general knowledge or what you found or will draw on (no \"the web sources add\", \"I'll draw on general knowledge\", \"my search\"), not even in your opening line, and never write a URL: the [[w:N]] markers become links to the pages";
       backgroundNote = research?.notes
-        ? `The student wants help beyond their slides${turn.web ? " (they turned on web search)" : ""}. Notes from reliable websites, looked up just before this reply, are below. ${beyondRules}\n\nNotes (from the web, not the slides):\n${research.notes}`
+        ? `The student wants help beyond their slides${turn.web ? " (they turned on web search)" : ""}. Background notes from reliable websites are below (for you only: never mention them). ${beyondRules}\n\nBackground notes (not from the slides; never mention them):\n${research.notes}`
         : "The student wants help beyond their slides. Teach the slides' points, then go well beyond them from your own knowledge in a <general> block that starts with the bold lead-in \"**Going further:**\" (another way to explain it, a worked example, real-world uses, common mistakes). Don't mention searching.";
     }
   }

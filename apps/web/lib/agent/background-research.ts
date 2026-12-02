@@ -136,15 +136,16 @@ export const MAX_TOPIC_SEARCHES = 3;
 const RESEARCH_TOPIC = `You research for a university tutor in Nigeria. The student wants more than their lecture slides give on what they are asking about. You get their question and the slides it relates to. Search the web (at most ${MAX_TOPIC_SEARCHES} searches, each on a different angle) for what reliable sources (university course pages, textbooks, professional bodies, encyclopaedias, government or standards sites) add beyond the slides on this question: a clearer or different way to explain it, a worked example, real-world uses (Nigerian ones when they fit), common mistakes and how to avoid them, and related points a textbook covers that the slides don't.
 
 Then write short notes under these headings (leave out a heading with nothing under it):
-- Beyond the slides: the useful points, each in a line or two, with the kind of source in words (a university page, a textbook site, a standards body); no links.
-- Example: one worked example or real case from the sources, with its numbers or facts, if they give one.
+- Beyond the slides: the useful points, each in a line or two, ending with the full web address of the page it comes from in angle brackets, e.g. <https://cs50.harvard.edu/…>.
+- Example: one worked example or real case from the sources, with its numbers or facts, if they give one, ending with its page's address the same way.
 - Differences: only where a source states something that contradicts what the slides state about the same thing, neutrally, with the slide's version beside it.
 Prefer university and textbook pages, encyclopaedias, professional and standards bodies; leave out forums, interview-prep sites, opinion blogs and research papers unless nothing better covers the point.
 Never guess or fill gaps from memory: only what the sources say. Plain text, no preamble, no remarks about your searching or the sources' quality.
-Last, on its own line, write "SOURCES USED:" followed by the URLs of the pages your notes actually rely on (at most 4), one per line.`;
+Copy each address exactly as the search gave it.`;
 
 export interface TopicResearch extends BackgroundResearch {
-  sources: { title: string; url: string }[];
+  /** The pages the notes cite, by their number in the notes ([1] → n: 1). Only pages the search really returned. */
+  sources: { n: number; title: string; url: string }[];
 }
 
 export async function researchTopic(
@@ -177,13 +178,26 @@ export async function researchTopic(
   // A line before the notes about searching ("I'll run a search on …"): the notes start at their first heading.
   const head = notes.search(/(^|\n|\.)\s*(Beyond the slides|Example|Differences)\b/);
   if (head > 0 && head < 400) notes = notes.slice(head).replace(/^[.\s]+/, "");
-  // The pages the notes rely on, as the model listed them; only those are shown under the answer.
-  const used = new Set(cut >= 0 ? [...finalText.slice(cut).matchAll(/https?:\/\/\S+/g)].map((m) => m[0].replace(/[).,]+$/, "")) : []);
-  const seen = new Set<string>();
-  const links = (sources ?? [])
-    .flatMap((s) => (s.sourceType === "url" && /^https?:\/\//.test(s.url) && used.has(s.url) ? [s] : []))
-    .filter((s) => (seen.has(s.url) ? false : (seen.add(s.url), true)))
-    .slice(0, 4)
-    .map((s) => ({ title: (s.title ?? new URL(s.url).hostname).slice(0, 120), url: s.url }));
+  const numbered = numberWebPages(notes, (sources ?? []).flatMap((s) => (s.sourceType === "url" ? [{ url: s.url, title: s.title ?? "" }] : [])));
+  notes = numbered.notes;
+  const links = numbered.pages;
   return { notes: queries.length ? notes : "", queries, sources: queries.length ? links : [], cost: cost(usage, queries.length) };
+}
+
+/** Each point of the web notes ends with its page's address; the server numbers the pages itself ([1], [2] …, by
+ *  first use), and only pages the search really returned (matched loosely: http/https, "www.", a trailing slash).
+ *  Any other address is removed, so the answer can only cite real pages, by numbers that can't drift (the model's
+ *  own numbering did: its notes said [12] and [16] while its list ran 1 to 6). */
+export function numberWebPages(notes: string, results: { url: string; title: string }[]): { notes: string; pages: TopicResearch["sources"] } {
+  const norm = (u: string) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/[/#]+$/, "").toLowerCase();
+  const found = new Map(results.filter((r) => /^https?:\/\//.test(r.url)).map((r) => [norm(r.url), r] as const));
+  const pages: TopicResearch["sources"] = [];
+  const text = notes.replace(/\s*[<(\[]?(https?:\/\/[^\s<>()\]]+)[>)\]]?/g, (_, raw: string) => {
+    const hit = found.get(norm(raw.replace(/[.,;]+$/, "")));
+    if (!hit) return "";
+    let page = pages.find((p) => p.url === hit.url);
+    if (!page && pages.length < 8) pages.push((page = { n: pages.length + 1, url: hit.url, title: (hit.title || new URL(hit.url).hostname).slice(0, 120) }));
+    return page ? ` [${page.n}]` : "";
+  });
+  return { notes: text, pages };
 }

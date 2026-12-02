@@ -106,3 +106,19 @@ describe("citation support check", async () => {
     expect(cited).toEqual(["CSC301-13-2"]);
   });
 });
+
+describe("web citations (Search the web, 2 Dec 2026)", () => {
+  function runWeb(text: string, pages: Record<number, string>, size: number) {
+    const f = createCitationFilter({ isAllowed: () => false, onCited: () => {}, onInvalid: () => {}, webUrl: (n) => pages[n] ?? null });
+    const chunks = text.match(new RegExp(`[\\s\\S]{1,${size}}`, "g"))!;
+    return chunks.map((c) => f.push(c)).join("") + f.flush();
+  }
+  it("turns a page number into the page, drops a number with no page, however the stream splits it", () => {
+    const text = "Brute force checks 9! routes. [[w:2]] Dijkstra is greedy. [[w:7]] Done [[w:1]][[w:2]]";
+    for (let size = 1; size <= 9; size++) {
+      expect(runWeb(text, { 1: "https://cs50.harvard.edu/x", 2: "https://www.lancaster.ac.uk/tsp" }, size)).toBe(
+        "Brute force checks 9! routes. [[w:https://www.lancaster.ac.uk/tsp]] Dijkstra is greedy. Done [[w:https://cs50.harvard.edu/x]][[w:https://www.lancaster.ac.uk/tsp]]",
+      );
+    }
+  });
+});

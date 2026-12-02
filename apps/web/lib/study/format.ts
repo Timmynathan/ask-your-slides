@@ -103,7 +103,7 @@ export function splitReveal(raw: string): RevealPart[] {
 
 /** The answer's words without app markup: for copying, and for tools that read answers as plain text. */
 export function plainAnswer(text: string): string {
-  return text.replace(/\s*\[\[s:[^\]]*\]\]/g, "").replace(/<\/?(general|answer)>/g, "").trim();
+  return text.replace(/\s*\[\[[sw]:[^\]]*\]\]/g, "").replace(/<\/?(general|answer)>/g, "").trim();
 }
 
 const MARKER = /\[\[s:([A-Za-z0-9-]+)\]\]/g;
@@ -111,7 +111,26 @@ const MARKER = /\[\[s:([A-Za-z0-9-]+)\]\]/g;
 /** Citation markers → markdown links the renderer turns into chips. A marker still being typed
  *  ("[[s:CSC4") is hidden rather than shown as raw text. */
 export function markersToLinks(text: string): string {
-  return text.replace(MARKER, (_, key: string) => ` [${key.toUpperCase()}](#cite:${key.toUpperCase()})`).replace(/\[\[s?:?[A-Za-z0-9-]*\]?$/, "");
+  return text
+    .replace(MARKER, (_, key: string) => ` [${key.toUpperCase()}](#cite:${key.toUpperCase()})`)
+    .replace(WEB_MARKER, (_, url: string) => ` [${siteName(url)}](#web:${url})`)
+    .replace(/\[\[[sw]?:?[A-Za-z0-9-]*\]?$/, "");
+}
+
+// A web page cited in a "Search the web" answer: [[w:https://…]] (lib/agent/citations.ts).
+const WEB_MARKER = /\[\[w:(https?:\/\/[^\]\s]+)\]\]/g;
+
+/** The site's name for a web chip: "cs50.harvard.edu", "geeksforgeeks.org". */
+export function siteName(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "web page";
+  }
+}
+
+export function isWebHref(href: string | undefined): boolean {
+  return !!href && href.startsWith("#web:");
 }
 
 export function isCiteHref(href: string | undefined): href is string {

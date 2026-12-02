@@ -45,7 +45,9 @@ export function maxDroppable(pieces: string[]): number {
     // A citation follows its sentence ("Key fact. [[s:…]]"), so the sentence before one is kept too.
     // A lead-in ending with a colon introduces what follows (answer review, 30 Nov 2026: a trimmed lead-in
     // left a bare list of three bullets).
-    if (p.includes("[[") || pieces[i + 1].trimStart().startsWith("[[") || p.includes("<general>") || p.includes("**") || /^\s*[-*#|]/.test(p) || /:\s*$/.test(p)) break;
+    // A web page marker ([[w:…]], "Search the web") doesn't stop it: a sentence about the answer itself ("so I'll answer
+    // from the web notes") can carry one (owner's test, 2 Dec 2026). A slide citation always does.
+    if (/\[\[(?!w:)/.test(p) || /^\[\[(?!w:)/.test(pieces[i + 1].trimStart()) || p.includes("<general>") || p.includes("**") || /^\s*[-*#|]/.test(p) || /:\s*$/.test(p)) break;
     n++;
   }
   return Math.min(n, MAX_SENTENCES);
@@ -58,7 +60,8 @@ export function applyDrop(text: string, drop: number): { text: string; dropped: 
   if (!n) return { text, dropped: null };
   const dropped = pieces.slice(0, n).join("");
   if (!dropped.trim()) return { text, dropped: null };
-  return { text: pieces.slice(n).join("").replace(/^\s+/, ""), dropped: dropped.trim() };
+  // A dropped sentence's web marker ([[w:2]]) would be left at the start of the answer: it goes with its sentence.
+  return { text: pieces.slice(n).join("").replace(/^\s*(?:\[\[w:\d{1,2}\]\]\s*)*/, ""), dropped: dropped.trim() };
 }
 
 /** The tutor telling the student what it did ("so I've left it at the end", "I've read all 25 slides").
@@ -72,7 +75,7 @@ export function dropSelfRemarks(text: string): { text: string; dropped: string |
   let n = 0;
   while (n < limit && SELF_REMARK.test(pieces[n]) && !/^\s*$/.test(pieces[n])) n++;
   if (!n) return { text, dropped: null };
-  return { text: pieces.slice(n).join("").replace(/^\s+/, ""), dropped: pieces.slice(0, n).join("").trim() };
+  return { text: pieces.slice(n).join("").replace(/^\s*(?:\[\[w:\d{1,2}\]\]\s*)*/, ""), dropped: pieces.slice(0, n).join("").trim() };
 }
 
 /** The reply opens with a yes/no answer ("Yes, and…", "**No.**", "Hi Tolu, yes: …"). */

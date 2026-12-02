@@ -107,3 +107,11 @@ describe("practice answers behind Show answer", () => {
     expect(plainAnswer(text)).not.toMatch(/<\/?(answer|general)>|\[\[s:/);
   });
 });
+
+describe("web chips", () => {
+  it("shows a web page as its site name and hides it when copying", () => {
+    expect(markersToLinks("Hard. [[w:https://www.lancaster.ac.uk/tsp]]")).toBe("Hard.  [lancaster.ac.uk](#web:https://www.lancaster.ac.uk/tsp)");
+    expect(markersToLinks("Hard. [[w:htt")).toBe("Hard. ");
+    expect(plainAnswer("Hard. [[w:https://x.org/a]] Done.")).toBe("Hard. Done.");
+  });
+});

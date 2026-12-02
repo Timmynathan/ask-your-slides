@@ -132,8 +132,10 @@ Read this first, then PRD.md (source of truth for behaviour) and `git log -20`.
   4 times): answers teach in their own voice (no "your notes say…" before each point; the chips show the source); practice
   questions use fresh numbers/cases, never the slides' worked examples. A globe "Web" switch in the chat box (remembered on
   the device, ays-web-search) and the decision call's `beyond` (student asks for outside help) run researchTopic
-  (background-research.ts: Haiku + up to 3 web searches, ~3.5 c); the answer adds a "Going further:" block and the pages
-  are listed under it ("Searched the web"). Limits: WEB_SEARCHES_A_DAY (plans/config.ts: Free 3, Finals 15 a day) and
+  (background-research.ts: Haiku + up to 3 web searches, ~3.5 c); the answer adds a "Going further:" block. Each web fact is cited in
+  the text with a site chip ([[w:N]] → [[w:https://…]] on the stream, citations.ts; pages numbered by the server from
+  the addresses in the notes, numberWebPages), and while it searches the chat shows "Searching the web for …" then
+  "Read N pages: …" (data-web-status, route.ts). Limits: WEB_SEARCHES_A_DAY (plans/config.ts: Free 3, Finals 15 a day) and
   LOOKUPS_PER_DAY 120 site-wide. Data Science Elementary Maths: copied from SEN (identical files; DS LMS page 4753 is empty).
 
 ## Stack and models
