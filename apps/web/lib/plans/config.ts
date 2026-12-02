@@ -46,8 +46,8 @@ export const PLAN_END_DATE = new Date("2026-12-23T23:59:00+01:00");
 // ── Paying (manual bank transfer, PRD F12) ──────────────────────
 // Where students transfer and send the receipt (shown on /pay). Not secret. An env var with the
 // same name overrides each one; set one to "" to show "Payments open soon" instead.
-export const BANK_NAME = "Opay";
-export const BANK_ACCOUNT_NUMBER = "8132265016";
+export const BANK_NAME = "Zenith Bank";
+export const BANK_ACCOUNT_NUMBER = "2271256144";
 export const BANK_ACCOUNT_NAME = "Ilesanmi Oluwatimilehin";
 /** International format, digits only (wa.me). */
 export const WHATSAPP_NUMBER = "2348132265016";

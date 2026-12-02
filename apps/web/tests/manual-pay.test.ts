@@ -201,7 +201,7 @@ describe("POST /api/pay/request", () => {
 
 describe("helpers", () => {
   it("payment details come from the plans config; env overrides; any empty one closes payments", () => {
-    expect(paymentDetails({})).toEqual({ bankName: "Opay", accountNumber: "8132265016", accountName: "Ilesanmi Oluwatimilehin", whatsapp: "2348132265016" });
+    expect(paymentDetails({})).toEqual({ bankName: "Zenith Bank", accountNumber: "2271256144", accountName: "Ilesanmi Oluwatimilehin", whatsapp: "2348132265016" });
     expect(paymentDetails({ ...ENV })?.whatsapp).toBe("2348000000000");
     for (const k of Object.keys(ENV)) expect(paymentDetails({ ...ENV, [k]: "" })).toBeNull();
   });
