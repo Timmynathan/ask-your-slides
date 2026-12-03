@@ -52,11 +52,11 @@ export interface RunResult {
   budgetLeft: number;
 }
 
-/** Off (owner, 3 Dec 2026, exams: all slides are sent): no welcome, new-slides or past-question emails, so Resend's
- *  100-a-day free limit is left for the sign-in codes. Queued emails stay queued; nothing new is queued here. */
-export const UPDATE_EMAILS_ON = false;
+/** Paused (owner, 3 Dec 2026, exams: all slides are sent): new-slides and past-question emails stay queued and
+ *  unsent, so Resend's 100-a-day free limit is left for sign-in codes. Welcome emails still go. [] = all on. */
+export const PAUSED_TYPES: UpdateType[] = ["newslides", "pastq"];
 
-export async function runEmailQueue(db: Db, now = new Date()): Promise<RunResult> {
+export async function runEmailQueue(db: Db, now = new Date(), paused: UpdateType[] = PAUSED_TYPES): Promise<RunResult> {
   const { data: welcomes, error: wErr } = await db.rpc("enqueue_welcome_emails");
   if (wErr) throw new Error(`enqueue_welcome_emails: ${wErr.message}`);
   const out: RunResult = { welcomesQueued: Number(welcomes ?? 0), sent: 0, skipped: 0, failed: 0, waiting: 0, budgetLeft: 0 };
@@ -64,7 +64,7 @@ export async function runEmailQueue(db: Db, now = new Date()): Promise<RunResult
   const budget = Math.min(PER_RUN, DAILY_UPDATE_CAP - (await updateSendsSince(db, lagosDayStart(now))));
   const { data: queued, error } = await db.from("email_queue").select("id, user_id, type, course_id, created_at, attempts").eq("status", "queued").order("created_at").limit(1000);
   if (error) throw new Error(`email_queue: ${error.message}`);
-  const rows = (queued ?? []) as Row[];
+  const rows = ((queued ?? []) as Row[]).filter((r) => !paused.includes(r.type));
   if (!rows.length) return { ...out, budgetLeft: Math.max(0, budget) };
 
   const userIds = [...new Set(rows.map((r) => r.user_id))];

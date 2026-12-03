@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { cronToken } from "@/lib/email/send";
-import { runEmailQueue, UPDATE_EMAILS_ON } from "@/lib/email/queue";
+import { runEmailQueue } from "@/lib/email/queue";
 import { ALERT_EMAILS_ON, hourlyAlerts } from "@/lib/alerts";
 import { adminClient } from "@/lib/supabase/admin";
 
@@ -22,7 +22,7 @@ function allowed(header: string | null): boolean {
 export async function GET(request: Request) {
   if (!allowed(request.headers.get("authorization"))) return NextResponse.json({ error: "Not found." }, { status: 404 });
   const db = adminClient();
-  const result = UPDATE_EMAILS_ON ? await runEmailQueue(db) : { paused: true };
+  const result = await runEmailQueue(db);
   // The owner's alerts (lib/alerts.ts): failures piling up, and the hour's feedback in one email.
   const alerts = ALERT_EMAILS_ON ? await hourlyAlerts(db) : { paused: true };
   return NextResponse.json({ ...result, alerts });

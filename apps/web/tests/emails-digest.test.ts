@@ -50,7 +50,7 @@ describe("new-slides emails", () => {
       courses: [course("c1", "CSC401", "Compilers"), course("c2", "CSC403", "Networks"), course("c3", "CSC405", "Graphics")],
       entitlements: [], conversations: [], email_sends: [],
     });
-    const out = await runEmailQueue(db, new Date("2026-11-29T12:00:00Z"));
+    const out = await runEmailQueue(db, new Date("2026-11-29T12:00:00Z"), []);
     expect(out.sent).toBe(2);
     expect(sent.map((s) => s.to).sort()).toEqual(["a@pau.edu.ng", "b@pau.edu.ng"]);
     const a = sent.find((s) => s.to === "a@pau.edu.ng")!;
