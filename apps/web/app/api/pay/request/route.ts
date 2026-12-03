@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { sendAlert } from "@/lib/alerts";
 import { z } from "zod";
 import { MAX_PENDING_REQUESTS_A_DAY, PLAN_END_DATE } from "@/lib/plans/config";
 import { planState } from "@/lib/plans/entitlement";
@@ -62,6 +63,19 @@ export async function POST(request: Request) {
   // A second tap gets the waiting request back (one pending request per student, 30 Nov 2026), at the
   // price it was made at.
   const saved = must(await db.from("payment_requests").select("amount_naira, reference").eq("id", row.request_id!).single()) as { amount_naira: number; reference: string };
+  // Email the owner (owner, 3 Dec 2026): once per request, so a second tap doesn't send another.
+  after(() =>
+    sendAlert(db, {
+      kind: "payment",
+      subject: `payment request ${saved.reference}, ₦${saved.amount_naira.toLocaleString("en-NG")}`,
+      lines: [
+        `${email} asked for Finals: ₦${saved.amount_naira.toLocaleString("en-NG")}, reference ${saved.reference}${referral ? `, referral ${referral}` : ""}.`,
+        "Check the transfer and their WhatsApp message, then approve it.",
+      ],
+      link: { label: "Open payments", path: "/admin/payments" },
+      dedupeKey: `payment:${row.request_id}`,
+    }).catch((e) => console.error("payment alert failed", e)),
+  );
   return NextResponse.json({
     status: "pending",
     request_id: row.request_id,

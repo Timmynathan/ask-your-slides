@@ -72,6 +72,10 @@ vi.mock("@/lib/supabase/admin", () => ({
   },
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getUser: async () => ({ data: { user: authUser } }) } }) }));
+// The owner's payment alert (lib/alerts.ts) runs after the response: here, at once, recorded.
+const alerts: { dedupeKey?: string; subject: string }[] = [];
+vi.mock("@/lib/alerts", () => ({ sendAlert: async (_db: unknown, a: { dedupeKey?: string; subject: string }) => (alerts.push(a), true) }));
+vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: (fn: () => unknown) => void fn() }));
 // Deterministic reference draws: the characters of refDraws, in order (AYS-TAKN is taken).
 vi.mock("node:crypto", async (orig) => ({
   ...(await orig<typeof import("node:crypto")>()),
@@ -93,6 +97,7 @@ const at = (iso: string) => {
 };
 
 beforeEach(() => {
+  alerts.length = 0;
   Object.assign(process.env, ENV);
   authUser = { id: "u1", email: "Ada.Obi@pau.edu.ng" };
   refDraws = ["TAKN", "7K3Q"];
@@ -133,6 +138,8 @@ describe("POST /api/pay/request", () => {
     for (const r of again) expect(await r.json()).toMatchObject({ request_id: first.request_id, amount: 3000, reference: "AYS-7K3Q" });
     expect(t.payment_requests).toHaveLength(1);
     expect(t.payment_requests[0].referral_code).toBe("TOLU"); // typed on a later tap, kept
+    // The owner's alert is keyed by the request, so the extra taps can't email again (lib/alerts.ts dedupes).
+    expect(new Set(alerts.map((x) => x.dedupeKey))).toEqual(new Set([`payment:${first.request_id}`]));
   });
 
   it("a student who joined through a friend's invite link credits that friend when they type no code (1 Dec 2026)", async () => {

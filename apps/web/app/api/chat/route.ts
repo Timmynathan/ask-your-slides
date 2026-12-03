@@ -4,6 +4,7 @@ import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { HISTORY_LIMIT, HISTORY_MAX_CHARS, historyText, runChatTurn } from "@/lib/agent/run";
 import { readPhotos } from "@/lib/uploads/read-photos";
+import { noteFailure } from "@/lib/alerts";
 import { isPartnerId, PARTNERS } from "@/lib/partners";
 import { adminClient, must } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -207,6 +208,9 @@ export async function POST(request: Request) {
     });
   }
 
+  // Failures go to the owner's alerts (lib/alerts.ts): logged for the hourly check, and out-of-credit at once.
+  const failed = (e: unknown) => after(() => noteFailure(db, "chat", e));
+
   type Turn = Awaited<ReturnType<typeof runChatTurn>>;
   const answerStream = ({ result, summary }: Turn) =>
     toUIMessageStream({
@@ -219,6 +223,7 @@ export async function POST(request: Request) {
       // The real cause goes to the server log (Vercel); the student sees a plain message.
       onError: (e) => {
         console.error("chat stream error", e);
+        failed(e);
         return "Something went wrong while answering. Please try again.";
       },
     });
@@ -236,13 +241,17 @@ export async function POST(request: Request) {
         },
         onError: (e) => {
           console.error("chat stream error", e);
+          failed(e);
           return "Something went wrong while answering. Please try again.";
         },
       }),
     });
   }
 
-  const t = await turn();
+  const t = await turn().catch((e) => {
+    failed(e);
+    throw e;
+  });
   // Finish (and save) the answer even if the student closes the tab mid-stream.
   t.result.consumeStream();
   return createUIMessageStreamResponse({ stream: answerStream(t) });

@@ -2,6 +2,7 @@ import "server-only";
 import { anthropic } from "@ai-sdk/anthropic";
 import { generateText } from "ai";
 import { embedDocuments } from "@/lib/agent/embed";
+import { noteFailure } from "@/lib/alerts";
 import type { adminClient } from "@/lib/supabase/admin";
 import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
@@ -195,6 +196,8 @@ export async function readUpload(db: Db, uploadId: string): Promise<void> {
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error("readUpload failed", uploadId, message);
+    // The app's own failures go to the owner's alerts; a file the student must fix (too long, can't be opened) doesn't.
+    if (!/^(This |No text could be read|Couldn't open)/.test(message)) await noteFailure(db, "upload", e);
     await db.from("user_uploads").update({ status: "failed", error: message.slice(0, 300) }).eq("id", uploadId);
   }
 }
