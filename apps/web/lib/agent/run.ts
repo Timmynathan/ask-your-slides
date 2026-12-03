@@ -37,6 +37,12 @@ const MAX_SPLIT_QUESTIONS = 6; // numbered questions searched one by one (each w
 const NAMED_TOPIC_PAGES = 60; // pages read when the student names other topics of the course
 const MAX_NAMED_TOPICS = 3;
 const SPLIT_SEARCH_RESULTS = 5;
+/** Slides taught in one "every slide" / "missed class" answer; "keep going" gives the next ones (owner, 3 Dec 2026). */
+export const SLIDES_PER_ANSWER = 20;
+/** The note for a lecture longer than one answer: only these slides were read; the rest come with "keep going". */
+export function chunkLine(total: number): string {
+  return `This lecture has ${total} slides in all; only the first ${SLIDES_PER_ANSWER} or so are given to you, on purpose, so each gets full teaching. Teach exactly those, in full depth, and end with one line: "Say *keep going* for the rest of the slides." Don't mention that the others weren't given.`;
+}
 const MISSED_CLASS_PAGES = 80; // pages read before "explain like I missed class" (about 1 US cent more)
 /** Below this best similarity, the first search found little (a second look is offered). */
 const WEAK_MATCH = 0.42;
@@ -834,20 +840,26 @@ export async function runChatTurn(turn: ChatTurn) {
   // "Give me an overview" / "summarise this" in a topic chat: the whole lecture is read first (owner's answer
   // review, 26 Nov 2026: an ECO205 overview came from the first 8 search hits and listed one subsector of four).
   const topicSummary = summaryAsked && !walkthrough && !missedClass && !asksForMemoryAids(turn.userMessage) && !!turn.topicId && !namesOtherPart;
+  let chunkNote: string | null = null;
   if (!preCalls.length && (walkthrough || missedClass || topicSummary) && turn.topicId && !namesOtherPart) {
     const mats = must(
       await db.from("materials").select("material_order, page_count").eq("course_id", turn.courseId).eq("topic_id", turn.topicId).in("kind", ["slides", "notes"]).order("material_order"),
     ) as { material_order: number; page_count: number }[];
-    for (const r of pageReads(turn.courseCode, mats.map((m) => ({ material_order: m.material_order, from: 1, pages: m.page_count })), missedClass || topicSummary ? MISSED_CLASS_PAGES : WALKTHROUGH_PAGES)) {
+    // Every slide / missed class: 20 slides an answer (owner's review, 3 Dec 2026: past ~15 slides the teaching
+    // thinned to restated bullets, and told "stop at 20" the model still did all 28). Only 20 are read, so it can't.
+    const budget = topicSummary ? MISSED_CLASS_PAGES : SLIDES_PER_ANSWER;
+    for (const r of pageReads(turn.courseCode, mats.map((m) => ({ material_order: m.material_order, from: 1, pages: m.page_count })), budget)) {
       preCalls.push({ tool: getMaterialPages, input: r });
     }
+    const total = mats.reduce((n, m) => n + m.page_count, 0);
+    if (!topicSummary && total > SLIDES_PER_ANSWER) chunkNote = chunkLine(total);
   }
   // What "like I missed class" must produce (owner's answer review, 24 Nov 2026): reading the whole topic
   // wasn't enough. One answer grouped it by theme, left out 4 of 25 slides and claimed it went "in
   // order"; five "5 questions … explain like I missed class" requests got only the questions.
   const missedClassNote =
     missedClass && preCalls.length
-      ? "The student missed this class and wants it taught to them. The topic's slides are given to you above, in order. Go through them slide by slide in that order: every slide with content gets its own short part (a bold heading with the slide number and title, then a plain explanation with its citation). Skip only title, contact, thank-you and reference slides, and don't merge slides into themes or leave any out. Give lists, counts and names exactly as the slide has them (three reasons on a slide means three reasons). Teach like a classmate who was there: what it means and why it matters, with an example in <general> where it helps. If the student also asked for something else (a summary, a quiz), do the full explanation first, then that, completely. Start straight with the first slide; never describe how you are going to answer." +
+      ? "The student missed this class and wants it taught to them. The topic's slides are given to you above, in order. Go through them slide by slide in that order: every slide with content gets its own short part (a bold heading with the slide number and title, then a plain explanation with its citation). Skip only title, contact, thank-you and reference slides, and don't merge slides into themes or leave any out. Give lists, counts and names exactly as the slide has them (three reasons on a slide means three reasons). Teach like a classmate who was there: what it means and why it matters, with an example in <general> where it helps. If the student also asked for something else (a summary, a quiz), do the full explanation first, then that, completely. Every slide gets the same depth, the last as much as the first. When the topic has more than 20 content slides, cover the first 20 this way and end with \"Say *keep going* for the rest of the slides.\" rather than thinning the teaching. Start straight with the first slide; never describe how you are going to answer." +
         (/\bquestions?\b/i.test(turn.userMessage)
           ? " Their message asks for two things, and both are required, in this order: first the slide-by-slide teaching of every content slide (the main part), then, under a heading \"Practice questions\", the questions they asked for with their answers. Answering only the questions, or folding the teaching into the answers, does not do what they asked."
           : "")
@@ -927,13 +939,17 @@ export async function runChatTurn(turn: ChatTurn) {
           preCalls.push({ tool: getMaterialPages, input: { material: materialKey(turn.courseCode, order), from: next, to: next } });
           resumeNote = `The student wants the next slide: slide ${next} of ${at.material} only. Explain just that slide, in the same style and depth as your previous answer, without repeating or recapping it, and stop there (they will ask for the one after).`;
         }
-        const reads = resumeNote ? [] : pageReads(turn.courseCode, [
+        const rest = [
           { material_order: order, from: at.number + 1, pages: here.page_count },
           ...later.map((m) => ({ material_order: m.material_order, from: 1, pages: m.page_count })),
-        ]);
+        ];
+        // The next 20 slides (SLIDES_PER_ANSWER); more after them come with another "keep going".
+        const reads = resumeNote ? [] : pageReads(turn.courseCode, rest, SLIDES_PER_ANSWER);
+        const left = rest.reduce((n, m) => n + Math.max(0, m.pages - m.from + 1), 0);
+        if (!resumeNote && left > SLIDES_PER_ANSWER) chunkNote = `Only the next ${SLIDES_PER_ANSWER} or so slides are given to you, on purpose, so each gets full teaching; ${left - SLIDES_PER_ANSWER} more follow. Teach exactly those, then end with one line: "Say *keep going* for the rest." Don't mention that the others weren't given.`;
         for (const r of reads) preCalls.push({ tool: getMaterialPages, input: r });
         resumeNote = resumeNote ?? (reads.length
-          ? `The student wants you to continue your previous answer. It ended at slide ${at.number} of ${at.material}. Carry on from slide ${at.number + 1} in the same style, without repeating, recapping or apologising, and finish everything that was asked.`
+          ? `The student wants you to continue your previous answer. It ended at slide ${at.number} of ${at.material}. Carry on from slide ${at.number + 1} in the same style and depth, without repeating, recapping or apologising, and finish everything that was asked once the last slide is reached.`
           : `The student wants you to continue your previous answer. It already reached the last slide (${at.material}, slide ${at.number}). Finish any part of the request still missing (for example the learning objectives), or say in one sentence that everything has been covered and offer a next step.`);
       }
     }
@@ -1134,7 +1150,7 @@ export async function runChatTurn(turn: ChatTurn) {
   let backgroundNote: string | null = null;
   if (decided) {
     lookupCost += decided.cost;
-    ctx.toolLog.push({ name: "lookup_decision", purpose: "Decide whether the answer needs facts from outside the slides", input: {}, status: "ok", slide_keys: [], latency_ms: 0, detail: { lookup: decided.lookup, beyond: decided.beyond, reply: decided.reply, slides: decided.slides, web_switch: !!turn.web, make: decided.make, paper: decided.paper, careful: decided.careful, about: decided.about, cost_usd: decided.cost } });
+    ctx.toolLog.push({ name: "lookup_decision", purpose: "Decide whether the answer needs facts from outside the slides", input: {}, status: "ok", slide_keys: [], latency_ms: 0, detail: { lookup: decided.lookup, beyond: decided.beyond, reply: decided.reply, slides: decided.slides, web_switch: !!turn.web, make: decided.make, paper: decided.paper, careful: decided.careful, chat: decided.chat, about: decided.about, cost_usd: decided.cost } });
   }
   const careTurn = !!decided?.wellbeing;
   const careNote = careTurn
@@ -1213,7 +1229,9 @@ export async function runChatTurn(turn: ChatTurn) {
   // A short message after the previous reply's question counts as an answer to it (answering, above), but the decision
   // call judges that too: a question asked again is not a reply, and gets its search.
   const replyTurn = answering && (decided ? decided.reply : true);
-  if (wantsWeb && !careTurn && !makeTurn && !chitChat && !shortUnclear && !replyTurn && !picked && !continuing) {
+  // Small talk (the decision call's chat) never searches the web, even with the switch on (owner's review, 3 Dec 2026).
+  const decidedChat = !!decided?.chat && !decided.wellbeing;
+  if (wantsWeb && !careTurn && !makeTurn && !chitChat && !decidedChat && !shortUnclear && !replyTurn && !picked && !continuing) {
     if ((await studentLookupsLeft()) <= 0) {
       if (turn.web) webUse = { skipped: "limit" };
       backgroundNote = "The student wants help beyond their slides, but their web searches for today are used up. Teach the slides' points, then go well beyond them from your own knowledge in a <general> block that starts with the bold lead-in \"**Going further:**\" (another way to explain it, a worked example, real-world uses, common mistakes). Don't mention searching or limits.";
@@ -1264,7 +1282,7 @@ export async function runChatTurn(turn: ChatTurn) {
     }
   }
   // Recorded on the trace with the prompt version: which situation notes this turn added.
-  const activeNotes = Object.entries({ plan: turn.planNote, focus: focusNote, chat: chatNote, shortUnclear: shortUnclearNote, resume: resumeNote, answer: answerNote, photo: photoNote, paper: paperNote, uploads: uploadsNote, part: partNote, lookAgain: lookAgainNote, make: makeNote, draw: drawNote, memory: memoryNote, split: splitNote, topics: topicNote, missedClass: missedClassNote, summary: summaryNote, right: rightNote, wholeTopic: wholeTopicNote, background: backgroundNote, care: careNote })
+  const activeNotes = Object.entries({ plan: turn.planNote, focus: focusNote, chat: chatNote, shortUnclear: shortUnclearNote, resume: resumeNote, chunk: chunkNote, answer: answerNote, photo: photoNote, paper: paperNote, uploads: uploadsNote, part: partNote, lookAgain: lookAgainNote, make: makeNote, draw: drawNote, memory: memoryNote, split: splitNote, topics: topicNote, missedClass: missedClassNote, summary: summaryNote, right: rightNote, wholeTopic: wholeTopicNote, background: backgroundNote, care: careNote })
     .filter(([, note]) => !!note)
     .map(([name]) => name);
 
@@ -1276,7 +1294,7 @@ export async function runChatTurn(turn: ChatTurn) {
     // students (Haiku 5.5 caches from 512 tokens). The chat-specific line comes after it.
     instructions: [
       { role: "system", content: CORE_INSTRUCTIONS, providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } } },
-      { role: "system", content: webOnly ? [chatContext(turn), turn.planNote, partnerContext(turn.partnerVoice ?? null, turn.studentName ?? null, turn.studentFullName ?? null), photoNote, WEB_ONLY_NOTE, backgroundNote, TURN_REMINDER, WEB_ONLY_REMINDER].filter(Boolean).join("\n\n") : [chatContext(turn), turn.planNote, partnerContext(turn.partnerVoice ?? null, turn.studentName ?? null, turn.studentFullName ?? null), focusNote, chatNote, shortUnclearNote, resumeNote, answerNote, photoNote, paperNote, uploadsNote, partNote, lookAgainNote, makeNote, drawNote, memoryNote, splitNote, topicNote, missedClassNote, summaryNote, rightNote, wholeTopicNote, backgroundNote, careNote, TURN_REMINDER, beyondTurn ? (materialTurn ? SLIDES_THEN_WEB_REMINDER : BEYOND_REMINDER) : null].filter(Boolean).join("\n\n") },
+      { role: "system", content: webOnly ? [chatContext(turn), turn.planNote, partnerContext(turn.partnerVoice ?? null, turn.studentName ?? null, turn.studentFullName ?? null), photoNote, WEB_ONLY_NOTE, backgroundNote, TURN_REMINDER, WEB_ONLY_REMINDER].filter(Boolean).join("\n\n") : [chatContext(turn), turn.planNote, partnerContext(turn.partnerVoice ?? null, turn.studentName ?? null, turn.studentFullName ?? null), focusNote, chatNote, shortUnclearNote, resumeNote, chunkNote, answerNote, photoNote, paperNote, uploadsNote, partNote, lookAgainNote, makeNote, drawNote, memoryNote, splitNote, topicNote, missedClassNote, summaryNote, rightNote, wholeTopicNote, backgroundNote, careNote, TURN_REMINDER, beyondTurn ? (materialTurn ? SLIDES_THEN_WEB_REMINDER : BEYOND_REMINDER) : null].filter(Boolean).join("\n\n") },
     ],
     messages: [
       ...turn.history,
