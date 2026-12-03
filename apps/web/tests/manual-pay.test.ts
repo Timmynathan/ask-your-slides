@@ -190,7 +190,7 @@ describe("POST /api/pay/request", () => {
     t.entitlements.push({ user_id: "u1", plan: "finals", starts_at: "2026-11-01T00:00:00Z", ends_at: "2099-01-01T00:00:00Z" });
     expect((await send()).status).toBe(409);
     t.entitlements = [];
-    at("2026-12-24T00:00:00+01:00");
+    at("2027-01-01T00:00:00+01:00");
     expect((await send()).status).toBe(410);
     authUser = null;
     expect((await send()).status).toBe(401);

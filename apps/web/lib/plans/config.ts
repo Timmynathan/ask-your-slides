@@ -39,9 +39,10 @@ export const FINALS_PRICE = 5_000;
 export const PRICE_CHANGE_DATE = new Date("2026-11-27T23:59:00+01:00");
 /** First exam day of the semester (owner, 22 Nov 2026: PAU exams start 7 Dec): the dashboard's countdown. */
 export const EXAMS_START = new Date("2026-12-07T00:00:00+01:00");
-/** Finals ends here: the last first-semester paper. OWNER: set the real date before launch
- *  (go-live checklist). Plans already sold keep the end date they were granted with. */
-export const PLAN_END_DATE = new Date("2026-12-23T23:59:00+01:00");
+/** Finals ends here. The first semester ends 17 Dec 2026; the owner gives access for all of December
+ *  (3 Dec 2026: students asked why it stopped on 23 Dec, the old placeholder). Plans granted with 23 Dec
+ *  were moved to this date the same day. A new payment structure for next semester comes later. */
+export const PLAN_END_DATE = new Date("2026-12-31T23:59:00+01:00");
 
 // ── Paying (manual bank transfer, PRD F12) ──────────────────────
 // Where students transfer and send the receipt (shown on /pay). Not secret. An env var with the
