@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { confirmedAccountExists } from "@/lib/auth/account";
 import { isPauEmail, normalizeEmail, PAU_EMAIL_ERROR } from "@/lib/auth/email";
+import { adminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -45,5 +46,17 @@ export async function POST(request: Request) {
   }
   // Sign-up funnel (owner, 26 Nov 2026): each step is logged so a stuck student can be traced in Vercel logs.
   console.info("auth: code sent", { email, intent: intent ?? "login" });
+  // Counted here, where every code is asked for (owner, 3 Dec 2026: how close sign-in codes come to Resend's
+  // 100 a day). The Send Email hook never logged one. A failed log never blocks the code.
+  after(async () => {
+    try {
+      const db = adminClient();
+      const { data: who } = await db.from("profiles").select("id").eq("email", email).maybeSingle();
+      const { error } = await db.from("email_sends").insert({ user_id: who?.id ?? null, type: "signin" });
+      if (error) console.error("signin log failed", error.message);
+    } catch (e) {
+      console.error("signin log failed", e);
+    }
+  });
   return NextResponse.json({ ok: true });
 }

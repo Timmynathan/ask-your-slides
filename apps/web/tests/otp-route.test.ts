@@ -7,6 +7,21 @@ vi.mock("@/lib/supabase/server", () => ({
 const confirmedAccountExists = vi.fn();
 vi.mock("@/lib/auth/account", () => ({ confirmedAccountExists: (e: string) => confirmedAccountExists(e) }));
 
+// Each code is counted after the response (email_sends, type signin): here, at once, recorded.
+const logged: Record<string, unknown>[] = [];
+vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: (fn: () => unknown) => void fn() }));
+vi.mock("@/lib/supabase/admin", () => ({
+  adminClient: () => ({
+    from: (table: string) => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "user-1" } }) }) }),
+      insert: async (row: Record<string, unknown>) => {
+        logged.push({ table, ...row });
+        return { error: null };
+      },
+    }),
+  }),
+}));
+
 const { POST } = await import("@/app/api/auth/otp/route");
 
 function request(body: unknown) {
@@ -21,6 +36,7 @@ describe("POST /api/auth/otp", () => {
   beforeEach(() => {
     signInWithOtp.mockReset();
     confirmedAccountExists.mockReset();
+    logged.length = 0;
   });
 
   it("Create account with an email that already has an account: 409, no code sent", async () => {
@@ -73,12 +89,15 @@ describe("POST /api/auth/otp", () => {
     const res = await POST(request({ email: "  Student@PAU.edu.ng " }));
     expect(res.status).toBe(200);
     expect(signInWithOtp).toHaveBeenCalledWith({ email: "student@pau.edu.ng", options: { shouldCreateUser: true } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(logged).toEqual([{ table: "email_sends", user_id: "user-1", type: "signin" }]);
   });
 
   it("passes on Supabase's rate limit as 429", async () => {
     signInWithOtp.mockResolvedValue({ error: { status: 429, message: "rate limit" } });
     const res = await POST(request({ email: "student@pau.edu.ng" }));
     expect(res.status).toBe(429);
+    expect(logged).toEqual([]); // no code went out, nothing counted
   });
 
   it("shows the PAU message if the database hook blocks the address", async () => {

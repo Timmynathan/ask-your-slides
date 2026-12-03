@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { buildSignIn, sendEmail } from "@/lib/email/send";
-import { adminClient } from "@/lib/supabase/admin";
 import { verifyWebhook } from "@/lib/email/webhook-signature";
 
 // Supabase Auth "Send Email" hook (owner, 24 Nov 2026: sign-in codes in the same branded layout).
@@ -31,7 +30,6 @@ export async function POST(request: Request) {
     console.error("email hook: send failed", sent.error);
     return fail(502, "We couldn't send the code. Try again in a moment.");
   }
-  // Logged for the retention numbers; a failed log never blocks the code.
-  if (payload.user?.id) await adminClient().from("email_sends").insert({ user_id: payload.user.id, type: "signin", resend_id: sent.id }).then(() => null, () => null);
+  // Counted in /api/auth/otp, where every code is asked for (once, not twice).
   return NextResponse.json({});
 }
