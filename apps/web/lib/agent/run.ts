@@ -2,10 +2,10 @@ import "server-only";
 import { dropSelfRemarks, editOpening, OPENING_EDITOR_ON, openingPieces } from "./opening-editor";
 import { anthropic } from "@ai-sdk/anthropic";
 import { isStepCount, streamText, type ModelMessage, type TextStreamPart, type ToolSet } from "ai";
-import { createCitationFilter } from "./citations";
+import { citedKeys, createCitationFilter } from "./citations";
 import { supportsClaim } from "./support";
 import { CORE_INSTRUCTIONS, TURN_REMINDER, chatContext, partnerContext } from "./prompt";
-import { CALC_TOOLS, LOOKUP_LOG_NAME, LOOKUPS_PER_DAY, lookupsToday, lookupsTodayFor, buildTools, getMaterialPages, listTopics, materialKey, newContext, NO_MATCH_SIMILARITY, searchSlides, viewSlides, type AgentContext, type Citation } from "./tools";
+import { CALC_TOOLS, LOOKUP_LOG_NAME, LOOKUPS_PER_DAY, lookupsToday, lookupsTodayFor, buildTools, getMaterialPages, listTopics, loadEarlierSlides, materialKey, newContext, NO_MATCH_SIMILARITY, searchSlides, viewSlides, type AgentContext, type Citation } from "./tools";
 import { ASKS_VISUAL, pictureSlides } from "./slide-images";
 import { PROMPT_VERSION } from "./prompt-version";
 import { decideLookup, researchBackground, researchTopic } from "./background-research";
@@ -15,6 +15,8 @@ import { parseSlideKey } from "@/lib/study/course-code";
 import { siteName } from "@/lib/study/format";
 
 export const CHAT_MODEL = process.env.CHAT_MODEL || "claude-haiku-5-5";
+/** Chips for slides shown in earlier answers of this chat (owner, 3 Dec 2026). false = only slides opened this turn. */
+export const REUSE_EARLIER_SLIDES = true;
 export const HISTORY_LIMIT = 20; // PRD §10.6 (was 12; owner, 23 Nov 2026: longer chats kept losing the thread)
 export const HISTORY_MAX_CHARS = 60_000; // about 15k tokens: a chat of long answers drops its oldest turns first
 const MAX_STEPS = 6; // a search, a follow-up search or reads, and the answer
@@ -117,7 +119,8 @@ export interface TurnSummary {
 
 /** Earlier answers go back to the model with their citation markers intact. Stripping them made
  *  the model believe it had answered without searching (seen in agent-check). A stale key can't
- *  leak through: citations are only valid for slides retrieved in the current turn. */
+ *  leak through: a citation is valid only for a slide opened this turn, or one an earlier answer
+ *  showed whose sentence passes the support check (loadEarlierSlides). */
 export function historyText(content: string): string {
   return content;
 }
@@ -563,11 +566,22 @@ export async function runChatTurn(turn: ChatTurn) {
       let f = filters.get(id);
       if (!f) {
         f = createCitationFilter({
-          isAllowed: (k) => !webOnly && ctx.retrieved.has(k),
-          // A loaded slide that clearly says nothing of the sentence is dropped (support.ts).
-          supports: (k, claim) => !notCoveredAnswer && supportsClaim(claim, ctx.slideText.get(k)).ok,
+          // Opened this turn, or shown in an earlier answer of this chat (loadEarlierSlides, owner 3 Dec 2026).
+          isAllowed: (k) => !webOnly && (ctx.retrieved.has(k) || (REUSE_EARLIER_SLIDES && ctx.earlier.has(k))),
+          // A loaded slide that clearly says nothing of the sentence is dropped (support.ts). An earlier slide is
+          // always judged against its own text, never waved through for lack of it.
+          supports: (k, claim) => {
+            if (notCoveredAnswer) return false;
+            if (ctx.retrieved.has(k)) return supportsClaim(claim, ctx.slideText.get(k)).ok;
+            const text = ctx.earlierText.get(k);
+            return text !== undefined && supportsClaim(claim, text).ok;
+          },
           onUnsupported: (k) => errors.push({ code: notCoveredAnswer ? "citation_not_covered" : "citation_unsupported", detail: k }),
-          onCited: (k) => cited.set(k, ctx.retrieved.get(k)!),
+          onCited: (k) => {
+            const fresh = ctx.retrieved.get(k);
+            if (!fresh) errors.push({ code: "citation_reused", detail: k });
+            cited.set(k, fresh ?? ctx.earlier.get(k)!);
+          },
           webUrl: (n) => {
             const url = webPages.get(n);
             if (!url) errors.push({ code: "web_citation_dropped", detail: String(n) });
@@ -1019,6 +1033,10 @@ export async function runChatTurn(turn: ChatTurn) {
     : null;
   const logStart = ctx.toolLog.length;
   mark("presearch_start");
+  // Slides cited in earlier answers the model still sees, loaded alongside the first reads (one query).
+  const earlierLoad = REUSE_EARLIER_SLIDES
+    ? loadEarlierSlides(ctx, turn.history.flatMap((m) => (m.role === "assistant" && typeof m.content === "string" ? citedKeys(m.content) : [])))
+    : null;
   const outputs = await Promise.all(preCalls.map((c) => c.tool.run(ctx, c.input as never)));
   mark("presearch_done");
   const done = ctx.toolLog.splice(logStart);
@@ -1251,6 +1269,7 @@ export async function runChatTurn(turn: ChatTurn) {
     .map(([name]) => name);
 
   mark("model_called");
+  await earlierLoad; // started with the first reads; needed only once the answer's chips are checked
   const result = streamText({
     model: anthropic(CHAT_MODEL),
     // Tools + core instructions are identical in every chat: one cached prefix shared by all

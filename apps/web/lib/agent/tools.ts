@@ -54,6 +54,10 @@ export interface AgentContext {
   retrieved: Map<string, Citation>;
   /** slide_key → the slide's title and text, to check that a citation supports its sentence (support.ts). */
   slideText: Map<string, string>;
+  /** Slides cited (and so shown) in earlier answers of this chat that weren't opened this turn: citable again
+   *  once their sentence passes the support check against the slide's own text (loadEarlierSlides). */
+  earlier: Map<string, Citation>;
+  earlierText: Map<string, string>;
   toolLog: ToolLogEntry[];
   fellBack: boolean;
   readMaterial: boolean;
@@ -62,8 +66,8 @@ export interface AgentContext {
   abortSignal?: AbortSignal;
 }
 
-export function newContext(base: Omit<AgentContext, "retrieved" | "slideText" | "toolLog" | "fellBack" | "readMaterial" | "computed">): AgentContext {
-  return { ...base, retrieved: new Map(), slideText: new Map(), toolLog: [], fellBack: false, readMaterial: false, computed: [] };
+export function newContext(base: Omit<AgentContext, "retrieved" | "slideText" | "earlier" | "earlierText" | "toolLog" | "fellBack" | "readMaterial" | "computed">): AgentContext {
+  return { ...base, retrieved: new Map(), slideText: new Map(), earlier: new Map(), earlierText: new Map(), toolLog: [], fellBack: false, readMaterial: false, computed: [] };
 }
 
 // ── Tool definition helper (support-agent convention) ───────────────────────
@@ -387,6 +391,47 @@ export const getMaterialPages = defineTool({
     };
   },
 });
+
+// ── Slides from earlier answers in this chat ─────────────────────────────────
+
+/** At most this many earlier slides are loaded for one turn. */
+export const MAX_EARLIER_SLIDES = 120;
+
+/** Loads the slides earlier answers in this chat cited (owner, 3 Dec 2026). Follow-ups bring back a slide from two or
+ *  more answers ago without opening it again; its chip used to be dropped as citation_invalid (197 of 255 removals in
+ *  a week, all real slides of this course). Only slides of this course, and only keys an earlier answer showed (made-up
+ *  numbers never reached an answer, so they stay invalid). Not given to the model: no extra tokens. Never throws. */
+export async function loadEarlierSlides(ctx: AgentContext, keys: string[]): Promise<void> {
+  const want = [...new Set(keys.map((k) => k.toUpperCase()))].filter((k) => !ctx.retrieved.has(k)).slice(0, MAX_EARLIER_SLIDES);
+  if (!want.length) return;
+  try {
+    const { data, error } = await ctx.db
+      .from("slides")
+      .select("id, slide_key, slide_number, title, chunk_text, label, materials!inner(title, kind, topic_id, source, course_id, topics(title))")
+      .in("slide_key", want)
+      .eq("materials.course_id", ctx.courseId);
+    if (error) throw error;
+    type Row = { id: string; slide_key: string; slide_number: number; title: string | null; chunk_text: string; label: string | null;
+      materials: { title: string; kind: string; topic_id: string | null; source: string | null; topics: { title: string } | null } };
+    for (const r of (data ?? []) as unknown as Row[]) {
+      const m = r.materials;
+      ctx.earlier.set(r.slide_key, {
+        ...(r.label ? { label: r.label } : {}),
+        ...(m.source === "student" ? { student_work: true } : {}),
+        slide_key: r.slide_key,
+        slide_id: r.id,
+        material_title: m.title,
+        material_kind: m.kind as Citation["material_kind"],
+        slide_number: r.slide_number,
+        topic_title: m.topics?.title ?? null,
+        outside_topic: !!ctx.topicId && m.topic_id !== ctx.topicId,
+      });
+      ctx.earlierText.set(r.slide_key, `${r.title ?? ""}\n${chunkBody(r.chunk_text)}`);
+    }
+  } catch (e) {
+    console.error("earlier slides failed", e);
+  }
+}
 
 // ── The tool set handed to the model ─────────────────────────────────────────
 

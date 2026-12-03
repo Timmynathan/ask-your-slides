@@ -30,6 +30,7 @@ export interface TraceLike {
   retrieved_slide_ids?: string[] | null;
   output_text?: string | null;
   invalid_citations?: string[] | null;
+  errors?: { code: string; detail?: string }[] | null;
 }
 
 export interface Checks {
@@ -45,7 +46,8 @@ export interface Checks {
 export function scoreTrace(t: TraceLike, courseCode: string): Checks {
   const text = t.output_text ?? "";
   const keys = citedKeys(text);
-  const retrieved = new Set((t.retrieved_slide_ids ?? []).map((k) => k.toUpperCase()));
+  // Slides opened this turn, plus slides from earlier answers that were re-checked and kept (citation_reused).
+  const retrieved = new Set([...(t.retrieved_slide_ids ?? []), ...(t.errors ?? []).filter((e) => e.code === "citation_reused").map((e) => e.detail ?? "")].map((k) => k.toUpperCase()));
   return {
     retrieval_before_answer: (t.tool_calls ?? []).some((c) => c.name !== "timing"),
     citations_in_retrieved: keys.every((k) => retrieved.has(k)),
