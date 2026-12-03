@@ -3,6 +3,7 @@ import { z } from "zod";
 import { planState } from "@/lib/plans/entitlement";
 import { MAX_UPLOAD_MB, MAX_UPLOAD_PHOTOS, PLAN_NAMES, UPLOADS_ALLOWED } from "@/lib/plans/config";
 import { adminClient } from "@/lib/supabase/admin";
+import { DOC_TYPES, type DocKind } from "@/lib/uploads/documents";
 import { createClient } from "@/lib/supabase/server";
 import { myCourses } from "@/lib/study/my-courses";
 
@@ -11,12 +12,13 @@ import { myCourses } from "@/lib/study/my-courses";
 // per file (the browser uploads straight to private storage), then the browser calls /read.
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", [DOC_TYPES.pdf]: "pdf", [DOC_TYPES.docx]: "docx", [DOC_TYPES.pptx]: "pptx" };
+const DOC_KIND = Object.fromEntries(Object.entries(DOC_TYPES).map(([k, t]) => [t, k])) as Record<string, DocKind>;
 
 const Body = z.object({
   course_id: z.string().uuid(),
   title: z.string().trim().min(1, "Give it a name.").max(120),
-  files: z.array(z.object({ type: z.string(), size: z.number().int().positive() })).min(1, "Add a photo or a PDF."),
+  files: z.array(z.object({ type: z.string(), size: z.number().int().positive() })).min(1, "Add a photo or a file."),
 });
 
 export async function GET() {
@@ -39,13 +41,13 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Bad request." }, { status: 400 });
   const { course_id: courseId, title, files } = parsed.data;
 
-  // Files: up to MAX_UPLOAD_PHOTOS photos, or one PDF.
-  const pdfs = files.filter((f) => f.type === "application/pdf");
-  if (pdfs.length > 1 || (pdfs.length === 1 && files.length > 1)) {
-    return NextResponse.json({ error: "Upload one PDF on its own, or photos together." }, { status: 400 });
+  // Files: up to MAX_UPLOAD_PHOTOS photos, or one document (PDF, Word or PowerPoint, 3 Dec 2026).
+  const docs = files.filter((f) => DOC_KIND[f.type]);
+  if (docs.length > 1 || (docs.length === 1 && files.length > 1)) {
+    return NextResponse.json({ error: "Upload one file on its own, or photos together." }, { status: 400 });
   }
-  if (files.some((f) => f.type !== "application/pdf" && !IMAGE_TYPES.includes(f.type))) {
-    return NextResponse.json({ error: "Only photos (JPEG, PNG, WebP) and PDFs can be uploaded." }, { status: 400 });
+  if (files.some((f) => !DOC_KIND[f.type] && !IMAGE_TYPES.includes(f.type))) {
+    return NextResponse.json({ error: "Only photos, PDFs, Word (.docx) and PowerPoint (.pptx) files can be uploaded." }, { status: 400 });
   }
   if (files.length > MAX_UPLOAD_PHOTOS) return NextResponse.json({ error: `Up to ${MAX_UPLOAD_PHOTOS} photos at a time.` }, { status: 400 });
   if (files.some((f) => f.size > MAX_UPLOAD_MB * 1024 * 1024)) return NextResponse.json({ error: `Each file can be up to ${MAX_UPLOAD_MB} MB.` }, { status: 400 });
@@ -75,7 +77,7 @@ export async function POST(request: Request) {
 
   const id = crypto.randomUUID();
   const paths = files.map((f, i) => `${auth.user!.id}/${id}/${String(i + 1).padStart(2, "0")}.${EXT[f.type]}`);
-  const { error } = await db.from("user_uploads").insert({ id, user_id: auth.user.id, course_id: courseId, title, kind: pdfs.length ? "pdf" : "photos", files: paths });
+  const { error } = await db.from("user_uploads").insert({ id, user_id: auth.user.id, course_id: courseId, title, kind: docs.length ? DOC_KIND[docs[0].type] : "photos", files: paths });
   if (error) return NextResponse.json({ error: "Couldn't start the upload. Try again." }, { status: 500 });
   const urls = await Promise.all(paths.map((p) => db.storage.from("uploads").createSignedUploadUrl(p)));
   if (urls.some((u) => u.error || !u.data)) return NextResponse.json({ error: "Couldn't start the upload. Try again." }, { status: 500 });

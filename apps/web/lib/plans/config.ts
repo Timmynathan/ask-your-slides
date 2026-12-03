@@ -69,10 +69,12 @@ export const PLAN_NAMES: Record<PlanId, string> = { free: "Free", finals: "Final
 export const UPLOADS_ALLOWED: Record<PlanId, number> = { free: 2, finals: 30 };
 /** Photos per upload (a whole test). */
 export const MAX_UPLOAD_PHOTOS = 10;
-/** Pages read from one PDF (longer PDFs are refused). */
-export const MAX_UPLOAD_PDF_PAGES = 20;
-/** One file, in MB (photos are shrunk on the phone first, so this mostly limits PDFs). */
-export const MAX_UPLOAD_MB = 15;
+/** Pages (or slides) read from one PDF, Word or PowerPoint file; longer files are refused with a message
+ *  before uploading. 20 until 3 Dec 2026, when all 8 failed uploads were PDFs of 21–392 pages (owner: 100). */
+export const MAX_UPLOAD_PAGES = 100;
+/** One file, in MB (photos are shrunk on the phone first, so this mostly limits documents). Matches the
+ *  "uploads" bucket's file_size_limit (migration 20261203000001). */
+export const MAX_UPLOAD_MB = 30;
 /** Web searches a student can run a day (owner, 2 Dec 2026: the chat box's "Search the web" switch, and
  *  questions asking for help beyond the slides). Each costs ~2–5 US cents; the site-wide cap is
  *  LOOKUPS_PER_DAY in lib/agent/tools.ts. Finals lowered 15 → 10 (owner, 3 Dec 2026: credit lasts ~3–4 days at $5–7 a day). */

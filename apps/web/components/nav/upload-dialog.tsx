@@ -1,16 +1,17 @@
 "use client";
 
 // Upload your own pages (owner, 20 Nov 2026): pick the course, name it, add photos (camera or library)
-// or one PDF. Photos are shrunk on the device first (long edge 1600 px, JPEG): a 3–5 MB phone photo
+// or one PDF, Word or PowerPoint file (3 Dec 2026). Photos are shrunk on the device first (long edge 1600 px, JPEG): a 3–5 MB phone photo
 // becomes a few hundred KB, quicker on mobile data and the right size for reading. Files go straight
 // to private storage through signed URLs; the server then reads them in the background.
 import { useEffect, useRef, useState } from "react";
 import { MAX_UPLOAD_PHOTOS } from "@/lib/plans/config";
 import { shrinkImage } from "@/lib/ui/shrink-image";
+import { checkDocument, docKind, docTitle, isOldOffice, UPLOAD_ACCEPT, withDocType } from "@/lib/uploads/documents";
 import { Camera, Check, ChevronDown, FileText, Image as ImageIcon, X } from "lucide-react";
 
 async function shrink(file: File): Promise<Blob> {
-  return file.type === "application/pdf" ? file : shrinkImage(file);
+  return docKind(file) ? withDocType(file) : shrinkImage(file);
 }
 
 export function UploadDialog({ courses, defaultCourseId, onClose, onDone }: { courses: { id: string; title: string }[]; defaultCourseId?: string; onClose(): void; onDone(): void }) {
@@ -28,14 +29,17 @@ export function UploadDialog({ courses, defaultCourseId, onClose, onDone }: { co
     return () => window.removeEventListener("keydown", onKey);
   }, [busy, onClose]);
 
-  const pick = (list: FileList | null) => {
+  const pick = async (list: FileList | null) => {
     setError(null);
     const chosen = Array.from(list ?? []);
-    const pdf = chosen.find((f) => f.type === "application/pdf");
-    if (pdf && chosen.length > 1) return setError("Upload one PDF on its own, or photos together.");
+    const doc = chosen.find((f) => docKind(f) || isOldOffice(f));
+    if (doc && chosen.length > 1) return setError("Upload one file on its own, or photos together.");
     if (chosen.length > MAX_UPLOAD_PHOTOS) return setError(`Up to ${MAX_UPLOAD_PHOTOS} photos at a time.`);
+    // Too many pages, too big, or an old .doc/.ppt: said now, before the upload.
+    const problem = doc ? await checkDocument(doc) : null;
+    if (problem) return setError(problem);
     setFiles(chosen);
-    if (!title && chosen[0]) setTitle(pdf ? pdf.name.replace(/\.pdf$/i, "") : "My test photos");
+    if (!title && chosen[0]) setTitle(doc ? docTitle(doc.name) : "My test photos");
   };
 
   async function upload() {
@@ -94,7 +98,7 @@ export function UploadDialog({ courses, defaultCourseId, onClose, onDone }: { co
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 id="upload-title" className="font-heading text-xl text-ink">Add your own notes</h2>
-                <p className="mt-1 text-[13.5px] leading-snug text-muted">Handouts, class notes or a test that isn&apos;t on eLearning: photos or a PDF. Only you can see them.</p>
+                <p className="mt-1 text-[13.5px] leading-snug text-muted">Handouts, class notes or a test that isn&apos;t on eLearning: photos, a PDF, Word or PowerPoint file. Only you can see them.</p>
               </div>
               <button
                 type="button"
@@ -134,7 +138,7 @@ export function UploadDialog({ courses, defaultCourseId, onClose, onDone }: { co
                 <input id="upload-name" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="e.g. CSC 420 mid-semester test" className={field} />
               </div>
 
-              <input ref={input} type="file" accept="image/*,application/pdf" multiple className="hidden" onChange={(e) => pick(e.target.files)} />
+              <input ref={input} type="file" accept={UPLOAD_ACCEPT} multiple className="hidden" onChange={(e) => { void pick(e.target.files); e.target.value = ""; }} />
               {files.length === 0 ? (
                 <button
                   type="button"
@@ -145,7 +149,7 @@ export function UploadDialog({ courses, defaultCourseId, onClose, onDone }: { co
                     <Camera size={22} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
                   </span>
                   <span className="mt-3 text-[15px] font-medium text-ink">Take or choose photos</span>
-                  <span className="mt-0.5 text-[12.5px] text-muted">Up to {MAX_UPLOAD_PHOTOS} photos, or one PDF</span>
+                  <span className="mt-0.5 text-[12.5px] text-muted">Up to {MAX_UPLOAD_PHOTOS} photos, or one PDF, Word or PowerPoint file</span>
                 </button>
               ) : (
                 <div className="rounded-2xl bg-sunken/60 p-2">
@@ -153,7 +157,7 @@ export function UploadDialog({ courses, defaultCourseId, onClose, onDone }: { co
                     {files.map((f, i) => (
                       <li key={`${f.name}-${i}`} className="flex items-center gap-3 rounded-xl bg-card px-3 py-2">
                         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-pau-100 text-brand">
-                          {f.type === "application/pdf" ? <FileText size={16} absoluteStrokeWidth strokeWidth={1.5} aria-hidden /> : <ImageIcon size={16} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />}
+                          {docKind(f) ? <FileText size={16} absoluteStrokeWidth strokeWidth={1.5} aria-hidden /> : <ImageIcon size={16} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />}
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[14px] text-ink">{f.name}</span>

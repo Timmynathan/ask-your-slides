@@ -28,6 +28,7 @@ import { WEB_SEARCHES_A_DAY } from "@/lib/plans/config";
 import { CONTINUE_TEXT, CutShort } from "@/components/chat/cut-short";
 import { blobToDataUrl, shrinkImage } from "@/lib/ui/shrink-image";
 import { saveUpload, uploadStatus, type UploadStatus } from "@/lib/uploads/client";
+import { checkDocument, docKind, docTitle, isOldOffice, UPLOAD_ACCEPT, withDocType } from "@/lib/uploads/documents";
 import { BookOpen, FileText, Globe, GraduationCap, Lightbulb, ListChecks, MessageCircleQuestion, Plus, Presentation, X, type LucideIcon } from "lucide-react";
 
 type Meta = {
@@ -482,12 +483,15 @@ export function ChatPanel({
   const [pdfs, setPdfs] = useState<{ key: string; name: string; status: UploadStatus; note?: string }[]>([]);
   const setPdf = (key: string, patch: Partial<{ status: UploadStatus; note: string }>) =>
     setPdfs((list) => list.map((x) => (x.key === key ? { ...x, ...patch } : x)));
+  // Word and PowerPoint files too (owner, 3 Dec 2026), checked first so a file that is too long says so at once.
   async function addPdf(file: File) {
     const key = crypto.randomUUID();
-    const name = file.name.replace(/\.pdf$/i, "") || "My PDF";
+    const name = docTitle(file.name) || "My file";
+    const problem = await checkDocument(file);
+    if (problem) return setPdfs((list) => [...list, { key, name, status: "failed", note: problem }]);
     setPdfs((list) => [...list, { key, name, status: "uploading" }]);
     try {
-      const id = await saveUpload(course.id, name, [file]);
+      const id = await saveUpload(course.id, name, [withDocType(file)]);
       setPdf(key, { status: "reading" });
       // Reading takes about a minute; check every few seconds, for up to five minutes.
       for (let i = 0; i < 60; i++) {
@@ -503,7 +507,7 @@ export function ChatPanel({
   async function addPhotos(list: FileList | null) {
     setPhotoError(null);
     const files = Array.from(list ?? []);
-    for (const f of files.filter((f) => f.type === "application/pdf").slice(0, 1)) void addPdf(f);
+    for (const f of files.filter((f) => docKind(f) || isOldOffice(f)).slice(0, 1)) void addPdf(f);
     const chosen = files.filter((f) => f.type.startsWith("image/"));
     if (!chosen.length) return;
     const room = MAX_PHOTOS - photos.length;
@@ -756,13 +760,13 @@ export function ChatPanel({
             <div data-laptop-tour="chatbox" className="flex items-end gap-1.5 rounded-[28px] bg-sunken/70 py-2 pl-2 pr-2 transition focus-within:bg-sunken focus-within:ring-2 focus-within:ring-pau-200">
               {/* Add a photo (a test question, a diagram, notes): sent with this question. Or a PDF: saved
                   as the student's own pages and read in the background (addPdf). */}
-              <input ref={photoInput} type="file" accept="image/*,application/pdf" multiple className="hidden" onChange={(e) => { void addPhotos(e.target.files); e.target.value = ""; }} />
+              <input ref={photoInput} type="file" accept={UPLOAD_ACCEPT} multiple className="hidden" onChange={(e) => { void addPhotos(e.target.files); e.target.value = ""; }} />
               <button
                 type="button"
                 onClick={() => photoInput.current?.click()}
                 disabled={busy || photos.length >= MAX_PHOTOS}
-                aria-label="Add a photo or PDF"
-                title="Add a photo, or a PDF of your notes (saved for this course)"
+                aria-label="Add a photo or file"
+                title="Add a photo, or a PDF, Word or PowerPoint file of your notes (saved for this course)"
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink/70 transition hover:bg-black/5 hover:text-ink active:scale-90 disabled:opacity-40"
               >
                 <Plus size={20} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />

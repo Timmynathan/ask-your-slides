@@ -131,7 +131,7 @@ export function SourcesPanel({ courseId, courseCode, topics, materials, topic, o
               <FilePlus2 size={18} absoluteStrokeWidth strokeWidth={1.5} className="mt-0.5 shrink-0 text-ink" aria-hidden />
               <span className="min-w-0">
                 <span className="block text-[12px] leading-snug text-ink">Add your own notes</span>
-                <span className="mt-0.5 block text-[12px] leading-snug text-muted">A handout or notes that aren&apos;t on eLearning? Add photos or a PDF and I&apos;ll use them too.</span>
+                <span className="mt-0.5 block text-[12px] leading-snug text-muted">A handout or notes that aren&apos;t on eLearning? Add photos, a PDF, Word or PowerPoint file and I&apos;ll use them too.</span>
               </span>
             </button>
           )}
