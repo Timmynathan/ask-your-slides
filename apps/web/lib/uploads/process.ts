@@ -6,7 +6,7 @@ import type { adminClient } from "@/lib/supabase/admin";
 import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
 import { MAX_UPLOAD_PAGES } from "@/lib/plans/config";
-import { tooManyPages } from "./documents";
+import { TOO_MANY_PAGES } from "./documents";
 import { officePages, type OfficeKind, type OfficePage } from "./office";
 import { chunks, splitPages } from "./pages";
 
@@ -76,7 +76,7 @@ export async function readPdf(bytes: Uint8Array): Promise<{ text: string; cost: 
     throw new Error("This PDF couldn't be opened. Save it again as a PDF (or print it to PDF) and upload that.");
   }
   const total = doc.getPageCount();
-  if (total > MAX_UPLOAD_PAGES) throw new Error(tooManyPages(total, "pages"));
+  if (total > MAX_UPLOAD_PAGES) throw new Error(TOO_MANY_PAGES);
   const starts = Array.from({ length: Math.ceil(total / PART_PAGES) }, (_, i) => i * PART_PAGES);
   return inParts(starts, async (start) => {
     const count = Math.min(PART_PAGES, total - start);
@@ -111,7 +111,7 @@ async function picture(bytes: Uint8Array): Promise<Uint8Array | null> {
  *  written out by Claude with the pictures described, PART_PAGES pages per call. */
 export async function readOffice(bytes: Uint8Array, kind: OfficeKind): Promise<{ text: string; cost: number }> {
   const pages = officePages(bytes, kind);
-  if (pages.length > MAX_UPLOAD_PAGES) throw new Error(tooManyPages(pages.length, kind === "pptx" ? "slides" : "pages"));
+  if (pages.length > MAX_UPLOAD_PAGES) throw new Error(TOO_MANY_PAGES);
   // A picture on most pages (a logo, the template's background) is decoration: left out.
   const uses = new Map<string, number>();
   for (const p of pages) for (const im of p.images) uses.set(im.path, (uses.get(im.path) ?? 0) + 1);

@@ -36,8 +36,8 @@ export function countPdfPages(bytes: Uint8Array): number {
   return (new TextDecoder("latin1").decode(bytes).match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length;
 }
 
-export const tooManyPages = (n: number, unit: "pages" | "slides") =>
-  `This file has ${n} ${unit}, which is too many to read: the most is ${MAX_UPLOAD_PAGES}. Upload just the ${unit === "slides" ? "slides" : "chapters"} you need.`;
+/** Over MAX_UPLOAD_PAGES pages or slides (owner's wording, 3 Dec 2026). */
+export const TOO_MANY_PAGES = "This file has too many pages.";
 
 /** A message for the student if the file can't be uploaded, else null. */
 export async function checkDocument(file: File): Promise<string | null> {
@@ -54,10 +54,10 @@ export async function checkDocument(file: File): Promise<string | null> {
         .then(({ PDFDocument }) => PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false }))
         .then((d) => d.getPageCount())
         .catch(() => countPdfPages(bytes));
-      if (n > MAX_UPLOAD_PAGES) return tooManyPages(n, "pages");
+      if (n > MAX_UPLOAD_PAGES) return TOO_MANY_PAGES;
     } else if (kind === "pptx") {
       const n = countSlides(bytes);
-      if (n > MAX_UPLOAD_PAGES) return tooManyPages(n, "slides");
+      if (n > MAX_UPLOAD_PAGES) return TOO_MANY_PAGES;
     }
   } catch {
     // Not readable here: the server checks it again and says why.
