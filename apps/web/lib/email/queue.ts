@@ -52,6 +52,10 @@ export interface RunResult {
   budgetLeft: number;
 }
 
+/** Off (owner, 3 Dec 2026, exams: all slides are sent): no welcome, new-slides or past-question emails, so Resend's
+ *  100-a-day free limit is left for the sign-in codes. Queued emails stay queued; nothing new is queued here. */
+export const UPDATE_EMAILS_ON = false;
+
 export async function runEmailQueue(db: Db, now = new Date()): Promise<RunResult> {
   const { data: welcomes, error: wErr } = await db.rpc("enqueue_welcome_emails");
   if (wErr) throw new Error(`enqueue_welcome_emails: ${wErr.message}`);

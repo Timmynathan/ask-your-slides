@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { cronToken } from "@/lib/email/send";
-import { runEmailQueue } from "@/lib/email/queue";
-import { hourlyAlerts } from "@/lib/alerts";
+import { runEmailQueue, UPDATE_EMAILS_ON } from "@/lib/email/queue";
+import { ALERT_EMAILS_ON, hourlyAlerts } from "@/lib/alerts";
 import { adminClient } from "@/lib/supabase/admin";
 
 // GET /api/cron/emails, every hour from .github/workflows/emails.yml ("Authorization: Bearer <token>",
@@ -22,8 +22,8 @@ function allowed(header: string | null): boolean {
 export async function GET(request: Request) {
   if (!allowed(request.headers.get("authorization"))) return NextResponse.json({ error: "Not found." }, { status: 404 });
   const db = adminClient();
-  const result = await runEmailQueue(db);
+  const result = UPDATE_EMAILS_ON ? await runEmailQueue(db) : { paused: true };
   // The owner's alerts (lib/alerts.ts): failures piling up, and the hour's feedback in one email.
-  const alerts = await hourlyAlerts(db);
+  const alerts = ALERT_EMAILS_ON ? await hourlyAlerts(db) : { paused: true };
   return NextResponse.json({ ...result, alerts });
 }
