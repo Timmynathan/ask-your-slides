@@ -9,24 +9,21 @@ export interface Catalog {
   departments: string[];
   courseCodes: string[];
   courseCount: number;
-  slideCount: number;
 }
 
 export async function getCatalog(): Promise<Catalog> {
   "use cache";
   cacheLife("hours");
   const db = adminClient();
-  const [{ data: courses }, { count }] = await Promise.all([
-    db.from("courses").select("code, code_confirmed, department").order("sort_order"),
-    db.from("slides").select("*", { count: "exact", head: true }),
-  ]);
+  // No slide count any more (3 Dec 2026): nothing showed it, and counting read the whole 1 GB slides table
+  // (embeddings included) every time, 2,226 times, pushing the search data out of the database cache.
+  const { data: courses } = await db.from("courses").select("code, code_confirmed, department").order("sort_order");
   const rows = (courses ?? []) as { code: string; code_confirmed: boolean; department: string }[];
   return {
     departments: [...new Set(rows.map((c) => c.department))],
     // A code can repeat across programmes; placeholder codes (IOH-ETHICS) are never shown.
     courseCodes: [...new Set(rows.filter((c) => c.code_confirmed !== false).map((c) => c.code))],
     courseCount: rows.length,
-    slideCount: count ?? 0,
   };
 }
 
