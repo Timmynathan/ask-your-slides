@@ -101,10 +101,17 @@ export function ExamsCard({ days, startLabel }: { days: number; startLabel: stri
             {days}
             <span className="ml-2 align-baseline text-[16px] text-muted">{days === 1 ? "day to go" : "days to go"}</span>
           </p>
-          <p className="mt-3 text-[14px] text-muted">Exams start on {startLabel}. A little study sesh every day adds up.</p>
+          {/* The push changes with the countdown (owner, 3 Dec 2026: "add more fire"). */}
+          <p className="mt-3 text-[14px] text-muted">
+            {days === 1
+              ? "Exams start tomorrow. Light review tonight, then sleep."
+              : days <= 7
+                ? `That's ${days} study sessions. Make today's one count.`
+                : `Exams start on ${startLabel}. A little study every day adds up.`}
+          </p>
         </>
       ) : (
-        <p className="mt-4 text-[15px] text-ink">Exams are on. Good luck: you&apos;ve got this.</p>
+        <p className="mt-4 text-[15px] text-ink">Exams are on. One paper at a time.</p>
       )}
     </div>
   );
