@@ -143,8 +143,8 @@ async function Loaded() {
         user={{ id: user.id, email: user.email ?? "", displayName: profile.display_name ?? null }}
       />
       {state.welcome && <FinalsWelcome id={state.welcome.id} endsAt={state.welcome.endsAt} daily={FINALS_DAILY} trial={state.welcome.trial} />}
-      {/* The gift link pop-up (owner, 5 Dec 2026), never on the same visit as the Finals welcome. */}
-      {gift && !state.welcome && <GiftPopup code={gift.code} link={gift.link} message={gift.message} left={Math.max(0, gift.max - gift.friends.length)} total={gift.max} until={giftUntil()} />}
+      {/* The gift link pop-up (owner, 5 Dec 2026): waits until the Finals welcome has been seen on this device. */}
+      {gift && <GiftPopup code={gift.code} link={gift.link} message={gift.message} left={Math.max(0, gift.max - gift.friends.length)} total={gift.max} until={giftUntil()} welcomeId={state.welcome?.id ?? null} />}
     </>
   );
 }

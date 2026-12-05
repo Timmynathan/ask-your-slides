@@ -3,7 +3,8 @@
 // "Your special link is ready" as a pop-up (owner, 5 Dec 2026: "rather a pop-up than taking real estate
 // on the dashboard"). Shown once per device for each link, a moment after the dashboard opens, only to
 // students who paid and still have friends left on their link; never on the same visit as the "You're on
-// Finals" pop-up. The link stays on /invite afterwards.
+// Finals" pop-up: if that one hasn't been seen on this device yet, it shows first and this waits for the
+// next visit. The link stays on /invite afterwards.
 import { Check, Copy, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -12,20 +13,23 @@ import { GIFT_BODY, GIFT_BUTTON, GiftBanner, GiftStrip } from "./gift-banner";
 const key = (code: string) => `ays:gift-popup:${code}`;
 const DELAY_MS = 1200;
 
-export function GiftPopup({ code, link, message, left, total, until }: { code: string; link: string; message: string; left: number; total: number; until: string }) {
+export function GiftPopup({ code, link, message, left, total, until, welcomeId = null }: { code: string; link: string; message: string; left: number; total: number; until: string; /** The "You're on Finals" pop-up's id while it can still show (state.welcome). */ welcomeId?: string | null }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const dialog = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let seen = false;
+    let welcomePending = false;
     try {
       seen = localStorage.getItem(key(code)) !== null;
+      // Same key as components/plans/finals-welcome.tsx: set once the student closes that pop-up.
+      welcomePending = !!welcomeId && localStorage.getItem(`ays:finals-welcome:${welcomeId}`) === null;
     } catch {}
-    if (seen || left <= 0) return;
+    if (seen || welcomePending || left <= 0) return;
     const t = setTimeout(() => setOpen(true), DELAY_MS);
     return () => clearTimeout(t);
-  }, [code, left]);
+  }, [code, left, welcomeId]);
 
   useEffect(() => {
     if (!open) return;
