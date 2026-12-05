@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { GIFT_BUTTON } from "./gift-banner";
 
 // The "Claim Finals" button on a gift link page (owner, 5 Dec 2026). The server decides; on success the
 // student goes to their courses, where the "You're on Finals" pop-up greets them.
@@ -26,7 +27,7 @@ export function ClaimGift({ code }: { code: string }) {
     return (
       <div aria-live="polite">
         <p className="text-[15px]">{result.text}</p>
-        <Link href="/dashboard" className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-aqua text-[15.5px] font-semibold text-brand ring-1 ring-aqua-ring transition hover:bg-aqua-hover">
+        <Link href="/dashboard" className={`${GIFT_BUTTON} mt-5`}>
           Start studying
         </Link>
       </div>
@@ -38,7 +39,7 @@ export function ClaimGift({ code }: { code: string }) {
         type="button"
         onClick={claim}
         disabled={busy}
-        className="flex h-12 w-full items-center justify-center rounded-full bg-aqua text-[15.5px] font-semibold text-brand ring-1 ring-aqua-ring transition hover:bg-aqua-hover active:scale-[0.98] disabled:opacity-60"
+        className={`${GIFT_BUTTON} disabled:opacity-60`}
       >
         {busy ? "Claiming…" : "Claim Finals"}
       </button>

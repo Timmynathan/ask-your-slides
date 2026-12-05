@@ -1,9 +1,10 @@
 "use client";
 
-import { Check, Copy, Gift, Share2 } from "lucide-react";
+import { Check, Copy, Share2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { InviteStats } from "@/lib/invites";
 import type { Gift as GiftLink } from "@/lib/plans/gifts";
+import { GIFT_BODY, GIFT_BUTTON, GiftBanner, GiftStrip } from "@/components/plans/gift-banner";
 import { PageFrame } from "./page-frame";
 
 // Invite friends (owner, 1 Dec 2026): the link, Copy / WhatsApp / Share, and two counts. No reward is
@@ -97,8 +98,9 @@ export function InviteView({ stats, gift = null, until = "" }: { stats: InviteSt
   );
 }
 
-// The gift link (owner, 5 Dec 2026, after Spotify's "Give Premium to a friend"): a bold navy panel with
-// the student's one special link (copy or send on WhatsApp) and the friends who claimed it.
+// The gift link (owner, 5 Dec 2026, after Spotify's "Give Premium to a friend" email): a gradient banner,
+// a dark body with a bold centred headline, the student's one special link (copy or send on WhatsApp),
+// the friends who claimed it, and a thin gradient strip at the bottom.
 function GiftPanel({ gift, until }: { gift: GiftLink; until: string }) {
   const [copied, setCopied] = useState(false);
   const left = Math.max(0, gift.max - gift.friends.length);
@@ -112,52 +114,47 @@ function GiftPanel({ gift, until }: { gift: GiftLink; until: string }) {
     }
   }
   return (
-    <section className="mt-6 rounded-[22px] bg-brand p-6 text-brand-ink sm:p-8" aria-labelledby="gift-title">
-      <p className="flex items-center gap-2 text-[12.5px] font-semibold uppercase tracking-wide opacity-75">
-        <Gift size={16} absoluteStrokeWidth strokeWidth={1.6} aria-hidden />
-        Give Finals
-      </p>
-      <h2 id="gift-title" className="mt-3 font-heading text-[28px] leading-[1.15] sm:text-[34px]">
-        Your special link is ready.
-      </h2>
-      <p className="mt-2 max-w-prose text-[15px] leading-relaxed opacity-85">
-        Share it with friends who haven&apos;t tried Finals before, and they get Finals free until {until}.
-      </p>
-      {left > 0 ? (
-        <div className="mt-6 rounded-2xl bg-white/10 p-3">
-          <div className="flex min-w-0 items-center gap-2 pl-2">
-            <span className="min-w-0 truncate font-mono text-[14.5px]" title={gift.link}>
-              {gift.link.replace(/^https:\/\//, "")}
-            </span>
-            <button type="button" onClick={copy} aria-label="Copy your special link" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg transition hover:bg-white/10 active:scale-90">
-              {copied ? <Check size={18} strokeWidth={1.6} aria-hidden /> : <Copy size={18} strokeWidth={1.6} aria-hidden />}
-            </button>
-          </div>
-          <a
-            href={`https://wa.me/?text=${encodeURIComponent(gift.message)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-2 flex h-11 items-center justify-center rounded-full bg-aqua px-5 text-[15px] font-semibold text-brand ring-1 ring-aqua-ring transition hover:bg-aqua-hover active:scale-[0.98]"
-          >
-            Send on WhatsApp
-          </a>
-        </div>
-      ) : null}
-      {gift.friends.length > 0 && (
-        <ul className="mt-3 space-y-2">
-          {gift.friends.map((name, i) => (
-            <li key={i} className="flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-3">
-              <Check size={18} strokeWidth={1.8} className="shrink-0" aria-hidden />
-              <span className="text-[14.5px]">
-                <span className="font-medium">{name}</span> is on Finals
+    <section className="mt-6 overflow-hidden rounded-[24px] shadow-[0_14px_40px_-16px_rgba(11,13,31,0.5)]" aria-labelledby="gift-title">
+      <GiftBanner height={120} />
+      <div className={`${GIFT_BODY} px-6 pb-8 pt-7 text-center sm:px-10`}>
+        <h2 id="gift-title" className="text-[30px] font-extrabold leading-[1.1] tracking-tight sm:text-[36px]">
+          Your special link is ready.
+        </h2>
+        <p className="mx-auto mt-3 max-w-md text-[15.5px] leading-relaxed text-white/80">
+          Share it with friends who haven&apos;t tried Finals before, and they get Finals free until {until}.
+        </p>
+        {left > 0 && (
+          <div className="mx-auto mt-7 max-w-md">
+            <div className="flex min-w-0 items-center gap-2 rounded-full bg-white/10 py-1.5 pl-5 pr-1.5 ring-1 ring-white/15">
+              <span className="min-w-0 flex-1 truncate text-left font-mono text-[14.5px] text-white/90" title={gift.link}>
+                {gift.link.replace(/^https:\/\//, "")}
               </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="mt-4 text-[12.5px] opacity-65" aria-live="polite">
-        {copied ? "Copied." : left === 0 ? "Both friends are on Finals. Thank you for sharing." : `Works for ${left} ${left === gift.max ? "" : "more "}${left === 1 ? "friend" : "friends"}: the first to open it and sign in get Finals.`}
-      </p>
+              <button type="button" onClick={copy} aria-label="Copy your special link" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white transition hover:bg-white/10 active:scale-90">
+                {copied ? <Check size={18} strokeWidth={1.6} aria-hidden /> : <Copy size={18} strokeWidth={1.6} aria-hidden />}
+              </button>
+            </div>
+            <a href={`https://wa.me/?text=${encodeURIComponent(gift.message)}`} target="_blank" rel="noopener noreferrer" className={`${GIFT_BUTTON} mt-3`}>
+              Send on WhatsApp
+            </a>
+          </div>
+        )}
+        {gift.friends.length > 0 && (
+          <ul className="mx-auto mt-4 max-w-md space-y-2">
+            {gift.friends.map((name, i) => (
+              <li key={i} className="flex items-center justify-center gap-2.5 rounded-full bg-white/[0.06] px-4 py-2.5 text-[14.5px]">
+                <Check size={17} strokeWidth={1.8} className="shrink-0 text-[#a9a4ff]" aria-hidden />
+                <span>
+                  <span className="font-semibold">{name}</span> is on Finals
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mx-auto mt-5 max-w-md text-[12.5px] text-white/55" aria-live="polite">
+          {copied ? "Copied." : left === 0 ? "Both friends are on Finals. Thank you for sharing." : `Works for ${left} ${left === gift.max ? "" : "more "}${left === 1 ? "friend" : "friends"}: the first to open it and sign in get Finals.`}
+        </p>
+      </div>
+      <GiftStrip />
     </section>
   );
 }

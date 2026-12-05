@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
 import { ClaimGift } from "@/components/plans/claim-gift";
+import { GIFT_BODY, GIFT_BUTTON, GiftBanner, GiftStrip } from "@/components/plans/gift-banner";
 import { PAST_QUESTIONS_LIVE } from "@/lib/past/feature";
 import { FINALS_DAILY, GIFTS_ON, PLAN_END_DATE, TIME_ZONE } from "@/lib/plans/config";
 import { planState } from "@/lib/plans/entitlement";
@@ -67,40 +68,42 @@ async function Loaded({ params }: Props) {
         </Link>
       </header>
       <main className="mx-auto max-w-lg px-4 pb-20 pt-4 sm:px-6">
-        <section className="overflow-hidden rounded-[28px] bg-brand text-brand-ink">
-          {/* The ticket top: who it's from, with a perforated edge. */}
-          <div className="relative px-7 pb-7 pt-8 sm:px-9">
-            <p className="text-[12.5px] font-semibold uppercase tracking-wide opacity-75">{info ? `A gift from ${info.giver}` : "A gift for you"}</p>
-            <h1 className="mt-3 font-heading text-[34px] leading-[1.1] sm:text-[40px]">You&apos;ve been given Finals, free.</h1>
-            <p className="mt-3 text-[15px] leading-relaxed opacity-85">Free until {until}, for your exams. Nothing to pay.</p>
+        <section className="overflow-hidden rounded-[28px] shadow-[0_18px_50px_-18px_rgba(11,13,31,0.55)]">
+          <GiftBanner height={128} />
+          <div className={`${GIFT_BODY} px-7 pb-7 pt-7 text-center sm:px-9`}>
+            <p className="text-[12.5px] font-semibold uppercase tracking-[0.12em] text-[#a9a4ff]">{info ? `A gift from ${info.giver}` : "A gift for you"}</p>
+            <h1 className="mt-3 text-[32px] font-extrabold leading-[1.08] tracking-tight sm:text-[38px]">You&apos;ve been given Finals, free.</h1>
+            <p className="mt-3 text-[15.5px] leading-relaxed text-white/80">Free until {until}, for your exams. Nothing to pay.</p>
           </div>
-          <div className="relative border-t border-dashed border-white/25">
+          {/* The ticket's perforated edge. */}
+          <div className={`relative ${GIFT_BODY}`}>
+            <div className="mx-7 border-t border-dashed border-white/20" />
             <span aria-hidden className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-page" />
             <span aria-hidden className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-page" />
           </div>
-          <div className="px-7 pb-8 pt-6 sm:px-9">
-            <ul className="space-y-2.5 text-[15px]">
+          <div className={`${GIFT_BODY} px-7 pb-8 pt-6 sm:px-9`}>
+            <ul className="space-y-3 text-[15px] text-white/90">
               {perks.map((p) => (
                 <li key={p} className="flex gap-3">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0" aria-hidden>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-[#a9a4ff]" aria-hidden>
                     <path d="M5 12.5l4.5 4.5L19 7.5" />
                   </svg>
                   {p}
                 </li>
               ))}
             </ul>
-            <div className="mt-7">
+            <div className="mt-8 text-center">
               {blocked ? (
                 <>
                   <p className="text-[15px]">{blocked}</p>
-                  <Link href={auth.user ? "/dashboard" : "/sign-up"} className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-aqua text-[15.5px] font-semibold text-brand ring-1 ring-aqua-ring transition hover:bg-aqua-hover">
+                  <Link href={auth.user ? "/dashboard" : "/sign-up"} className={`${GIFT_BUTTON} mt-5`}>
                     {auth.user ? "Go to my courses" : "Try AskYourSlides free"}
                   </Link>
                 </>
               ) : onFinals ? (
                 <>
                   <p className="text-[15px]">You&apos;re already on Finals, so leave this for a friend who isn&apos;t.</p>
-                  <Link href="/dashboard" className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-aqua text-[15.5px] font-semibold text-brand ring-1 ring-aqua-ring transition hover:bg-aqua-hover">
+                  <Link href="/dashboard" className={`${GIFT_BUTTON} mt-5`}>
                     Go to my courses
                   </Link>
                 </>
@@ -108,10 +111,10 @@ async function Loaded({ params }: Props) {
                 <ClaimGift code={code!} />
               ) : (
                 <>
-                  <Link href={`/sign-up?next=${encodeURIComponent(here)}`} className="flex h-12 w-full items-center justify-center rounded-full bg-aqua text-[15.5px] font-semibold text-brand ring-1 ring-aqua-ring transition hover:bg-aqua-hover">
+                  <Link href={`/sign-up?next=${encodeURIComponent(here)}`} className={GIFT_BUTTON}>
                     Claim with your PAU email
                   </Link>
-                  <p className="mt-4 text-center text-[14px] opacity-85">
+                  <p className="mt-4 text-center text-[14px] text-white/75">
                     Already have an account?{" "}
                     <Link href={`/sign-in?next=${encodeURIComponent(here)}`} className="font-medium underline decoration-[1.5px] underline-offset-[3px]">
                       Sign in
@@ -121,6 +124,7 @@ async function Loaded({ params }: Props) {
               )}
             </div>
           </div>
+          <GiftStrip />
         </section>
         <p className="mt-5 text-center text-[12.5px] text-muted">For PAU students who haven&apos;t had Finals before. One gift per student.</p>
       </main>

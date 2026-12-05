@@ -444,3 +444,17 @@ html { scroll-behavior: smooth; }
 @keyframes tour-ring { 0% { box-shadow: 0 0 0 0 rgb(94 163 237 / 0.55); } 100% { box-shadow: 0 0 0 12px rgb(94 163 237 / 0); } }
 .tour-ring { animation: tour-ring 1.4s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) { .tour-arrow, .tour-ring { animation: none; } }
+
+/* Gift banner (owner, 5 Dec 2026): drifting colour blobs on a pale aqua base, after Spotify's Premium
+   gift email. components/plans/gift-banner.tsx. Still for reduced motion. */
+.gift-gradient { background: #bfeee9; isolation: isolate; }
+.gift-blob { position: absolute; border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%; filter: blur(18px); pointer-events: none; will-change: transform; }
+.gift-blob-a { width: 62%; height: 170%; left: -14%; top: -40%; background: #f7c56a; animation: gift-drift-a 14s ease-in-out infinite alternate; }
+.gift-blob-b { width: 48%; height: 150%; left: 30%; top: -10%; background: #7fe0d6; animation: gift-drift-b 17s ease-in-out infinite alternate; }
+.gift-blob-c { width: 46%; height: 190%; right: -12%; top: -55%; background: #7b6cf2; animation: gift-drift-c 19s ease-in-out infinite alternate; }
+.gift-blob-d { width: 34%; height: 120%; left: 8%; bottom: -70%; background: #8fc96a; opacity: .85; animation: gift-drift-b 21s ease-in-out infinite alternate-reverse; }
+.gift-blob-e { width: 30%; height: 90%; left: 52%; top: 35%; background: #f4f1ff; opacity: .55; filter: blur(14px); animation: gift-drift-c 16s ease-in-out infinite alternate-reverse; }
+@keyframes gift-drift-a { from { transform: translate(0, 0) rotate(0deg) scale(1); } to { transform: translate(18%, 10%) rotate(25deg) scale(1.12); } }
+@keyframes gift-drift-b { from { transform: translate(0, 0) scale(1); } to { transform: translate(-14%, 12%) scale(1.18); } }
+@keyframes gift-drift-c { from { transform: translate(0, 0) rotate(0deg); } to { transform: translate(-16%, 14%) rotate(-30deg); } }
+@media (prefers-reduced-motion: reduce) { .gift-blob { animation: none; } }
