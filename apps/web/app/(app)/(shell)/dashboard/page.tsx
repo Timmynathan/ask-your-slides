@@ -12,8 +12,9 @@ import { courseHref } from "@/lib/study/course-link";
 import { planState } from "@/lib/plans/entitlement";
 import { giftFor, giftPopupDue, giftUntil } from "@/lib/plans/gifts";
 import { GiftPopup } from "@/components/plans/gift-popup";
+import { referralClaimed, referralFor } from "@/lib/plans/referral";
 import { FinalsWelcome } from "@/components/plans/finals-welcome";
-import { EXAMS_START, FINALS_DAILY, FREE_PAST_PROGRAMMES, GIFTS_ON } from "@/lib/plans/config";
+import { EXAMS_START, FINALS_DAILY, FREE_PAST_PROGRAMMES, GIFTS_ON, REFERRALS_ON } from "@/lib/plans/config";
 import { finalsPrice, lagosDay, limitsFor } from "@/lib/plans/limits";
 import { currentStreak } from "@/lib/study/streak";
 import { adminClient } from "@/lib/supabase/admin";
@@ -127,6 +128,8 @@ async function Loaded() {
 
   // The gift link for students who paid (owner, 5 Dec 2026): made the first time, then counted.
   const gift = GIFTS_ON && state.source === "manual" ? await giftFor(db, user.id).catch(() => null) : null;
+  // Invite 5, get Finals for Free students who haven't used it (owner, 5 Dec 2026).
+  const referral = REFERRALS_ON && state.plan === "free" && !(await referralClaimed(db, user.id).catch(() => true)) ? await referralFor(db, user.id).catch(() => null) : null;
 
   return (
     <>
@@ -144,6 +147,22 @@ async function Loaded() {
         user={{ id: user.id, email: user.email ?? "", displayName: profile.display_name ?? null }}
       />
       {state.welcome && <FinalsWelcome id={state.welcome.id} endsAt={state.welcome.endsAt} daily={FINALS_DAILY} trial={state.welcome.trial} />}
+      {/* Invite 5, get Finals for Free students (owner, 5 Dec 2026): the same pop-up, once per device. */}
+      {referral && (
+        <GiftPopup
+          code={`invite5-${referral.code}`}
+          link={referral.link}
+          message={referral.message}
+          left={Math.max(0, referral.goal - referral.friends.length)}
+          total={referral.goal}
+          until={giftUntil()}
+          text={{
+            title: "Get Finals free.",
+            body: `Invite ${referral.goal} coursemates to AskYourSlides. When ${referral.goal} of them sign up with your link, you get Finals free until ${giftUntil()}.`,
+            foot: `${Math.min(referral.friends.length, referral.goal)}/${referral.goal} friends joined so far. It's always under Invite friends.`,
+          }}
+        />
+      )}
       {/* The gift link pop-up (owner, 5 Dec 2026): waits until the Finals welcome has been seen on this device. */}
       {gift && giftPopupDue(state.since, now) && <GiftPopup code={gift.code} link={gift.link} message={gift.message} left={Math.max(0, gift.max - gift.friends.length)} total={gift.max} until={giftUntil()} welcomeId={state.welcome?.id ?? null} />}
     </>

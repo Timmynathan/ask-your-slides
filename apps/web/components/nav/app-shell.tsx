@@ -164,7 +164,7 @@ export function AppShell({
   defaultCourseId,
   recent = [],
   user,
-  canGift = false,
+  canInvite = false,
   onChangePartner,
   children,
 }: {
@@ -182,9 +182,9 @@ export function AppShell({
   /** The student's latest chats, newest first. */
   recent?: ShellChat[];
   user: { email: string; displayName: string | null };
-  /** Paid for Finals: "Invite friends" (their gift link) shows in the menu; hidden for everyone else
-   *  while plain invite links are off (owner, 5 Dec 2026). */
-  canGift?: boolean;
+  /** "Invite friends" shows in the menu: the gift link for students who paid, Invite 5 for Free students
+   *  (owner, 5 Dec 2026); hidden for everyone else. */
+  canInvite?: boolean;
   onChangePartner?(): void;
   children: ReactNode;
 }) {
@@ -353,7 +353,7 @@ export function AppShell({
             <RecentChats recent={recent} open={chatsOpen} setOpen={setChatsOpen} />
             <div className="mt-auto flex flex-col gap-3">
               {/* Invite friends (owner, 1 Dec 2026), then feedback (20 Nov 2026), just above the account. */}
-              {canGift && <RailButton label="Invite friends" href="/invite" active={pathname === "/invite"} icon={UserPlus} />}
+              {canInvite && <RailButton label="Invite friends" href="/invite" active={pathname === "/invite"} icon={UserPlus} />}
               <RailButton label="Give us feedback" onClick={() => setFeedback(true)} icon={PencilLine} />
               {/* Just the account icon, no name (owner, 21 Nov 2026). */}
               <span className="grid h-11 w-11 shrink-0 place-items-center">
@@ -447,7 +447,7 @@ export function AppShell({
               </ul>
             )}
             <div className="mt-auto">
-              {canGift && (
+              {canInvite && (
                 <Link href="/invite" onClick={() => setDrawer(false)} aria-current={pathname === "/invite" ? "page" : undefined} className={`mx-2 mt-2 ${rowCls} w-[calc(100%-1rem)] ${pathname === "/invite" ? "bg-white/12 text-white" : ""}`}>
                   <UserPlus size={18} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
                   Invite friends

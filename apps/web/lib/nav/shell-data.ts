@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ShellChat, ShellCourse } from "@/components/nav/app-shell";
 import { programmeChoices, sidebarTitle } from "@/lib/programmes";
 import { myCourses } from "@/lib/study/my-courses";
-import { GIFTS_ON } from "@/lib/plans/config";
+import { GIFTS_ON, REFERRALS_ON } from "@/lib/plans/config";
 import { adminClient } from "@/lib/supabase/admin";
 
 // What the sidebar needs on pages that aren't the dashboard (Plans and pricing, Settings, Your profile:
@@ -15,8 +15,9 @@ export interface ShellData {
   courses: ShellCourse[];
   recent: ShellChat[];
   user: { email: string; displayName: string | null };
-  /** Paid for Finals, so has a gift link: "Invite friends" shows in the menu (owner, 5 Dec 2026). */
-  canGift: boolean;
+  /** "Invite friends" shows in the menu (owner, 5 Dec 2026): students who paid (their gift link) and Free
+   *  students who haven't used Invite 5, get Finals yet. */
+  canInvite: boolean;
 }
 
 const RECENT_MAX = 60;
@@ -28,7 +29,7 @@ export async function shellData(supabase: SupabaseClient, user: { id: string; em
     myCourses(supabase, profile?.level ?? null),
     programmeChoices(supabase),
     supabase.from("conversations").select("id, title, course_id, updated_at").order("updated_at", { ascending: false }).limit(RECENT_MAX),
-    GIFTS_ON ? adminClient().rpc("has_paid_finals", { p_user_id: user.id }).then((r) => r.data === true, () => false) : Promise.resolve(false),
+    canInviteFor(user.id),
   ]);
   const byId = new Map(courses.map((c) => [c.id, c]));
   return {
@@ -41,6 +42,20 @@ export async function shellData(supabase: SupabaseClient, user: { id: string; em
         return { id: ch.id, title: ch.title || "New chat", href: withChat(c.href, ch.id), course: c.shownCode ?? c.title, at: ch.updated_at };
       }),
     user: { email: user.email ?? "", displayName: profile?.display_name ?? null },
-    canGift: paid,
+    canInvite: paid,
   };
+}
+
+/** Paid Finals (gift link), or Free and Invite 5 not used yet (referral). Fails closed. */
+async function canInviteFor(userId: string): Promise<boolean> {
+  try {
+    const { data } = await adminClient().from("entitlements").select("source, starts_at, ends_at").eq("user_id", userId);
+    const rows = (data ?? []) as { source: string; starts_at: string; ends_at: string }[];
+    const now = Date.now();
+    const active = rows.filter((r) => new Date(r.starts_at).getTime() <= now && now < new Date(r.ends_at).getTime());
+    if (GIFTS_ON && active.some((r) => r.source === "manual")) return true;
+    return REFERRALS_ON && active.length === 0 && !rows.some((r) => r.source === "referral");
+  } catch {
+    return false;
+  }
 }

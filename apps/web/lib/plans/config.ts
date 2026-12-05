@@ -71,6 +71,10 @@ export const GIFT_PASSES = 2;
  *  5 Dec 2026: "not right after paying"). Everyone who paid before GIFT_POPUP_NEW_FROM sees it at once. */
 export const GIFT_POPUP_AFTER_DAYS = 3;
 export const GIFT_POPUP_NEW_FROM = new Date("2026-12-06T00:00:00+01:00");
+/** Invite 5, get Finals (owner, 5 Dec 2026): a Free student whose invite link brings this many new students
+ *  (signed up and set up) claims Finals until PLAN_END_DATE, once. Off hides it and stops claims. */
+export const REFERRALS_ON = true;
+export const REFERRAL_GOAL = 5;
 /** "Can't afford Finals?" places the owner can approve in all (owner, 5 Dec 2026: 20). */
 export const HARDSHIP_PLACES = 20;
 

@@ -11,9 +11,36 @@ import { createPortal } from "react-dom";
 import { GIFT_BODY, GIFT_BUTTON, GiftBanner, GiftStrip } from "./gift-banner";
 
 const key = (code: string) => `ays:gift-popup:${code}`;
+
+/** The pop-up's words: the gift link by default; Invite 5, get Finals for Free students (owner, 5 Dec 2026). */
+export interface PopupText {
+  title: string;
+  body: string;
+  foot: string;
+}
 const DELAY_MS = 1200;
 
-export function GiftPopup({ code, link, message, left, total, until, welcomeId = null }: { code: string; link: string; message: string; left: number; total: number; until: string; /** The "You're on Finals" pop-up's id while it can still show (state.welcome). */ welcomeId?: string | null }) {
+export function GiftPopup({
+  code,
+  link,
+  message,
+  left,
+  total,
+  until,
+  welcomeId = null,
+  text = null,
+}: {
+  code: string;
+  link: string;
+  message: string;
+  left: number;
+  total: number;
+  until: string;
+  /** The "You're on Finals" pop-up's id while it can still show (state.welcome). */
+  welcomeId?: string | null;
+  /** Other words (Invite 5, get Finals); the gift link's own when left out. */
+  text?: PopupText | null;
+}) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const dialog = useRef<HTMLDivElement>(null);
@@ -76,10 +103,10 @@ export function GiftPopup({ code, link, message, left, total, until, welcomeId =
         </div>
         <div className={`${GIFT_BODY} px-7 pb-7 pt-7 text-center`}>
           <h2 id="gift-popup-title" className="text-[30px] font-extrabold leading-[1.1] tracking-tight">
-            Your special link is ready.
+            {text?.title ?? "Your special link is ready."}
           </h2>
           <p className="mx-auto mt-3 max-w-sm text-[15.5px] leading-relaxed text-white/80">
-            Share it with friends who haven&apos;t tried Finals before, and they get Finals free until {until}.
+            {text?.body ?? `Share it with friends who haven't tried Finals before, and they get Finals free until ${until}.`}
           </p>
           <div className="mt-6 flex min-w-0 items-center gap-2 rounded-full bg-white/10 py-1.5 pl-5 pr-1.5 ring-1 ring-white/15">
             <span className="min-w-0 flex-1 truncate text-left font-mono text-[14.5px] text-white/90" title={link}>
@@ -96,7 +123,7 @@ export function GiftPopup({ code, link, message, left, total, until, welcomeId =
             Maybe later
           </button>
           <p className="mt-2 text-[12px] text-white/50" aria-live="polite">
-            {copied ? "Copied." : `${left === total ? `Works for ${total} friends.` : `Works for ${left} more ${left === 1 ? "friend" : "friends"}.`} It's always under Invite friends.`}
+            {copied ? "Copied." : (text?.foot ?? `${left === total ? `Works for ${total} friends.` : `Works for ${left} more ${left === 1 ? "friend" : "friends"}.`} It's always under Invite friends.`)}
           </p>
         </div>
         <GiftStrip />

@@ -199,3 +199,32 @@ describe("giftPopupDue", () => {
     expect(giftPopupDue(null, now)).toBe(false);
   });
 });
+
+describe("POST /api/referral/claim", () => {
+  it("needs a signed-in student", async () => {
+    const { POST } = await import("@/app/api/referral/claim/route");
+    authUser = null;
+    expect((await POST()).status).toBe(401);
+    expect(rpcCalls).toHaveLength(0);
+  });
+
+  it("claims with the goal and the plan's end date", async () => {
+    const { POST } = await import("@/app/api/referral/claim/route");
+    rpcResult = "claimed";
+    const res = await POST();
+    expect(res.status).toBe(200);
+    expect(rpcCalls[0]).toEqual({ name: "claim_referral_reward", args: { p_user_id: "u1", p_ends_at: "2026-12-31T22:59:00.000Z", p_goal: 5 } });
+  });
+
+  it.each([
+    ["not_enough", /5 friends/],
+    ["already_claimed", /already claimed/],
+    ["already_finals", /already on Finals/],
+  ])("passes back %s", async (outcome, text) => {
+    const { POST } = await import("@/app/api/referral/claim/route");
+    rpcResult = outcome;
+    const res = await POST();
+    expect(res.status).toBe(409);
+    expect((await res.json()).message).toMatch(text);
+  });
+});
