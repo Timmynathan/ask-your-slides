@@ -7,9 +7,8 @@ import type { Gift as GiftLink } from "@/lib/plans/gifts";
 import { GIFT_BODY, GIFT_BUTTON, GiftBanner, GiftStrip } from "@/components/plans/gift-banner";
 import { PageFrame } from "./page-frame";
 
-// Invite friends (owner, 1 Dec 2026; trimmed 5 Dec 2026). Students who paid see only their gift link
-// (2 friends get Finals free). Everyone else gets their plain invite link to copy, send on WhatsApp or
-// share; the counts and the code were dropped (owner: "take out stuff that doesn't need to be there").
+// Invite friends (owner, 1 Dec 2026): the link, Copy / WhatsApp / Share, and two counts. No reward is
+// promised yet; the owner will decide one.
 export function InviteView({ stats, gift = null, until = "" }: { stats: InviteStats | null; gift?: GiftLink | null; until?: string }) {
   const [copied, setCopied] = useState(false);
   // Whether the phone has a Share sheet: read after the first paint, so server and browser render the same.
@@ -18,19 +17,11 @@ export function InviteView({ stats, gift = null, until = "" }: { stats: InviteSt
     const t = setTimeout(() => setCanShare("share" in navigator), 0);
     return () => clearTimeout(t);
   }, []);
-
-  if (gift) {
-    return (
-      <PageFrame title="Invite friends">
-        <GiftPanel gift={gift} until={until} />
-      </PageFrame>
-    );
-  }
-  const card = "mt-6 rounded-[22px] bg-card p-6 ring-1 ring-line";
+  const card = "mt-4 rounded-[22px] bg-card p-6 ring-1 ring-line";
   if (!stats) {
     return (
       <PageFrame title="Invite friends">
-        <p className={`${card} text-muted`}>Invite links are being set up. Check back soon.</p>
+        <p className={`${card} mt-6 text-muted`}>Invite links are being set up. Check back soon.</p>
       </PageFrame>
     );
   }
@@ -53,9 +44,12 @@ export function InviteView({ stats, gift = null, until = "" }: { stats: InviteSt
   const btn = "inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[14.5px] font-medium transition active:scale-[0.98]";
   return (
     <PageFrame title="Invite friends">
-      <section className={card}>
-        <p className="text-[15px] text-ink">Studying with coursemates? Send them your link.</p>
-        <div className="mt-4 flex items-center gap-2 rounded-xl bg-sunken px-4 py-3">
+      {gift && <GiftPanel gift={gift} until={until} />}
+      <p className={`${gift ? "mt-8" : "mt-2"} text-[15px] text-muted`}>Share your link with coursemates. When they sign up through it, they show up here.</p>
+
+      <section className={`${card} mt-6`}>
+        <h2 className="text-[13px] font-medium uppercase tracking-wide text-muted">Your link</h2>
+        <div className="mt-3 flex items-center gap-2 rounded-xl bg-sunken px-4 py-3">
           <span className="min-w-0 flex-1 truncate font-mono text-[14.5px] text-ink" title={stats.link}>
             {stats.link.replace(/^https:\/\//, "")}
           </span>
@@ -64,10 +58,15 @@ export function InviteView({ stats, gift = null, until = "" }: { stats: InviteSt
           </button>
         </div>
         <p className="mt-2 h-5 text-[13px] text-muted" aria-live="polite">
-          {copied ? "Copied." : ""}
+          {copied ? "Copied." : `Your code: ${stats.code}`}
         </p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <a href={`https://wa.me/?text=${encodeURIComponent(stats.message)}`} target="_blank" rel="noopener noreferrer" className={`${btn} bg-brand text-brand-ink hover:bg-navy-hover`}>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(stats.message)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`${btn} bg-brand text-brand-ink hover:bg-navy-hover`}
+          >
             Send on WhatsApp
           </a>
           {canShare && (
@@ -77,6 +76,23 @@ export function InviteView({ stats, gift = null, until = "" }: { stats: InviteSt
             </button>
           )}
         </div>
+      </section>
+
+      <section className={card}>
+        <h2 className="text-[13px] font-medium uppercase tracking-wide text-muted">Your invites</h2>
+        <dl className="mt-3 grid grid-cols-2 gap-4">
+          <div>
+            <dt className="text-[14px] text-muted">Friends who joined</dt>
+            <dd className="font-heading text-[32px] tabular-nums text-ink">{stats.joined}</dd>
+          </div>
+          <div>
+            <dt className="text-[14px] text-muted">Friends on Finals</dt>
+            <dd className="font-heading text-[32px] tabular-nums text-ink">{stats.paid}</dd>
+          </div>
+        </dl>
+        <p className="mt-3 text-[13px] text-muted">
+          A friend counts once they sign up through your link and finish setting up. Friends can also type your code on the payment page.
+        </p>
       </section>
     </PageFrame>
   );

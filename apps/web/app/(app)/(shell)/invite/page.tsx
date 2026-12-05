@@ -9,8 +9,8 @@ import { adminClient } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = { title: "Invite friends · Ask Your Slides" };
 
-// Invite friends (owner, 1 Dec 2026; trimmed 5 Dec 2026): the gift link for students who paid, otherwise the
-// student's plain invite link.
+// Invite friends (owner, 1 Dec 2026): the student's own link, ways to share it, and how many friends joined
+// and got Finals through it.
 async function Loaded() {
   const { user } = await requireUser();
   const db = adminClient();
