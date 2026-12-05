@@ -1,5 +1,5 @@
-// Gift passes and "Can't afford Finals?" (owner, 5 Dec 2026). The rules live in the database
-// (claim_gift_pass, approve_hardship_request: migration 20261205000001); these tests prove the routes
+// Gift links and "Can't afford Finals?" (owner, 5 Dec 2026). The rules live in the database
+// (claim_gift_link, approve_hardship_request: migration 20261205000001); these tests prove the routes
 // around them: sign-in required, codes cleaned, the database's outcome passed back with the right
 // message, hardship never granting by itself, the cap closing the form, and admin-only decisions.
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -85,14 +85,14 @@ describe("POST /api/gift/claim", () => {
     rpcResult = "claimed";
     const res = await POST(post({ code: " abcdefgh " }));
     expect(res.status).toBe(200);
-    expect(rpcCalls[0]).toEqual({ name: "claim_gift_pass", args: { p_code: "ABCDEFGH", p_user_id: "u1", p_ends_at: "2026-12-31T22:59:00.000Z" } });
+    expect(rpcCalls[0]).toEqual({ name: "claim_gift_link", args: { p_code: "ABCDEFGH", p_user_id: "u1", p_ends_at: "2026-12-31T22:59:00.000Z", p_max: 2 } });
     expect((await res.json()).message).toMatch(/You're on Finals/);
   });
 
   it.each([
-    ["taken", 409, /already claimed/],
+    ["used_up", 409, /2 friends/],
     ["already_finals", 409, /already on Finals/],
-    ["had_gift", 409, /one/],
+    ["tried_before", 409, /haven't had Finals before/],
     ["self", 409, /your own/],
     ["unknown", 404, /doesn't work/],
   ])("passes back %s", async (outcome, status, text) => {

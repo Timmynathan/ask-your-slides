@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-// The "Claim Finals" button on a gift pass page (owner, 5 Dec 2026). The server decides; on success the
+// The "Claim Finals" button on a gift link page (owner, 5 Dec 2026). The server decides; on success the
 // student goes to their courses, where the "You're on Finals" pop-up greets them.
 export function ClaimGift({ code }: { code: string }) {
   const [busy, setBusy] = useState(false);

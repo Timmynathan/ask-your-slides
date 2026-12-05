@@ -1,6 +1,7 @@
-// Gift passes (owner, 5 Dec 2026): a student who paid for Finals gives a friend Finals for free, one
-// link per pass (askyourslides.com/g/<code>). The database decides every claim (claim_gift_pass), so a
-// pass is used once, a student gets at most one gift, and gifted students have no passes of their own.
+// Gift links (owner, 5 Dec 2026): a student who paid for Finals has one special link
+// (askyourslides.com/g/<code>) that gives up to GIFT_PASSES friends Finals for free. The database decides
+// every claim (claim_gift_link): only students who have never had Finals, once each, and gifted students
+// have no link of their own.
 import "server-only";
 import type { adminClient } from "@/lib/supabase/admin";
 import { must } from "@/lib/supabase/admin";
@@ -9,39 +10,40 @@ import { GIFT_PASSES, GIFTS_ON, PLAN_END_DATE, TIME_ZONE } from "./config";
 
 type Db = ReturnType<typeof adminClient>;
 
-export type ClaimOutcome = "claimed" | "unknown" | "already_yours" | "taken" | "self" | "giver_inactive" | "already_finals" | "had_gift" | "off";
+export type ClaimOutcome = "claimed" | "unknown" | "already_yours" | "self" | "used_up" | "giver_inactive" | "already_finals" | "tried_before" | "off";
 
 /** What the student sees after trying to claim. */
 export const CLAIM_MESSAGES: Record<ClaimOutcome, string> = {
   claimed: "You're on Finals. Enjoy, and good luck in your exams.",
-  unknown: "This pass link doesn't work. Check you copied all of it.",
-  already_yours: "You've already claimed this pass. You're on Finals.",
-  taken: "Someone has already claimed this pass. Ask your friend for their other one.",
-  self: "This is one of your own passes. Send it to a friend instead.",
-  giver_inactive: "This pass can't be used any more.",
-  already_finals: "You're already on Finals, so keep this pass for someone who isn't.",
-  had_gift: "You've already had a gift pass. Each student can get one.",
-  off: "Gift passes are closed for now.",
+  unknown: "This link doesn't work. Check you copied all of it.",
+  already_yours: "You've already claimed this. You're on Finals.",
+  self: "This is your own link. Send it to a friend instead.",
+  used_up: "This link has already been used by 2 friends.",
+  giver_inactive: "This link can't be used any more.",
+  already_finals: "You're already on Finals, so leave this for a friend who isn't.",
+  tried_before: "This gift is for students who haven't had Finals before.",
+  off: "Gift links are closed for now.",
 };
 
 const CODE = /^[A-Za-z0-9]{6,16}$/;
-export const cleanPassCode = (raw: unknown): string | null => (typeof raw === "string" && CODE.test(raw.trim()) ? raw.trim().toUpperCase() : null);
-export const passLink = (code: string) => `${SITE}/g/${code}`;
+export const cleanGiftCode = (raw: unknown): string | null => (typeof raw === "string" && CODE.test(raw.trim()) ? raw.trim().toUpperCase() : null);
+export const giftLink = (code: string) => `${SITE}/g/${code}`;
 
-const until = () => PLAN_END_DATE.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: TIME_ZONE });
+export const giftUntil = () => PLAN_END_DATE.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: TIME_ZONE });
 
-/** The WhatsApp text that goes with a pass. */
-export function passMessage(code: string): string {
-  return `I'm giving you Finals on AskYourSlides, free until ${until()}. It answers from our own PAU lecture slides and past questions. Claim it with your PAU email: ${passLink(code)}`;
+/** The WhatsApp text that goes with the link. */
+export function giftMessage(code: string): string {
+  return `I'm giving you Finals on AskYourSlides, free until ${giftUntil()}. It answers from our own PAU lecture slides and past questions. Claim it with your PAU email: ${giftLink(code)}`;
 }
 
-export interface Pass {
+export interface Gift {
   code: string;
   link: string;
   message: string;
-  slot: number;
-  /** The friend's first name once claimed (null while unused). */
-  claimedBy: string | null;
+  /** Friends it works for in all. */
+  max: number;
+  /** First names of friends who claimed it, oldest first. */
+  friends: string[];
 }
 
 const firstName = (name: string | null | undefined, email: string | null | undefined) => {
@@ -51,50 +53,48 @@ const firstName = (name: string | null | undefined, email: string | null | undef
   return e ? e[0].toUpperCase() + e.slice(1) : "A friend";
 };
 
-/** The student's passes (made the first time), or [] when they haven't paid for Finals. */
-export async function passesFor(db: Db, userId: string): Promise<Pass[]> {
-  if (!GIFTS_ON) return [];
-  const { data, error } = await db.rpc("gift_passes_for", { p_user_id: userId, p_count: GIFT_PASSES });
-  if (error) return []; // before the migration is pushed
-  const rows = (data ?? []) as { code: string; slot: number; claimed_by: string | null }[];
-  const ids = rows.map((r) => r.claimed_by).filter((x): x is string => !!x);
+/** The student's gift link (made the first time), or null when they haven't paid for Finals. */
+export async function giftFor(db: Db, userId: string): Promise<Gift | null> {
+  if (!GIFTS_ON) return null;
+  const { data: code, error } = await db.rpc("gift_link_for", { p_user_id: userId });
+  if (error || typeof code !== "string") return null; // not paid, or before the migration is pushed
+  const { data: link } = await db.from("gift_links").select("id").eq("code", code).maybeSingle();
+  const claims = link
+    ? (((await db.from("gift_claims").select("user_id, claimed_at").eq("link_id", (link as { id: string }).id).order("claimed_at", { ascending: true })).data ?? []) as { user_id: string }[])
+    : [];
   const names = new Map<string, string>();
-  if (ids.length) {
-    const { data: ps } = await db.from("profiles").select("id, display_name, email").in("id", ids);
+  if (claims.length) {
+    const { data: ps } = await db.from("profiles").select("id, display_name, email").in("id", claims.map((c) => c.user_id));
     for (const p of (ps ?? []) as { id: string; display_name: string | null; email: string | null }[]) names.set(p.id, firstName(p.display_name, p.email));
   }
-  return rows.map((r) => ({
-    code: r.code,
-    link: passLink(r.code),
-    message: passMessage(r.code),
-    slot: r.slot,
-    claimedBy: r.claimed_by ? (names.get(r.claimed_by) ?? "A friend") : null,
-  }));
+  return { code, link: giftLink(code), message: giftMessage(code), max: GIFT_PASSES, friends: claims.map((c) => names.get(c.user_id) ?? "A friend") };
 }
 
-export interface PassInfo {
-  /** The giver's first name, for "Amaka gave you Finals". */
+export interface GiftInfo {
+  /** The giver's first name, for "A gift from Amaka". */
   giver: string;
-  claimed: boolean;
-  /** The giver's plan has ended (the pass can't be used). */
+  /** Claims left on the link. */
+  left: number;
+  /** The giver's plan has ended (the link can't be used). */
   inactive: boolean;
 }
 
-/** What the gift page shows about a pass, or null when there's no such pass. */
-export async function passInfo(db: Db, code: string): Promise<PassInfo | null> {
-  const { data } = await db.from("gift_passes").select("giver_id, claimed_by").eq("code", code).maybeSingle();
-  const row = data as { giver_id: string; claimed_by: string | null } | null;
+/** What the gift page shows about a link, or null when there's no such link. */
+export async function giftInfo(db: Db, code: string): Promise<GiftInfo | null> {
+  const { data } = await db.from("gift_links").select("id, giver_id").eq("code", code).maybeSingle();
+  const row = data as { id: string; giver_id: string } | null;
   if (!row) return null;
-  const [{ data: giver }, { data: paid }] = await Promise.all([
+  const [{ data: giver }, { data: paid }, { count }] = await Promise.all([
     db.from("profiles").select("display_name, email").eq("id", row.giver_id).maybeSingle(),
     db.rpc("has_paid_finals", { p_user_id: row.giver_id }),
+    db.from("gift_claims").select("id", { count: "exact", head: true }).eq("link_id", row.id),
   ]);
   const g = giver as { display_name: string | null; email: string | null } | null;
-  return { giver: firstName(g?.display_name, g?.email), claimed: !!row.claimed_by, inactive: paid !== true };
+  return { giver: firstName(g?.display_name, g?.email), left: Math.max(0, GIFT_PASSES - (count ?? 0)), inactive: paid !== true };
 }
 
-export async function claimPass(db: Db, code: string, userId: string, now = new Date()): Promise<ClaimOutcome> {
+export async function claimGift(db: Db, code: string, userId: string, now = new Date()): Promise<ClaimOutcome> {
   if (!GIFTS_ON) return "off";
   if (now >= PLAN_END_DATE) return "giver_inactive";
-  return must(await db.rpc("claim_gift_pass", { p_code: code, p_user_id: userId, p_ends_at: PLAN_END_DATE.toISOString() })) as ClaimOutcome;
+  return must(await db.rpc("claim_gift_link", { p_code: code, p_user_id: userId, p_ends_at: PLAN_END_DATE.toISOString(), p_max: GIFT_PASSES })) as ClaimOutcome;
 }

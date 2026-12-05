@@ -6,18 +6,18 @@ import { ClaimGift } from "@/components/plans/claim-gift";
 import { PAST_QUESTIONS_LIVE } from "@/lib/past/feature";
 import { FINALS_DAILY, GIFTS_ON, PLAN_END_DATE, TIME_ZONE } from "@/lib/plans/config";
 import { planState } from "@/lib/plans/entitlement";
-import { cleanPassCode, passInfo } from "@/lib/plans/gifts";
+import { cleanGiftCode, giftInfo } from "@/lib/plans/gifts";
 import { adminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-// askyourslides.com/g/<code>: a gift pass from a student who paid for Finals (owner, 5 Dec 2026). Open to
+// askyourslides.com/g/<code>: a gift link from a student who paid for Finals (owner, 5 Dec 2026). Open to
 // anyone with the link (kept out of search engines). Signed out: sign up or sign in, then come back here
 // to claim. Signed in: one button. The claim itself is decided by the database (/api/gift/claim).
 
 type Props = { params: Promise<{ code: string }> };
 
 export const metadata: Metadata = {
-  title: "A Finals pass for you · AskYourSlides",
+  title: "Finals, free for you · AskYourSlides",
   description: "A friend gave you Finals on AskYourSlides: answers from your own PAU lecture slides and past questions.",
   robots: { index: false, follow: false },
   openGraph: { title: "A friend gave you Finals on AskYourSlides", description: "Answers from your own PAU lecture slides and past questions. Claim it with your PAU email.", siteName: "AskYourSlides" },
@@ -32,9 +32,9 @@ export default function GiftPage(props: Props) {
 }
 
 async function Loaded({ params }: Props) {
-  const code = cleanPassCode((await params).code);
+  const code = cleanGiftCode((await params).code);
   const db = adminClient();
-  const info = code && GIFTS_ON ? await passInfo(db, code).catch(() => null) : null;
+  const info = code && GIFTS_ON ? await giftInfo(db, code).catch(() => null) : null;
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   const now = new Date();
@@ -50,13 +50,13 @@ async function Loaded({ params }: Props) {
     "Quiz mode and unlimited summaries",
   ].filter(Boolean) as string[];
 
-  // Why this pass can't be claimed (null: it can).
+  // Why this link can't be claimed (null: it can).
   const blocked = !info
-    ? "This pass link doesn't work. Check you copied all of it."
-    : info.claimed
-      ? "This pass has already been claimed."
+    ? "This link doesn't work. Check you copied all of it."
+    : info.left <= 0
+      ? `${info.giver}'s link has already been used by 2 friends.`
       : info.inactive || ended
-        ? "This pass can't be used any more."
+        ? "This link can't be used any more."
         : null;
 
   return (
@@ -70,9 +70,9 @@ async function Loaded({ params }: Props) {
         <section className="overflow-hidden rounded-[28px] bg-brand text-brand-ink">
           {/* The ticket top: who it's from, with a perforated edge. */}
           <div className="relative px-7 pb-7 pt-8 sm:px-9">
-            <p className="text-[12.5px] font-semibold uppercase tracking-wide opacity-75">{info ? `A gift from ${info.giver}` : "Gift pass"}</p>
+            <p className="text-[12.5px] font-semibold uppercase tracking-wide opacity-75">{info ? `A gift from ${info.giver}` : "A gift for you"}</p>
             <h1 className="mt-3 font-heading text-[34px] leading-[1.1] sm:text-[40px]">You&apos;ve been given Finals, free.</h1>
-            <p className="mt-3 text-[15px] leading-relaxed opacity-85">Until {until}, for your exams. Nothing to pay.</p>
+            <p className="mt-3 text-[15px] leading-relaxed opacity-85">Free until {until}, for your exams. Nothing to pay.</p>
           </div>
           <div className="relative border-t border-dashed border-white/25">
             <span aria-hidden className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-page" />
@@ -99,7 +99,7 @@ async function Loaded({ params }: Props) {
                 </>
               ) : onFinals ? (
                 <>
-                  <p className="text-[15px]">You&apos;re already on Finals, so keep this pass for a friend who isn&apos;t.</p>
+                  <p className="text-[15px]">You&apos;re already on Finals, so leave this for a friend who isn&apos;t.</p>
                   <Link href="/dashboard" className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-aqua text-[15.5px] font-semibold text-brand ring-1 ring-aqua-ring transition hover:bg-aqua-hover">
                     Go to my courses
                   </Link>
@@ -122,7 +122,7 @@ async function Loaded({ params }: Props) {
             </div>
           </div>
         </section>
-        <p className="mt-5 text-center text-[12.5px] text-muted">One pass per student. For PAU students who aren&apos;t on Finals yet.</p>
+        <p className="mt-5 text-center text-[12.5px] text-muted">For PAU students who haven&apos;t had Finals before. One gift per student.</p>
       </main>
     </div>
   );
