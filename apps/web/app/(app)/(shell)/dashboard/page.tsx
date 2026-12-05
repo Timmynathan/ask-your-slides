@@ -11,6 +11,7 @@ import { countMain, courseName, LIMITED_MAIN_MATERIALS, shownCode } from "@/lib/
 import { courseHref } from "@/lib/study/course-link";
 import { planState } from "@/lib/plans/entitlement";
 import { giftFor, giftUntil } from "@/lib/plans/gifts";
+import { GiftPopup } from "@/components/plans/gift-popup";
 import { FinalsWelcome } from "@/components/plans/finals-welcome";
 import { EXAMS_START, FINALS_DAILY, FREE_PAST_PROGRAMMES, GIFTS_ON } from "@/lib/plans/config";
 import { finalsPrice, lagosDay, limitsFor } from "@/lib/plans/limits";
@@ -126,7 +127,6 @@ async function Loaded() {
 
   // The gift link for students who paid (owner, 5 Dec 2026): made the first time, then counted.
   const gift = GIFTS_ON && state.source === "manual" ? await giftFor(db, user.id).catch(() => null) : null;
-  const gifts = gift ? { left: Math.max(0, gift.max - gift.friends.length), total: gift.max, until: giftUntil() } : null;
 
   return (
     <>
@@ -140,10 +140,11 @@ async function Loaded() {
         courses={list}
         partner={profile.study_partner}
         onFinals={state.plan !== "free"}
-        gifts={gifts}
         user={{ id: user.id, email: user.email ?? "", displayName: profile.display_name ?? null }}
       />
       {state.welcome && <FinalsWelcome id={state.welcome.id} endsAt={state.welcome.endsAt} daily={FINALS_DAILY} trial={state.welcome.trial} />}
+      {/* The gift link pop-up (owner, 5 Dec 2026), never on the same visit as the Finals welcome. */}
+      {gift && !state.welcome && <GiftPopup code={gift.code} link={gift.link} message={gift.message} left={Math.max(0, gift.max - gift.friends.length)} total={gift.max} until={giftUntil()} />}
     </>
   );
 }
