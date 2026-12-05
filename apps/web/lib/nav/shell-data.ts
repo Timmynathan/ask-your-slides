@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ShellChat, ShellCourse } from "@/components/nav/app-shell";
 import { programmeChoices, sidebarTitle } from "@/lib/programmes";
 import { myCourses } from "@/lib/study/my-courses";
+import { GIFTS_ON } from "@/lib/plans/config";
+import { adminClient } from "@/lib/supabase/admin";
 
 // What the sidebar needs on pages that aren't the dashboard (Plans and pricing, Settings, Your profile:
 // owner, 21 Nov 2026): the programme title, the student's courses (for Upload) and their latest chats.
@@ -13,6 +15,8 @@ export interface ShellData {
   courses: ShellCourse[];
   recent: ShellChat[];
   user: { email: string; displayName: string | null };
+  /** Paid for Finals, so has a gift link: "Invite friends" shows in the menu (owner, 5 Dec 2026). */
+  canGift: boolean;
 }
 
 const RECENT_MAX = 60;
@@ -20,10 +24,11 @@ const withChat = (href: string, id: string) => `${href}${href.includes("?") ? "&
 
 export async function shellData(supabase: SupabaseClient, user: { id: string; email?: string | null }): Promise<ShellData> {
   const { data: profile } = await supabase.from("profiles").select("display_name, programme, level").eq("id", user.id).single();
-  const [courses, choices, { data: chats }] = await Promise.all([
+  const [courses, choices, { data: chats }, paid] = await Promise.all([
     myCourses(supabase, profile?.level ?? null),
     programmeChoices(supabase),
     supabase.from("conversations").select("id, title, course_id, updated_at").order("updated_at", { ascending: false }).limit(RECENT_MAX),
+    GIFTS_ON ? adminClient().rpc("has_paid_finals", { p_user_id: user.id }).then((r) => r.data === true, () => false) : Promise.resolve(false),
   ]);
   const byId = new Map(courses.map((c) => [c.id, c]));
   return {
@@ -36,5 +41,6 @@ export async function shellData(supabase: SupabaseClient, user: { id: string; em
         return { id: ch.id, title: ch.title || "New chat", href: withChat(c.href, ch.id), course: c.shownCode ?? c.title, at: ch.updated_at };
       }),
     user: { email: user.email ?? "", displayName: profile?.display_name ?? null },
+    canGift: paid,
   };
 }
