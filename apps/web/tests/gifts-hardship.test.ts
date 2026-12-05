@@ -186,3 +186,16 @@ describe("POST /api/admin/hardship", () => {
     expect(rpcCalls[0].args).toEqual({ p_id: id, p_note: "Sorry, places went quickly.", p_admin: "owner@askyourslides.com" });
   });
 });
+
+describe("giftPopupDue", () => {
+  it("shows at once for students who paid before the feature, after 3 days for new payers", async () => {
+    const { giftPopupDue } = await import("@/lib/plans/gifts");
+    const now = new Date("2026-12-08T12:00:00+01:00");
+    expect(giftPopupDue(new Date("2026-11-28T10:00:00+01:00"), now)).toBe(true);
+    expect(giftPopupDue(new Date("2026-12-05T22:00:00+01:00"), now)).toBe(true);
+    expect(giftPopupDue(new Date("2026-12-06T09:00:00+01:00"), now)).toBe(false);
+    expect(giftPopupDue(new Date("2026-12-05T11:00:00+01:00"), new Date("2026-12-05T11:01:00+01:00"))).toBe(true);
+    expect(giftPopupDue(new Date("2026-12-06T09:00:00+01:00"), new Date("2026-12-09T09:00:00+01:00"))).toBe(true);
+    expect(giftPopupDue(null, now)).toBe(false);
+  });
+});

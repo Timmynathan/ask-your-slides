@@ -6,7 +6,7 @@ import "server-only";
 import type { adminClient } from "@/lib/supabase/admin";
 import { must } from "@/lib/supabase/admin";
 import { SITE } from "@/lib/invites";
-import { GIFT_PASSES, GIFTS_ON, PLAN_END_DATE, TIME_ZONE } from "./config";
+import { GIFT_PASSES, GIFT_POPUP_AFTER_DAYS, GIFT_POPUP_NEW_FROM, GIFTS_ON, PLAN_END_DATE, TIME_ZONE } from "./config";
 
 type Db = ReturnType<typeof adminClient>;
 
@@ -97,4 +97,12 @@ export async function claimGift(db: Db, code: string, userId: string, now = new 
   if (!GIFTS_ON) return "off";
   if (now >= PLAN_END_DATE) return "giver_inactive";
   return must(await db.rpc("claim_gift_link", { p_code: code, p_user_id: userId, p_ends_at: PLAN_END_DATE.toISOString(), p_max: GIFT_PASSES })) as ClaimOutcome;
+}
+
+/** Whether the gift pop-up may show yet: at once for students who paid before GIFT_POPUP_NEW_FROM, else
+ *  only after GIFT_POPUP_AFTER_DAYS days on Finals (owner, 5 Dec 2026). */
+export function giftPopupDue(since: Date | null | undefined, now = new Date()): boolean {
+  if (!since) return false;
+  if (since < GIFT_POPUP_NEW_FROM) return true;
+  return now.getTime() - since.getTime() >= GIFT_POPUP_AFTER_DAYS * 86_400_000;
 }

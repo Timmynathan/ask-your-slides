@@ -4,7 +4,7 @@
 // opens the course's study workspace. Tabs (all / recently studied), search, sort, and a grid/list
 // toggle (remembered per browser). The course list is data: new courses and departments just appear.
 import Link from "next/link";
-import { Crown, Flame } from "lucide-react";
+import { Crown, Flame, Gift } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Logo, LogoMark } from "@/components/brand/logo";
@@ -76,9 +76,11 @@ interface Props {
   price: number | null;
   /** Past questions are free in the student's programme. */
   freePast: boolean;
+  /** Paid for Finals, so has a gift link: an "Invite friends" button in the top bar (owner, 5 Dec 2026). */
+  canGift?: boolean;
 }
 
-export function Dashboard({ courses, user, partner: initialPartner, onFinals, lastStudied, recentLectures, streak, examsInDays, price, freePast }: Props) {
+export function Dashboard({ courses, user, partner: initialPartner, onFinals, lastStudied, recentLectures, streak, examsInDays, price, freePast, canGift = false }: Props) {
   const [partner, setPartner] = useState<PartnerId>(initialPartner);
   const [pickingPartner, setPickingPartner] = useState(false);
   const [tab, setTab] = useState<Tab>("all");
@@ -121,6 +123,19 @@ export function Dashboard({ courses, user, partner: initialPartner, onFinals, la
 
         <div className="ml-auto flex items-center gap-1 sm:gap-3">
           <ThemeButton account={user.id} />
+          {/* Invite friends for students who paid (owner, 5 Dec 2026): their gift link is on /invite.
+              The gift design's lavender; just the icon on phones. */}
+          {canGift && (
+            <Link
+              href="/invite"
+              title="Give 2 friends Finals for free"
+              aria-label="Invite friends"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#a9a4ff] px-3 text-[14px] font-semibold text-[#16124d] transition hover:bg-[#bcb8ff] active:scale-95 sm:px-3.5"
+            >
+              <Gift size={17} absoluteStrokeWidth strokeWidth={1.7} aria-hidden />
+              <span className="hidden sm:inline">Invite friends</span>
+            </Link>
+          )}
           {/* The study streak beside Upgrade (owner, 25 Nov 2026); opens the leaderboard. Just the number on phones. */}
           <Link
             href="/leaderboard"

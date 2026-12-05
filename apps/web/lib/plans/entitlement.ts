@@ -18,6 +18,8 @@ export interface PlanState {
   welcome: { id: string; endsAt: string; trial: boolean } | null;
   /** How the current Finals plan came: manual (paid), comp, promo, gift or hardship. Null on Free. */
   source?: string | null;
+  /** When the current Finals plan was switched on (null on Free). */
+  since?: Date | null;
 }
 
 const WELCOME_DAYS = 14;
@@ -57,6 +59,7 @@ export async function planState(db: Db, userId: string, now: Date): Promise<Plan
     createdAt,
     welcome: fresh ? { id: active.id!, endsAt: active.ends_at, trial: active.source === "promo" } : null,
     source: active.source ?? null,
+    since: new Date(active.created_at ?? active.starts_at),
   };
 }
 

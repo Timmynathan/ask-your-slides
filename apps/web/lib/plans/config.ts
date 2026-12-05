@@ -67,6 +67,10 @@ export const GIFTS_ON = true;
 /** Friends one gift link works for. Each student who paid for Finals has one link; a friend who has never
  *  had Finals gets it until PLAN_END_DATE. Free, promo, gifted and hardship students get no link. */
 export const GIFT_PASSES = 2;
+/** A student who has just paid sees the gift pop-up only after using Finals for this many days (owner,
+ *  5 Dec 2026: "not right after paying"). Everyone who paid before GIFT_POPUP_NEW_FROM sees it at once. */
+export const GIFT_POPUP_AFTER_DAYS = 3;
+export const GIFT_POPUP_NEW_FROM = new Date("2026-12-06T00:00:00+01:00");
 /** "Can't afford Finals?" places the owner can approve in all (owner, 5 Dec 2026: 20). */
 export const HARDSHIP_PLACES = 20;
 
