@@ -76,11 +76,12 @@ interface Props {
   price: number | null;
   /** Past questions are free in the student's programme. */
   freePast: boolean;
-  /** Paid for Finals, so has a gift link: an "Invite friends" button in the top bar (owner, 5 Dec 2026). */
-  canGift?: boolean;
+  /** An "Invite friends" button in the top bar (owner, 5 Dec 2026): students who paid (gift link) and Free
+   *  students with Invite 5, get Finals; /invite shows each their own version. */
+  canInvite?: boolean;
 }
 
-export function Dashboard({ courses, user, partner: initialPartner, onFinals, lastStudied, recentLectures, streak, examsInDays, price, freePast, canGift = false }: Props) {
+export function Dashboard({ courses, user, partner: initialPartner, onFinals, lastStudied, recentLectures, streak, examsInDays, price, freePast, canInvite = false }: Props) {
   const [partner, setPartner] = useState<PartnerId>(initialPartner);
   const [pickingPartner, setPickingPartner] = useState(false);
   const [tab, setTab] = useState<Tab>("all");
@@ -123,12 +124,12 @@ export function Dashboard({ courses, user, partner: initialPartner, onFinals, la
 
         <div className="ml-auto flex items-center gap-1 sm:gap-3">
           <ThemeButton account={user.id} />
-          {/* Invite friends for students who paid (owner, 5 Dec 2026): their gift link is on /invite.
-              The gift design's lavender; just the icon on phones. */}
-          {canGift && (
+          {/* Invite friends (owner, 5 Dec 2026): the gift link for students who paid, Invite 5 for Free
+              students, both on /invite. The gift design's lavender; just the icon on phones. */}
+          {canInvite && (
             <Link
               href="/invite"
-              title="Give 2 friends Finals for free"
+              title={onFinals ? "Give 2 friends Finals for free" : "Invite 5 friends and get Finals free"}
               aria-label="Invite friends"
               className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#a9a4ff] px-3 text-[14px] font-semibold text-[#16124d] transition hover:bg-[#bcb8ff] active:scale-95 sm:px-3.5"
             >

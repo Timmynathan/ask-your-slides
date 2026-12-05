@@ -143,7 +143,7 @@ async function Loaded() {
         courses={list}
         partner={profile.study_partner}
         onFinals={state.plan !== "free"}
-        canGift={!!gift}
+        canInvite={!!gift || !!referral}
         user={{ id: user.id, email: user.email ?? "", displayName: profile.display_name ?? null }}
       />
       {state.welcome && <FinalsWelcome id={state.welcome.id} endsAt={state.welcome.endsAt} daily={FINALS_DAILY} trial={state.welcome.trial} />}
