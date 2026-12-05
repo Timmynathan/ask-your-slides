@@ -93,19 +93,17 @@ function InviteCard({ stats, canShare, banner }: { stats: InviteStats; canShare:
             )}
           </div>
         </div>
-        <dl className="mx-auto mt-7 grid max-w-md grid-cols-2 gap-3">
-          <div className="flex flex-col-reverse rounded-2xl bg-white/[0.06] px-4 py-4">
-            <dt className="mt-1.5 whitespace-nowrap text-[13px] text-white/65">Friends joined</dt>
-            <dd className="text-[30px] font-extrabold tabular-nums leading-none">{stats.joined}</dd>
-          </div>
-          <div className="flex flex-col-reverse rounded-2xl bg-white/[0.06] px-4 py-4">
-            <dt className="mt-1.5 whitespace-nowrap text-[13px] text-white/65">On Finals</dt>
-            <dd className="text-[30px] font-extrabold tabular-nums leading-none">{stats.paid}</dd>
-          </div>
-        </dl>
-        <p className="mx-auto mt-4 max-w-md text-[12.5px] text-white/50">
-          A friend counts once they sign up through your link and finish setting up. Friends can also type your code on the payment page.
-        </p>
+        {/* Friends who joined (owner, 5 Dec 2026: the "on Finals" count was dropped). Students with a gift
+            link see their 0/2 on the gift card instead. */}
+        {banner && (
+          <>
+            <div className="mx-auto mt-7 max-w-md rounded-2xl bg-white/[0.06] px-4 py-4">
+              <p className="text-[30px] font-extrabold tabular-nums leading-none">{stats.joined}</p>
+              <p className="mt-1.5 text-[13px] text-white/65">{stats.joined === 1 ? "Friend joined" : "Friends joined"}</p>
+            </div>
+            <p className="mx-auto mt-4 max-w-md text-[12.5px] text-white/50">A friend counts once they sign up through your link and finish setting up.</p>
+          </>
+        )}
       </div>
       <GiftStrip />
     </section>
@@ -152,20 +150,32 @@ function GiftPanel({ gift, until }: { gift: GiftLink; until: string }) {
             </a>
           </div>
         )}
-        {gift.friends.length > 0 && (
-          <ul className="mx-auto mt-4 max-w-md space-y-2">
-            {gift.friends.map((name, i) => (
-              <li key={i} className="flex items-center justify-center gap-2.5 rounded-full bg-white/[0.06] px-4 py-2.5 text-[14.5px]">
-                <Check size={17} strokeWidth={1.8} className="shrink-0 text-[#a9a4ff]" aria-hidden />
-                <span>
-                  <span className="font-semibold">{name}</span> is on Finals
-                </span>
-              </li>
+        {/* Friends joined, out of the link's 2 places (owner, 5 Dec 2026). */}
+        <div className="mx-auto mt-6 max-w-md rounded-2xl bg-white/[0.06] px-5 py-4">
+          <div className="flex items-baseline justify-between">
+            <span className="text-[13px] text-white/65">Friends joined</span>
+            <span className="text-[22px] font-extrabold tabular-nums">
+              {gift.friends.length}/{gift.max}
+            </span>
+          </div>
+          <div className="mt-3 flex gap-1.5" aria-hidden>
+            {Array.from({ length: gift.max }, (_, i) => (
+              <span key={i} className={`h-1.5 flex-1 rounded-full ${i < gift.friends.length ? "bg-[#a9a4ff]" : "bg-white/15"}`} />
             ))}
-          </ul>
-        )}
+          </div>
+          {gift.friends.length > 0 && (
+            <ul className="mt-3 flex flex-wrap justify-center gap-2">
+              {gift.friends.map((name, i) => (
+                <li key={i} className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1 text-[13.5px]">
+                  <Check size={15} strokeWidth={1.9} className="text-[#a9a4ff]" aria-hidden />
+                  <span className="font-semibold">{name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <p className="mx-auto mt-5 max-w-md text-[12.5px] text-white/55" aria-live="polite">
-          {copied ? "Copied." : left === 0 ? "Both friends are on Finals. Thank you for sharing." : `Works for ${left} ${left === gift.max ? "" : "more "}${left === 1 ? "friend" : "friends"}: the first to open it and sign in get Finals.`}
+          {copied ? "Copied." : left === 0 ? "Both places are used. Thank you for sharing." : left === 1 ? "The first friend to open it and sign in gets Finals." : `The first ${left} friends to open it and sign in get Finals.`}
         </p>
       </div>
       <GiftStrip />
