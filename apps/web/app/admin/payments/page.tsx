@@ -7,7 +7,9 @@ import { PaymentRequests } from "@/components/admin/payment-requests";
 import { DashboardLink, LiveRefresh } from "@/components/admin/live-refresh";
 import { isAdminEmail } from "@/lib/admin";
 import { requireUser } from "@/lib/auth/session";
-import { PLAN_END_DATE } from "@/lib/plans/config";
+import { HARDSHIP_PLACES, PLAN_END_DATE } from "@/lib/plans/config";
+import { listHardship } from "@/lib/plans/hardship";
+import { HardshipRequests } from "@/components/admin/hardship-requests";
 import { listRequests } from "@/lib/plans/payment-admin";
 import { adminClient } from "@/lib/supabase/admin";
 
@@ -19,7 +21,8 @@ export const metadata: Metadata = { title: "Payments · Admin · Ask Your Slides
 async function Loaded() {
   const { user } = await requireUser();
   if (!isAdminEmail(user.email)) notFound();
-  const { pending, recent } = await listRequests(adminClient());
+  const db = adminClient();
+  const [{ pending, recent }, hardship] = await Promise.all([listRequests(db), listHardship(db)]);
   return (
     <div className="min-h-dvh bg-page text-ink">
       <header className="border-b border-line">
@@ -41,6 +44,7 @@ async function Loaded() {
           {PLAN_END_DATE.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Africa/Lagos" })} ; the student sees a pop-up next time they open the app.
         </p>
         <PaymentRequests pending={pending} recent={recent} />
+        <HardshipRequests pending={hardship.pending} recent={hardship.recent} taken={hardship.taken} places={HARDSHIP_PLACES} />
         <LiveRefresh />
       </main>
     </div>

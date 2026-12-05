@@ -7,7 +7,9 @@ import { FinalsWatcher } from "@/components/plans/finals-watcher";
 import { PayForm } from "@/components/plans/pay-form";
 import { ThemeSync } from "@/components/ui/theme-sync";
 import { requireUser } from "@/lib/auth/session";
-import { PLAN_END_DATE, TIME_ZONE } from "@/lib/plans/config";
+import { HARDSHIP_PLACES, PLAN_END_DATE, TIME_ZONE } from "@/lib/plans/config";
+import { ownRequest, placesTaken } from "@/lib/plans/hardship";
+import { HardshipForm } from "@/components/plans/hardship-form";
 import { planState } from "@/lib/plans/entitlement";
 import { latestRequest, paymentDetails, referenceFor, whatsappText, whatsappUrl } from "@/lib/plans/manual-pay";
 import { planOffer } from "@/lib/plans/offer";
@@ -46,9 +48,10 @@ async function Loaded() {
   } else if (!details) {
     body = <Notice title="Payments open soon.">Finals goes on sale shortly. Keep studying free in the meantime.</Notice>;
   } else {
-    const reference = await referenceFor(db, user.id);
+    const [reference, hardship, taken] = await Promise.all([referenceFor(db, user.id), ownRequest(db, user.id), placesTaken(db)]);
     const pending = latest?.status === "pending" ? latest : null;
     body = (
+      <>
       <PayForm
         offer={offer}
         bank={{ bankName: details.bankName, accountNumber: details.accountNumber, accountName: details.accountName }}
@@ -64,6 +67,9 @@ async function Loaded() {
         }
         rejectedNote={latest?.status === "rejected" ? (latest.note ?? "") : null}
       />
+      {/* Can't afford it (owner, 5 Dec 2026): a note for the owner; only an admin approval grants. */}
+      <HardshipForm state={hardship ? { status: hardship.status, note: hardship.note } : null} full={taken >= HARDSHIP_PLACES} />
+      </>
     );
   }
 

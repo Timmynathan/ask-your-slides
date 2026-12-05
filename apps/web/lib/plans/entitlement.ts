@@ -16,6 +16,8 @@ export interface PlanState {
   /** A Finals plan switched on in the last WELCOME_DAYS days: the app shows the "You're on Finals"
    *  pop-up once (per device) for it. Null otherwise. */
   welcome: { id: string; endsAt: string; trial: boolean } | null;
+  /** How the current Finals plan came: manual (paid), comp, promo, gift or hardship. Null on Free. */
+  source?: string | null;
 }
 
 const WELCOME_DAYS = 14;
@@ -49,7 +51,13 @@ export async function planState(db: Db, userId: string, now: Date): Promise<Plan
   const active = activeEntitlement(must(ents) as EntitlementRow[], now);
   if (!active) return { plan: "free", endsAt: null, createdAt, welcome: null };
   const fresh = active.id && active.created_at && now.getTime() - new Date(active.created_at).getTime() < WELCOME_DAYS * 86_400_000;
-  return { plan: active.plan, endsAt: new Date(active.ends_at), createdAt, welcome: fresh ? { id: active.id!, endsAt: active.ends_at, trial: active.source === "promo" } : null };
+  return {
+    plan: active.plan,
+    endsAt: new Date(active.ends_at),
+    createdAt,
+    welcome: fresh ? { id: active.id!, endsAt: active.ends_at, trial: active.source === "promo" } : null,
+    source: active.source ?? null,
+  };
 }
 
 export interface UsageNow {

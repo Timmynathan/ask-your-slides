@@ -15,6 +15,7 @@ import { EXAMS_START, TIME_ZONE } from "@/lib/plans/config";
 
 /** "7 December" (Lagos), from the plans config. */
 const EXAMS_START_LABEL = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: TIME_ZONE }).format(EXAMS_START);
+import { GiftCard } from "@/components/plans/gift-card";
 import { ExamsCard, RecentLectures, StreakCard, UpgradeCard, type RecentLecture } from "./side-cards";
 import { HoverLink } from "@/components/ui/hover-link";
 import { UpgradeButton } from "@/components/plans/upgrade-dialog";
@@ -76,9 +77,11 @@ interface Props {
   price: number | null;
   /** Past questions are free in the student's programme. */
   freePast: boolean;
+  /** Students who paid for Finals: their gift passes (owner, 5 Dec 2026); null for everyone else. */
+  gifts?: { left: number; total: number; until: string } | null;
 }
 
-export function Dashboard({ courses, user, partner: initialPartner, onFinals, lastStudied, recentLectures, streak, examsInDays, price, freePast }: Props) {
+export function Dashboard({ courses, user, partner: initialPartner, onFinals, lastStudied, recentLectures, streak, examsInDays, price, freePast, gifts = null }: Props) {
   const [partner, setPartner] = useState<PartnerId>(initialPartner);
   const [pickingPartner, setPickingPartner] = useState(false);
   const [tab, setTab] = useState<Tab>("all");
@@ -210,6 +213,7 @@ export function Dashboard({ courses, user, partner: initialPartner, onFinals, la
       <aside className="grid content-start gap-4 sm:grid-cols-2 md:grid-cols-1 md:max-lg:gap-3 md:max-lg:[&>*]:p-4" aria-label="Your plan and progress">
         {/* Encouragement for everyone (owner, 22 Nov 2026); the payment option sits below the progress cards. */}
         <EncourageCard name={user.displayName} examsInDays={examsInDays} onFinals={price === null} />
+        {gifts && <GiftCard left={gifts.left} total={gifts.total} until={gifts.until} />}
         <ExamsCard days={examsInDays} startLabel={EXAMS_START_LABEL} />
         <StreakCard days={streak.days} today={streak.today} />
         {price !== null && <UpgradeCard freePast={freePast} />}

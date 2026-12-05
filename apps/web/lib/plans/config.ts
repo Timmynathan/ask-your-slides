@@ -61,6 +61,15 @@ export const PROMO_DAYS = 7;
 /** Most codes generated at once in /admin/promo. */
 export const PROMO_MAX_BATCH = 50;
 
+// ── Gift passes and hardship places (owner, 5 Dec 2026) ─────────
+/** Gift passes are on. Off hides the cards and links, and claims stop. */
+export const GIFTS_ON = true;
+/** Passes each student who paid for Finals can give (a friend gets Finals until PLAN_END_DATE). Free,
+ *  promo, gifted and hardship students get none, so passes don't chain. */
+export const GIFT_PASSES = 2;
+/** "Can't afford Finals?" places the owner can approve in all (owner, 5 Dec 2026: 20). */
+export const HARDSHIP_PLACES = 20;
+
 export type PlanId = "free" | "finals";
 
 export const PLAN_NAMES: Record<PlanId, string> = { free: "Free", finals: "Finals" };

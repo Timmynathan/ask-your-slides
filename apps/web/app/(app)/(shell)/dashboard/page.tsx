@@ -10,8 +10,9 @@ import { isPartnerId } from "@/lib/partners";
 import { countMain, courseName, LIMITED_MAIN_MATERIALS, shownCode } from "@/lib/study/course-code";
 import { courseHref } from "@/lib/study/course-link";
 import { planState } from "@/lib/plans/entitlement";
+import { passesFor } from "@/lib/plans/gifts";
 import { FinalsWelcome } from "@/components/plans/finals-welcome";
-import { EXAMS_START, FINALS_DAILY, FREE_PAST_PROGRAMMES } from "@/lib/plans/config";
+import { EXAMS_START, FINALS_DAILY, FREE_PAST_PROGRAMMES, GIFTS_ON, PLAN_END_DATE } from "@/lib/plans/config";
 import { finalsPrice, lagosDay, limitsFor } from "@/lib/plans/limits";
 import { currentStreak } from "@/lib/study/streak";
 import { adminClient } from "@/lib/supabase/admin";
@@ -123,6 +124,10 @@ async function Loaded() {
   const days = new Set(((asked ?? []) as { day: string }[]).map((r) => r.day));
   const streak = currentStreak(days, now);
 
+  // Gift passes for students who paid (owner, 5 Dec 2026): made the first time, then counted.
+  const passes = GIFTS_ON && state.source === "manual" ? await passesFor(db, user.id).catch(() => []) : [];
+  const gifts = passes.length ? { left: passes.filter((p) => !p.claimedBy).length, total: passes.length, until: PLAN_END_DATE.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Africa/Lagos" }) } : null;
+
   return (
     <>
       <Dashboard
@@ -135,6 +140,7 @@ async function Loaded() {
         courses={list}
         partner={profile.study_partner}
         onFinals={state.plan !== "free"}
+        gifts={gifts}
         user={{ id: user.id, email: user.email ?? "", displayName: profile.display_name ?? null }}
       />
       {state.welcome && <FinalsWelcome id={state.welcome.id} endsAt={state.welcome.endsAt} daily={FINALS_DAILY} trial={state.welcome.trial} />}
