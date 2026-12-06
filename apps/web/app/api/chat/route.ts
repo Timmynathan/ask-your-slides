@@ -12,7 +12,10 @@ import { SLIDE_KEY_RE } from "@/lib/study/course-code";
 import { admitChatTurn, LIMIT_MESSAGES } from "@/lib/plans/gate";
 import { firstName, nameFromEmail } from "@/lib/agent/student-name";
 
-// A whole deck explained slide by slide takes Haiku about 3 minutes (lib/agent/run.ts).
+// A safety ceiling, not a typical wait: Vercel stops a request that runs past it. Real times (traces, 21 Nov–5 Dec
+// 2026): first words ~4 s; normal answers ~7 s, summaries ~33 s, a whole deck slide by slide ~1 min (slowest 89 s;
+// decks stop at 40 slides with "keep going"). A 32,000-token answer (MAX_OUTPUT_TOKENS_WALKTHROUGH in
+// lib/agent/run.ts) could take ~3 min, so the ceiling stays at 5 min.
 export const maxDuration = 300;
 
 /** Photos per question, and the largest one accepted (base64 characters, ~2 MB of image). */
