@@ -21,7 +21,7 @@ export function InviteView({ gift = null, referral = null, until }: { gift?: Gif
 
 // Invite 5, get Finals (owner, 5 Dec 2026): the Free student's invite link, a 0/5 tracker of friends who
 // joined, and "Claim your Finals" once there are enough.
-function ReferralPanel({ referral, until }: { referral: Referral; until: string }) {
+export function ReferralPanel({ referral, until }: { referral: Referral; until: string }) {
   const router = useRouter();
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -126,7 +126,7 @@ function Tracker({ joined, goal, friends }: { joined: number; goal: number; frie
 // The gift link (owner, 5 Dec 2026, after Spotify's "Give Premium to a friend" email): a gradient banner,
 // a dark body with a bold centred headline, the student's one special link (copy or send on WhatsApp),
 // the friends who claimed it, and a thin gradient strip at the bottom.
-function GiftPanel({ gift, until }: { gift: GiftLink; until: string }) {
+export function GiftPanel({ gift, until }: { gift: GiftLink; until: string }) {
   const [copied, setCopied] = useState(false);
   const left = Math.max(0, gift.max - gift.friends.length);
   async function copy() {

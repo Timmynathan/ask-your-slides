@@ -7,9 +7,9 @@
 // the invite page offered after a 9 or 10. When it shows is decided by
 // lib/ui/use-nps-ask.ts. Scores land in nps_responses (the weekly email reports them).
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { X } from "lucide-react";
 import { NPS_QUESTION, NPS_TAGS, npsBand } from "@/lib/feedback/nps-tags";
+import { InviteDialog } from "@/components/account/invite-dialog";
 
 const SCORES = Array.from({ length: 11 }, (_, i) => i);
 
@@ -20,6 +20,8 @@ export function NpsCard({ onClose }: { onClose(answered: boolean): void }) {
   const [tags, setTags] = useState<string[]>([]);
   const [canInvite, setCanInvite] = useState(false);
   const [done, setDone] = useState(false);
+  // The invite panel opens over the chat, not on another page (owner, 7 Dec 2026).
+  const [inviting, setInviting] = useState(false);
   const band = score === null ? null : npsBand(score);
   const invite = done && band === "high" && canInvite;
   const cardRef = useRef<HTMLDivElement>(null);
@@ -56,6 +58,7 @@ export function NpsCard({ onClose }: { onClose(answered: boolean): void }) {
     setDone(true);
   };
 
+  if (inviting) return <InviteDialog onClose={() => onClose(true)} />;
   return (
     <div className="fixed inset-0 z-[80] grid place-items-center bg-black/25 px-4" role="dialog" aria-modal="true" aria-label="How likely are you to recommend Ask Your Slides?">
       <div ref={cardRef} tabIndex={-1} className="pop-in w-full max-w-[600px] rounded-[28px] bg-card p-6 text-ink shadow-2xl outline-none ring-1 ring-line sm:p-7">
@@ -104,9 +107,9 @@ export function NpsCard({ onClose }: { onClose(answered: boolean): void }) {
               <button type="button" onClick={() => onClose(true)} className="rounded-full px-5 py-2.5 text-[14px] text-muted transition hover:bg-sunken hover:text-ink">
                 Not now
               </button>
-              <Link href="/invite" onClick={() => onClose(true)} className="rounded-full bg-brand px-5 py-2.5 text-[14px] font-medium text-brand-ink transition hover:opacity-90">
+              <button type="button" onClick={() => setInviting(true)} className="rounded-full bg-brand px-5 py-2.5 text-[14px] font-medium text-brand-ink transition hover:opacity-90">
                 Invite friends
-              </Link>
+              </button>
             </div>
           </div>
         )}

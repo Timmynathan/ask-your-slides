@@ -12,6 +12,7 @@
 // edge; far enough closes it. Open/closed and width are remembered in this browser.
 // Phones have no rail: the dashboard's menu button opens a drawer with the same items.
 // Icons: Lucide (owner, 21 Nov 2026: no hand-drawn icons).
+import { InviteDialog } from "@/components/account/invite-dialog";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
@@ -221,6 +222,9 @@ export function AppShell({
   const hasPanel = inCourse && !railOnly;
   const panelTitle = courseMenu?.title ?? openCourse?.title ?? "";
   const [feedback, setFeedback] = useState(false);
+  // While studying, Invite friends opens over the chat instead of leaving it (owner, 7 Dec 2026).
+  const [inviting, setInviting] = useState(false);
+  const studying = pathname.startsWith("/study");
   const [drawer, setDrawer] = useState(false);
   // The chat list beside the rail; while it's open the rail stays narrow (no hover widening behind it).
   const [chatsOpen, setChatsOpen] = useState(false);
@@ -353,7 +357,7 @@ export function AppShell({
             <RecentChats recent={recent} open={chatsOpen} setOpen={setChatsOpen} />
             <div className="mt-auto flex flex-col gap-3">
               {/* Invite friends (owner, 1 Dec 2026), then feedback (20 Nov 2026), just above the account. */}
-              {canInvite && <RailButton label="Invite friends" href="/invite" active={pathname === "/invite"} icon={UserPlus} />}
+              {canInvite && (studying ? <RailButton label="Invite friends" onClick={() => setInviting(true)} icon={UserPlus} /> : <RailButton label="Invite friends" href="/invite" active={pathname === "/invite"} icon={UserPlus} />)}
               <RailButton label="Give us feedback" onClick={() => setFeedback(true)} icon={PencilLine} />
               {/* Just the account icon, no name (owner, 21 Nov 2026). */}
               <span className="grid h-11 w-11 shrink-0 place-items-center">
@@ -447,7 +451,20 @@ export function AppShell({
               </ul>
             )}
             <div className="mt-auto">
-              {canInvite && (
+              {canInvite && studying && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawer(false);
+                    setInviting(true);
+                  }}
+                  className={`mx-2 mt-2 ${rowCls} w-[calc(100%-1rem)]`}
+                >
+                  <UserPlus size={18} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
+                  Invite friends
+                </button>
+              )}
+              {canInvite && !studying && (
                 <Link href="/invite" onClick={() => setDrawer(false)} aria-current={pathname === "/invite" ? "page" : undefined} className={`mx-2 mt-2 ${rowCls} w-[calc(100%-1rem)] ${pathname === "/invite" ? "bg-white/12 text-white" : ""}`}>
                   <UserPlus size={18} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
                   Invite friends
@@ -472,6 +489,7 @@ export function AppShell({
         </div>
       )}
       {feedback && <FeedbackDialog onClose={() => setFeedback(false)} />}
+      {inviting && <InviteDialog onClose={() => setInviting(false)} />}
       {uploading && <UploadDialog courses={courses} defaultCourseId={defaultCourseId ?? openCourse?.id} onClose={() => setUploading(false)} onDone={() => router.refresh()} />}
       <ShellMenu.Provider value={{ open: openDrawer, tip, upload: () => setUploading(true) }}>
         <ShellCourseCtx.Provider value={courseCtx}>
