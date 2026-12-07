@@ -161,6 +161,10 @@ export function AdminDashboard({ initial, tab: initialTab, email, emails }: { in
               Payments
               <Dot n={alerts.pendingPayments} label={`${alerts.pendingPayments} waiting for approval`} />
             </Link>
+            <Link href="/admin/past-shares" className="relative rounded-full px-4 py-2 text-sm text-ink ring-1 ring-line-strong transition hover:bg-sunken">
+              Shared papers
+              <Dot n={alerts.pendingShares} label={`${alerts.pendingShares} shared papers waiting`} />
+            </Link>
             <Link href="/admin/promo" className="hidden rounded-full px-4 py-2 text-sm sm:inline-flex text-ink ring-1 ring-line-strong transition hover:bg-sunken">
               Promo codes
             </Link>

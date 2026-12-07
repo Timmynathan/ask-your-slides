@@ -14,16 +14,23 @@ interface Props {
   active: boolean;
   onOpenPaper(id: string): void;
   onOpenMap(): void;
+  /** Share a past paper (owner, 7 Dec 2026). */
+  onShare?(): void;
 }
 
-export function PastBox({ papers, total, active, onOpenPaper, onOpenMap }: Props) {
+export function PastBox({ papers, total, active, onOpenPaper, onOpenMap, onShare }: Props) {
   if (!papers.length) {
     return (
       <div className="rounded-[22px] border border-white/15 px-4 py-3.5 text-white/70">
         <p className="flex items-center gap-2 text-[14px] font-medium text-white">
           <PaperIcon /> Past questions
         </p>
-        <p className="mt-1 text-[12.5px] leading-snug">No past papers for this course yet. We add them as we get them.</p>
+        <p className="mt-1 text-[12.5px] leading-snug">No past papers for this course yet.</p>
+        {onShare && (
+          <button type="button" onClick={onShare} className="mt-2.5 w-full rounded-full bg-white px-3.5 py-2 text-[13px] font-medium text-[#0e1664] transition hover:bg-white/90 active:scale-[0.98]">
+            Have the original paper? Share it
+          </button>
+        )}
       </div>
     );
   }

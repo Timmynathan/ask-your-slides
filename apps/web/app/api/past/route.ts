@@ -26,19 +26,22 @@ export async function GET(request: Request) {
   // with very few papers are open to everyone (FREE_PAST_PROGRAMMES).
   const db = adminClient();
   const plan = await pastPlan(db, course, (await planState(db, auth.user.id, new Date())).plan);
-  if (plan !== "finals" && FREE_PRACTICE_PER_COURSE === 0) {
+  // Papers this student shared (lib/past/share.ts): always theirs to practise, and on Free the only ones sent.
+  const shared = ((await db.from("past_papers").select("id, status").eq("course_id", course).eq("uploaded_by", auth.user.id).in("status", ["pending", "ok"])).data ?? []) as { id: string; status: string }[];
+  const mineOnly = plan !== "finals" && FREE_PRACTICE_PER_COURSE === 0;
+  if (mineOnly && !shared.length) {
     await logLimitEvent(db, { userId: auth.user.id, feature: "past", plan, courseId: course });
     // 200, not 403: being on Free is a normal state (no console error), and no question is sent.
     return NextResponse.json({ locked: true, code: "past", plan });
   }
+  const sharedIds = shared.map((p) => p.id);
 
   const [papers, questions, attempts] = await Promise.all([
-    supabase.from("past_papers").select("id, session, type, code_on_paper, instructions, duration, total_marks").eq("course_id", course),
-    supabase
-      .from("past_questions")
-      .select("id, paper_id, origin, number, parent_id, section, text, marks, type, options, relevance, repeat_group, sort_order")
-      .eq("course_id", course)
-      .order("sort_order"),
+    (mineOnly ? supabase.from("past_papers").select("id, session, type, code_on_paper, instructions, duration, total_marks, status").in("id", sharedIds) : supabase.from("past_papers").select("id, session, type, code_on_paper, instructions, duration, total_marks, status").eq("course_id", course)),
+    (mineOnly
+      ? supabase.from("past_questions").select("id, paper_id, origin, number, parent_id, section, text, marks, type, options, relevance, repeat_group, sort_order").in("paper_id", sharedIds)
+      : supabase.from("past_questions").select("id, paper_id, origin, number, parent_id, section, text, marks, type, options, relevance, repeat_group, sort_order").eq("course_id", course)
+    ).order("sort_order"),
     supabase.from("practice_attempts").select("question_id, score, max_score, revealed_only, created_at").order("created_at", { ascending: false }).limit(500),
   ]);
   const failed = papers.error ?? questions.error ?? attempts.error;
@@ -62,11 +65,13 @@ export async function GET(request: Request) {
   }
 
   // What this student may practise (PRD F12); enforced again in /api/past/attempt.
-  const access = await pastAccess(db, auth.user.id, course, plan);
+  const access = mineOnly ? { plan: "finals" as const, freeQuestions: [], freeLimit: 0 } : await pastAccess(db, auth.user.id, course, plan);
 
   return NextResponse.json({
     access,
-    papers: papers.data,
+    // "mine": shared by this student; "waiting": still only theirs until the owner approves it.
+    papers: (papers.data ?? []).map(({ status, ...p }) => ({ ...p, mine: sharedIds.includes(p.id), waiting: status === "pending" })),
+    mineOnly,
     questions: (questions.data ?? []).map((q) => ({ ...q, marks: q.marks == null ? null : Number(q.marks) })),
     questionTopics: topics.data,
     attempts: latest,

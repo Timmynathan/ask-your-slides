@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/server";
 import { admitChatTurn, LIMIT_MESSAGES } from "@/lib/plans/gate";
 import { canPractise, pastAccess, pastPlan } from "@/lib/past/access";
 import { groundingOf } from "@/lib/past/map";
+import { answerNow } from "@/lib/past/answer-now";
 import { logLimitEvent, planState } from "@/lib/plans/entitlement";
 
 // POST /api/past/attempt (PRD F10 B)
@@ -80,9 +81,16 @@ export async function POST(request: Request) {
   // Free vs Finals (PRD F12): Free practises its free question(s) per course; everything else is Finals.
   const state = await planState(db, auth.user.id, new Date());
   const access = await pastAccess(db, auth.user.id, q.course_id, await pastPlan(db, q.course_id, state.plan));
-  if (!canPractise(access, q.id)) {
+  // A student's own shared paper (lib/past/share.ts): theirs to practise on any plan (owner, 7 Dec 2026).
+  const ownShare = q.paper_id ? !!(await db.from("past_papers").select("id").eq("id", q.paper_id).eq("uploaded_by", auth.user.id).maybeSingle()).data : false;
+  if (!ownShare && !canPractise(access, q.id)) {
     await logLimitEvent(db, { userId: auth.user.id, plan: state.plan, courseId: q.course_id, feature: "past" });
     return NextResponse.json({ error: LIMIT_MESSAGES.past, code: "past", plan: state.plan }, { status: 403 });
+  }
+  // No answer yet (a shared paper's question): written now, once, and kept for everyone (lib/past/answer-now.ts).
+  if (q.origin === "past_paper" && !q.model_answer && !q.answer_key) {
+    const now = await answerNow(db, q, stems(q, family));
+    if (now) Object.assign(q, now);
   }
   const reveal = {
     grounding: groundingOf(q.relevance),

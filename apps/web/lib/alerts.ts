@@ -10,16 +10,20 @@ import type { adminClient } from "@/lib/supabase/admin";
 //             reason, a thumbs-down with a reason or comment), sent by the hourly job (/api/cron/emails)
 //   failing   at most one an hour, when 5+ chat or upload failures were logged in the last hour
 //   credit    at once, at most every six hours, when Anthropic says the credit balance is too low
+//   paper     at once, one per shared past paper that passed the AI review (PAPER_ALERTS_ON)
 // The API key can't read the credit balance, so "credit" fires on the first failure, not before:
 // auto-reload in the Anthropic console is what keeps the app up.
 
 type Db = ReturnType<typeof adminClient>;
-export type AlertKind = "payment" | "feedback" | "failing" | "credit";
+export type AlertKind = "payment" | "feedback" | "failing" | "credit" | "paper";
 
 export const ALERT_EMAIL = process.env.ALERT_EMAIL || "hello@askyourslides.com";
 /** Off (owner, 3 Dec 2026): alerts share Resend's 100-a-day free limit with the sign-in codes, and students send
  *  payments on WhatsApp anyway. Failures are still logged (app_errors) for the admin page; nothing is emailed. */
 export const ALERT_EMAILS_ON = false;
+/** Shared past papers (owner, 7 Dec 2026: "I would approve it for everyone else to see"): rare, and each waits on
+ *  the owner, so they're emailed even while the other alerts are off. */
+export const PAPER_ALERTS_ON = true;
 /** Failures in an hour that make a "failing" alert. */
 export const FAILURES_AN_HOUR = 5;
 
@@ -28,7 +32,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 /** Sends one alert. With a dedupe key, a second alert with the same key is skipped (and so is the alert
  *  if the log table isn't there yet, so a repeating one can never flood the inbox). */
 export async function sendAlert(db: Db, a: { kind: AlertKind; subject: string; lines: string[]; link?: { label: string; path: string }; dedupeKey?: string }): Promise<boolean> {
-  if (!ALERT_EMAILS_ON) return false;
+  if (!ALERT_EMAILS_ON && !(a.kind === "paper" && PAPER_ALERTS_ON)) return false;
   const subject = `AskYourSlides: ${a.subject}`;
   const { error } = await db.from("admin_alerts").insert({ kind: a.kind, subject: a.subject.slice(0, 300), dedupe_key: a.dedupeKey ?? null });
   if (error && (error.code === "23505" || a.dedupeKey)) return false; // already sent, or no log to dedupe with

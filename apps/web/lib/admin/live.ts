@@ -80,6 +80,7 @@ function writeSeen(iso: string) {
 
 export interface AlertState {
   pendingPayments: number;
+  pendingShares: number;
   /** Feedback newer than the last time the Feedback tab was opened on this device. */
   newFeedback: { general: number; recommend: number; thumbsDown: number; total: number };
   /** Feedback after this time is marked "New" in the lists (set when the Feedback tab clears the dot). */
@@ -119,11 +120,12 @@ export function useAdminAlerts(title: string): AlertState {
   const thumbsDown = after(alerts?.feedback.thumbsDown);
   const total = general + recommend + thumbsDown;
   const pendingPayments = alerts?.pendingPayments ?? 0;
+  const pendingShares = alerts?.pendingShares ?? 0;
 
   useEffect(() => {
-    const count = pendingPayments + total;
+    const count = pendingPayments + pendingShares + total;
     document.title = count ? `(${count}) ${title}` : title;
-  }, [pendingPayments, total, title]);
+  }, [pendingPayments, pendingShares, total, title]);
 
   const markFeedbackSeen = useCallback(() => {
     // The newest feedback time, not the device clock: a clock running fast would hide the next one.
@@ -137,7 +139,7 @@ export function useAdminAlerts(title: string): AlertState {
     setSeen(s);
   }, [alerts, seen, seenMs]);
 
-  return { pendingPayments, newFeedback: { general, recommend, thumbsDown, total }, newSince, markFeedbackSeen };
+  return { pendingPayments, pendingShares, newFeedback: { general, recommend, thumbsDown, total }, newSince, markFeedbackSeen };
 }
 
 /** The small red dot (with a count) beside a button or tab. */

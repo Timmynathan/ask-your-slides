@@ -12,7 +12,8 @@ import { PARTNERS, type PartnerId } from "@/lib/partners";
 import { ChatPanel } from "./chat-panel";
 import { PartnerSwitch } from "./partner-switch";
 import { PAST_QUESTIONS_LIVE } from "@/lib/past/feature";
-import { PastPanel } from "./past-panel";
+import { forgetPast, PastPanel } from "./past-panel";
+import { SharePaperDialog } from "./share-paper";
 import { Sidebar } from "./sidebar";
 import { firstMaterial, topicKind } from "@/lib/study/material-kind";
 import { SlidePreview } from "./slide-preview";
@@ -126,6 +127,15 @@ export function Workspace(data: WorkspaceData) {
     setPast("list");
     closeDrawer();
   }, [closeDrawer]);
+  // Share a past paper (owner, 7 Dec 2026): the window, then the shared paper opens for its sharer.
+  const [sharing, setSharing] = useState(false);
+  const [pastVersion, setPastVersion] = useState(0);
+  const openShared = (paperId: string) => {
+    setSharing(false);
+    forgetPast(courseId);
+    setPastVersion((v) => v + 1);
+    openPast(paperId);
+  };
   // "Is this helping you study?" after the 10th question; "Not now" waits until the next visit.
   const [questions, setQuestions] = useState(data.pulse.questions);
   const [pulseClosed, setPulseClosed] = useState(data.pulse.answered);
@@ -265,6 +275,10 @@ export function Workspace(data: WorkspaceData) {
       past={PAST_QUESTIONS_LIVE ? data.past : null}
       onOpenPast={openPast}
       onAddNotes={addNotes}
+      onSharePaper={() => {
+        closeDrawer();
+        setSharing(true);
+      }}
     />
   );
 
@@ -341,6 +355,8 @@ export function Workspace(data: WorkspaceData) {
                 <PastComingSoon />
               ) : (
                 <PastPanel
+                  key={`past-${pastVersion}`}
+                  onSharePaper={() => setSharing(true)}
                   course={course}
                   topics={topics}
                   topicId={past === "topic" ? topicId : null}
@@ -465,6 +481,7 @@ export function Workspace(data: WorkspaceData) {
           }
         />
       )}
+      {sharing && <SharePaperDialog course={course} onClose={() => setSharing(false)} onOpenPaper={openShared} />}
       {preview && (
         <SlidePreview
           // One viewer per material: flipping pages keeps it mounted, so the current page stays until the next loads.

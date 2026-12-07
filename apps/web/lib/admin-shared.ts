@@ -108,5 +108,7 @@ export type Tab = (typeof TABS)[number]["id"];
 /** GET /api/admin/alerts: the red dots on /admin. Feedback times are from the last 30 days, newest first. */
 export interface AdminAlerts {
   pendingPayments: number;
+  /** Shared past papers waiting for the owner (7 Dec 2026). */
+  pendingShares?: number;
   feedback: { general: string[]; recommend: string[]; thumbsDown: string[] };
 }

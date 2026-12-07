@@ -64,9 +64,15 @@ interface Props {
   /** "Ask about this answer" (owner, 7 Dec 2026: a student didn't understand a model answer): the question and its
    *  answer go into the chat box, ready for the student to say what they don't get. */
   onAskAbout?(text: string): void;
+  /** Share a past paper (owner, 7 Dec 2026). */
+  onSharePaper?(): void;
 }
 
 const cache = new Map<string, Promise<PastData>>();
+/** Drop a course's cached past questions (a newly shared paper must show). */
+export function forgetPast(courseId: string) {
+  cache.delete(courseId);
+}
 function loadPast(courseId: string): Promise<PastData> {
   if (!cache.has(courseId)) {
     const p = fetch(`/api/past?course=${courseId}`).then(async (r) => {
@@ -85,7 +91,7 @@ function loadPast(courseId: string): Promise<PastData> {
   return cache.get(courseId)!;
 }
 
-export function PastPanel({ course, topics, topicId, paperId = null, onBack, onCite, onRemaining, onLimit, partnerName, onAskAbout }: Props) {
+export function PastPanel({ course, topics, topicId, paperId = null, onBack, onCite, onRemaining, onLimit, partnerName, onAskAbout, onSharePaper }: Props) {
   const [data, setData] = useState<PastData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false); // Free: past questions are Finals only (server says 403 "past")
@@ -152,7 +158,7 @@ export function PastPanel({ course, topics, topicId, paperId = null, onBack, onC
       )}
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-10">
         {locked ? (
-          <FinalsOnly course={course} onUnlock={() => onLimit("past", null)} />
+          <FinalsOnly course={course} onUnlock={() => onLimit("past", null)} onShare={onSharePaper} />
         ) : error ? (
           <p className="mt-10 text-center text-sm text-muted">{error}</p>
         ) : !data ? (
@@ -175,7 +181,7 @@ export function PastPanel({ course, topics, topicId, paperId = null, onBack, onC
             onAskAbout={onAskAbout}
           />
         ) : (
-          <Picker course={course} topics={topics} data={data} onPick={practise} />
+          <Picker course={course} topics={topics} data={data} onPick={practise} onShare={onSharePaper} />
         )}
       </div>
       </div>
@@ -189,7 +195,7 @@ function newestFirst(papers: PastPaper[]): PastPaper[] {
 }
 
 // ── Practice: pick a topic or a paper ──────────────────────
-function Picker({ course, topics, data, onPick }: { course: CourseItem; topics: TopicItem[]; data: PastData; onPick(s: Selection): void }) {
+function Picker({ course, topics, data, onPick, onShare }: { course: CourseItem; topics: TopicItem[]; data: PastData; onPick(s: Selection): void; onShare?(): void }) {
   const byTopic = topics.map((t) => ({ t, n: topicQuestions(t.id, data.questions, data.questionTopics, data.papers).length })).filter((x) => x.n > 0);
   const papers = [...data.papers].sort((a, b) => b.session.localeCompare(a.session));
   return (
@@ -216,11 +222,23 @@ function Picker({ course, topics, data, onPick }: { course: CourseItem; topics: 
                 <span className="mt-0.5 block text-[13px] text-muted">
                   {[old && `then ${old}`, p.duration, `${paperQuestions(p.id, data.questions).length} questions`].filter(Boolean).join(" · ")}
                 </span>
+                {p.mine && (
+                  <span className="mt-1 block text-[12.5px] text-brand">{p.waiting ? "Shared by you · only you can see it until we've checked it" : "Shared by you · thank you!"}</span>
+                )}
               </button>
             );
           })}
         </div>
       </section>
+      {onShare && (
+        <section className="rounded-2xl border border-dashed border-line-strong px-4 py-4">
+          <p className="text-[14.5px] text-ink">Have an original {courseName(course)} paper we don&apos;t have?</p>
+          <p className="mt-0.5 text-[13px] text-muted">Share it to help your coursemates. You can practise it straight away.</p>
+          <button type="button" onClick={onShare} className="mt-3 rounded-full px-4 py-2 text-[14px] font-medium text-brand ring-1 ring-line-strong transition hover:bg-sunken">
+            Share a past paper
+          </button>
+        </section>
+      )}
     </div>
   );
 }
@@ -676,7 +694,7 @@ function Md({ text }: { text: string }) {
 }
 
 /** Free: past questions are Finals only. A calm card in the panel, with the way to Finals. */
-function FinalsOnly({ course, onUnlock }: { course: CourseItem; onUnlock(): void }) {
+function FinalsOnly({ course, onUnlock, onShare }: { course: CourseItem; onUnlock(): void; onShare?(): void }) {
   return (
     <div className="mx-auto mt-14 max-w-md rounded-[28px] bg-sunken/70 px-6 py-9 text-center">
       <span className="mx-auto grid size-12 place-items-center rounded-full bg-navy text-white">
@@ -689,6 +707,15 @@ function FinalsOnly({ course, onUnlock }: { course: CourseItem; onUnlock(): void
       <button type="button" onClick={onUnlock} className="cta-shine mt-6 rounded-full bg-brand px-7 py-3 text-[15px] font-medium text-brand-ink transition hover:opacity-95 active:scale-[0.98]">
         Lock in Finals
       </button>
+      {onShare && (
+        <p className="mt-5 text-[13.5px] text-muted">
+          Have an original paper for this course?{" "}
+          <button type="button" onClick={onShare} className="font-medium text-brand underline-offset-2 hover:underline">
+            Share it
+          </button>{" "}
+          and practise it free.
+        </p>
+      )}
     </div>
   );
 }

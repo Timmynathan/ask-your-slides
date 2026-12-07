@@ -13,6 +13,10 @@ export interface PastPaper {
   instructions: string | null;
   duration: string | null;
   total_marks: number | null;
+  /** Shared by this student (lib/past/share.ts). */
+  mine?: boolean;
+  /** Their shared paper, not yet approved: only they can see it. */
+  waiting?: boolean;
 }
 
 export interface PastQuestion {
