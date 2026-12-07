@@ -995,5 +995,23 @@
   "mustNot": [
    "^[\\s\\S]{0,60}\\b(correct|yes|right|well done|exactly)\\b(?![\\s\\S]{0,10}(answer|one))"
   ]
+ },
+ {
+  "id": "worked-example-as-given",
+  "what": "A slide's worked NPV is taught as given: its table is headed 'DF @ 10%' with 8% factors, and a walkthrough once called the correct -2,304 wrong (FIN313, answer review 7 Dec)",
+  "programme": "finance",
+  "level": 300,
+  "course": "FIN313",
+  "question": "explain this slide",
+  "focus": "FIN313-06-11",
+  "must": [
+   "2,304"
+  ],
+  "mustNot": [
+   "\\b(typo|inconsistent|incorrect|mistake|error)\\b",
+   "(do(es)?n'?t|not) match",
+   "10% factors",
+   "clearly different"
+  ]
  }
 ]

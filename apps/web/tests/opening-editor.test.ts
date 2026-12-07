@@ -29,6 +29,13 @@ describe("not-covered tag", () => {
     expect(trimApologyOpening("[[not-covered]]\n<general>\nKubernetes is…")).toBe("Your slides don't cover this, but here's the idea:\n\n<general>\nKubernetes is…");
     expect(trimApologyOpening("Hi Tolu! [[not-covered]] <general>x")).toBe("Your slides don't cover this, but here's the idea:\n\n<general>x");
   });
+  it("never applies to a turn about the student's own slides (answer review, 7 Dec 2026)", () => {
+    const cms411 = "[[not-covered]] is not used here: the slides cover this topic. I'll go slide by slide through the first 20 slides.\n\n**Slide 1: Title**";
+    // The planning sentence after it goes too (trimPlanningOpening).
+    expect(trimApologyOpening(cms411, true)).toBe("**Slide 1: Title**");
+    expect(trimApologyOpening("Your slides don't cover this, but here's the idea:\n\n**Slide 1**", true)).toBe("**Slide 1**");
+    expect(trimApologyOpening("[[not-covered]]\n<general>x", false)).toContain("don't cover");
+  });
   it("is removed anywhere else", () => {
     expect(plainSlideTalk("Some text [[not-covered]]more")).toBe("Some text more");
   });

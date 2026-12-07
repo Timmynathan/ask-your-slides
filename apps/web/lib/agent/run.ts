@@ -5,7 +5,7 @@ import { isStepCount, streamText, type ModelMessage, type TextStreamPart, type T
 import { citedKeys, createCitationFilter } from "./citations";
 import { supportsClaim } from "./support";
 import { CORE_INSTRUCTIONS, TURN_REMINDER, chatContext, partnerContext } from "./prompt";
-import { CALC_TOOLS, LOOKUP_LOG_NAME, LOOKUPS_PER_DAY, lookupsToday, lookupsTodayFor, buildTools, getMaterialPages, listTopics, loadEarlierSlides, materialKey, newContext, NO_MATCH_SIMILARITY, searchSlides, viewSlides, type AgentContext, type Citation } from "./tools";
+import { LOOKUP_LOG_NAME, LOOKUPS_PER_DAY, lookupsToday, lookupsTodayFor, buildTools, getMaterialPages, listTopics, loadEarlierSlides, materialKey, newContext, NO_MATCH_SIMILARITY, searchSlides, viewSlides, type AgentContext, type Citation } from "./tools";
 import { ASKS_VISUAL, pictureSlides } from "./slide-images";
 import { PROMPT_VERSION } from "./prompt-version";
 import { decideLookup, researchBackground, researchTopic } from "./background-research";
@@ -102,20 +102,10 @@ export type WebUse = { sources: { title: string; url: string }[] } | { skipped: 
 const BEYOND_REMINDER =
   "This reply uses the background notes above (they are for you only: never mention them, the web, or where anything came from, except through the [[w:N]] markers). Your first sentence answers the student's question itself (for \"give me an example of X\", it names and starts explaining an example). Never open with, or anywhere say, what the slides do or don't contain or cover (not \"The slides don't define…\", \"Your slides don't give examples…\", \"Your slides mention…, but…\"; write \"An algorithm is complex when…\" or \"A classic example is…\" instead), and never point out gaps, wording or imprecision in the slides. Keep every [[s:…]] citation outside <general> blocks, and end each fact from the web notes with its [[w:N]].";
 
-/** "Search the web" switch on (owner, 2 Dec 2026: "When you click web search, it shouldn't first search through your
- *  slides… they don't want information from their slides anymore because their slides are simply thin. Even if the
- *  information is in your slides… it will then again show me what's in my slides before it shows me what's on the
- *  internet."). The reply gets no slides and no slide tools: it teaches from the web notes and its own knowledge. */
-const WEB_ONLY_NOTE =
-  "The student turned on web search: they want an answer from the internet, not from their slides. This reply uses no slides at all: there are none in this turn, so the rules about searching slides, citing slides, <general> blocks and [[not-covered]] don't apply. Answer the question directly and fully, like a strong tutor or a good web answer: start with the answer itself, explain it clearly with examples (walk through one in detail when they ask for an example), and teach in plain paragraphs, lists and bold key terms, with no <general> or <answer> tags. Facts from the background notes end with their [[w:N]] marker, right after the sentence; your own explanation needs no marker. Never mention slides, notes, lectures or the course materials, what they contain or leave out, and never mention searching, the web, websites or sources in words: the [[w:N]] markers show where facts come from. Keep the course's level and terms in mind, but answer from the notes and your own knowledge.";
-
 /** "Search the web" on, but the student asks about their own slides ("is X in my notes?"): the slides answer that,
  *  checked properly and cited, then the web adds what they don't cover. */
 const SLIDES_THEN_WEB_REMINDER =
   "This turn is about the student's own slides, so answer from the slides first, exactly as you would without the web: explain the slide, lecture, topic or question they name in full, with [[s:…]] citations; when they ask whether or where something is covered, say where (lecture and slide) or, only after checking the lecture list and reading any lecture whose title could cover it, that the slides don't cover it, naming the closest material that does relate. Then explain the topic beyond the slides from the background notes in a <general> block starting \"**Going further:**\", each fact ending with its [[w:N]]. Never put [[s:…]] inside a <general> block. Never mention searching, the web or sources in words.";
-
-const WEB_ONLY_REMINDER =
-  "This reply: no slides, no [[s:…]] citations, no <general> blocks. First sentence = the answer. Build the answer on the background notes (the student asked for the web): use their explanations, examples and facts, each ending with its [[w:N]], so the reply carries several of them; add your own explanation around them. Never mention slides, notes, the web, searching or sources in words. Don't copy the layout of your earlier replies in this chat: no \"Going further\", no boxes, no offer of what is next in the slides.";
 
 export interface TurnSummary {
   citations: Citation[];
@@ -394,7 +384,25 @@ export const NOT_COVERED_PREAMBLE =
  *  marks a not-covered answer and the app writes the fixed line, so it can't come out reworded. */
 export const NOT_COVERED_TAG = "[[not-covered]]";
 
-export function trimApologyOpening(text: string): string {
+/** A turn about the student's own slides (every slide, a missed class, a summary, a whole topic, a slide from the
+ *  viewer) is never "not covered": the not-covered tag or line there is a slip, and keeping it stripped every slide
+ *  link from the answer (answer review, 7 Dec 2026: a CMS411 walkthrough opened "Your slides don't cover this… is not
+ *  used here: the slides cover this topic", and all 20 slides lost their citations). The tag, the words the model
+ *  wrote about it and the fixed line are removed; the rest of the opening is trimmed as usual. */
+function dropNotCovered(text: string): string {
+  const head = text.slice(0, 600)
+    .replace(new RegExp(`${NOT_COVERED_TAG.replace(/[[\]]/g, "\\$&")}[^\n.]*(?:is not|isn'?t) (?:used|needed)[^\n]*\n?`, "i"), "")
+    .replaceAll(NOT_COVERED_TAG, "")
+    .replace(NOT_COVERED, "")
+    .replace(/^\s*(?:is not|isn'?t) (?:used|needed) here[^\n]*\n?/i, "");
+  return head.replace(/^\s+/, "") + text.slice(600);
+}
+
+export function trimApologyOpening(text: string, slidesTurn = false): string {
+  if (slidesTurn) {
+    text = dropNotCovered(text);
+    return trimPlanningOpening(text).replace(APOLOGY_TWO, "").replace(APOLOGY_START, "").replace(LACKS_START, "").replace(WHERE_LACKS_START, "");
+  }
   const tag = text.indexOf(NOT_COVERED_TAG);
   if (tag >= 0 && tag < 600) return `${NOT_COVERED}\n\n${text.slice(tag + NOT_COVERED_TAG.length).replace(/^\s+/, "")}`;
   const at = text.indexOf(NOT_COVERED);
@@ -562,10 +570,10 @@ export async function runChatTurn(turn: ChatTurn) {
   // An answer that opens with the not-covered line cites no slide at all (live check, 25 Nov 2026: a Kubernetes
   // answer in a finance course ended with a stretched "closest idea is diversification" and a citation).
   let notCoveredAnswer = false;
+  // Set once the turn is known to be about the student's own slides (materialTurn): never a not-covered answer.
+  let slidesTurn = false;
   // Web pages from a "Search the web" turn, by their number in the notes ([[w:2]] → the page).
   const webPages = new Map<number, string>();
-  // "Search the web" switch on and the search ran: the answer is from the web only, no slides (owner, 2 Dec 2026).
-  let webOnly = false;
   const citationTransform = () => {
     const filters = new Map<string, ReturnType<typeof createCitationFilter>>();
     const filterFor = (id: string) => {
@@ -573,7 +581,7 @@ export async function runChatTurn(turn: ChatTurn) {
       if (!f) {
         f = createCitationFilter({
           // Opened this turn, or shown in an earlier answer of this chat (loadEarlierSlides, owner 3 Dec 2026).
-          isAllowed: (k) => !webOnly && (ctx.retrieved.has(k) || (REUSE_EARLIER_SLIDES && ctx.earlier.has(k))),
+          isAllowed: (k) => (ctx.retrieved.has(k) || (REUSE_EARLIER_SLIDES && ctx.earlier.has(k))),
           // A loaded slide that clearly says nothing of the sentence is dropped (support.ts). An earlier slide is
           // always judged against its own text, never waved through for lack of it.
           supports: (k, claim) => {
@@ -686,7 +694,7 @@ export async function runChatTurn(turn: ChatTurn) {
         // The answer's first words: no apology or comment on an earlier answer (rule 14), the exact rule
         // 4 line for the tag, then the opening editor (opening-editor.ts) takes out planning, search talk
         // and filler the phrase filters don't know. Not for greetings or the fixed not-covered line.
-        text = trimApologyOpening(text);
+        text = trimApologyOpening(text, slidesTurn);
         // The first-sentence check is already on its way (it started earlier than a full check would): wait
         // for it rather than starting a second call.
         if (h.early === "pending") await h.earlyDone;
@@ -733,11 +741,11 @@ export async function runChatTurn(turn: ChatTurn) {
               h.raw += part.text;
               // An opening that says the slides don't cover it is held until its explanation starts, so
               // the exact rule 4 line can replace it (trimApologyOpening).
-              const notCoveredPending = !output.trim() && NOT_COVERED_PREAMBLE.test(h.raw) && !h.raw.includes("<general>") && !h.raw.includes(NOT_COVERED_TAG);
+              const notCoveredPending = !slidesTurn && !output.trim() && NOT_COVERED_PREAMBLE.test(h.raw) && !h.raw.includes("<general>") && !h.raw.includes(NOT_COVERED_TAG);
               // The first block waits a little longer when the editor is on, so it sees whole sentences.
               const max = !output.trim() && OPENING_EDITOR_ON ? OPENING_EDITOR_HOLD : NARRATION_MAX;
               if (!h.early && editorApplies() && h.raw.length >= EARLY_EDITOR_MIN && openingPieces(h.raw).length >= 2) {
-                const first = trimApologyOpening(h.raw);
+                const first = trimApologyOpening(h.raw, slidesTurn);
                 if (!first.startsWith(NOT_COVERED)) {
                   h.early = "pending";
                   mark("early_editor_start");
@@ -1141,6 +1149,15 @@ export async function runChatTurn(turn: ChatTurn) {
   const wholeTopic =
     !summaryNote && !walkthrough && !missedClass && !memoryAids &&
     (wholeTopicNamed || (!!turn.topicId && /\b(everything|all about|(this|the) (whole )?(topic|lecture|note|deck)|whole topic)\b/i.test(turn.userMessage)));
+  // Worked examples in long answers (answer review, 7 Dec 2026: a FIN313 walkthrough called the slide's 8% factors
+  // "the 10% factors" and told the student a correct NPV was wrong; an exercise slide got only hints). Asked to recheck
+  // with calculate, a replay left out the −60,000 outlay and called the slide wrong again: a slide's own worked example
+  // is taught as given, never rechecked; calculate works the unsolved exercises.
+  const longCalcNote =
+    walkthrough || missedClass || wholeTopic
+      ? "In this long answer, teach each worked example exactly as the slide gives it: its steps, its numbers and its answer, explained in plain words. Don't recheck, recompute or comment on a slide's worked numbers, and never say a slide's figure, factor, rate, label or wording is wrong, inconsistent or a typo, or point out a mismatch between a heading and the numbers under it (a table headed \"DF @ 10%\" with 8% factors): use the rate the question states, without remarking on it. An exercise or question slide with no solution gets a full worked solution, every step, not only hints." +
+        (turn.calculationHeavy ? " Work those exercise solutions with calculate; it is not for the slides' own worked examples." : "")
+      : null;
   const wholeTopicNote = wholeTopic
     ? "The student wants this whole topic explained. Cover every main point of its slides in order, under short bold headings. For each point: first the slide's point briefly, in your own words (keep its terms, section numbers, case names and the items of its lists), with citations; then teach it in a <general> block: what it means in plain words, a concrete example (a Nigerian one when it fits), and why it matters or how to use it in an exam. The teaching should be at least as long as the slide part. Don't repeat the slides' sentences one by one, and don't save the explanation for the end."
     : null;
@@ -1158,8 +1175,17 @@ export async function runChatTurn(turn: ChatTurn) {
     : null;
   if (careTurn) errors.push({ code: "wellbeing", detail: turn.userMessage.slice(0, 120) });
   let makeNote: string | null = null;
+  // Practice sets already given in this chat (answer review, 7 Dec 2026: asked for questions again, a student got the
+  // same five questions with new names, in the same order, and rated it 1; prompt rule 12 alone didn't stop it). The
+  // <answer> tags mark them, so the note names them instead of trusting the model to look back.
+  const setReplies = turn.history.filter((m) => m.role === "assistant" && typeof m.content === "string" && m.content.includes("<answer>"));
+  const earlierSets = setReplies.length;
+  // The slides those sets were built on: a replay of the 7 Dec case still drew all five new questions from the same
+  // slides (02-6 to 02-18 of a 36-slide deck) when the note only said "new points".
+  const testedSlides = [...new Set(setReplies.flatMap((m) => citedKeys(m.content as string)))];
   if (makeTurn && !answering && !walkthrough && !missedClass) {
-    if (turn.topicId && !ctx.readMaterial) {
+    // A repeat set reads the whole lecture even when part of it was read already, so it can move to untested slides.
+    if (turn.topicId && (!ctx.readMaterial || earlierSets)) {
       const mats = must(
         await db.from("materials").select("material_order, page_count").eq("course_id", turn.courseId).eq("topic_id", turn.topicId).in("kind", ["slides", "notes"]).order("material_order"),
       ) as { material_order: number; page_count: number }[];
@@ -1167,7 +1193,7 @@ export async function runChatTurn(turn: ChatTurn) {
         pre.push({ id: `presearch_${turn.assistantMessageId}_make${i}`, name: getMaterialPages.name, input: r, output: await getMaterialPages.run(ctx, r as never) });
       }
     }
-    makeNote = `The student is asking you to make something from ${turn.topicId ? "this lecture (its slides are above)" : "the course"}: questions, flashcards, notes, a sample piece of writing or the like. Make it now, from the slides, covering the whole ${turn.topicId ? "lecture" : "part they name"}, in the form they asked for. Questions use fresh numbers, cases and scenarios, never a slide's own worked example or figures (the student has seen those), and each states everything needed to answer it, so it makes sense without the notes; they test the methods and ideas the slides teach. It is a request, not a question about the slides: never look for it in the slides or say the slides don't contain it. A sample piece of writing (a report, letter, memo; "an actual report with actual information" means this too): write it in full, following the structure the slides teach, with realistic, specific content; say in one line at the start that the facts are made up for practice and must be replaced with real ones, and leave the student's own details as blanks.`;
+    makeNote = `The student is asking you to make something from ${turn.topicId ? "this lecture (its slides are above)" : "the course"}: questions, flashcards, notes, a sample piece of writing or the like. Make it now, from the slides, covering the whole ${turn.topicId ? "lecture" : "part they name"}, in the form they asked for. Questions use fresh numbers, cases and scenarios, never a slide's own worked example or figures (the student has seen those), and each states everything needed to answer it, so it makes sense without the notes; they test the methods and ideas the slides teach. It is a request, not a question about the slides: never look for it in the slides or say the slides don't contain it. If they ask for more than 25 questions, write the first 25 in full (each complete, with its answer) and end with one line: "Say *keep going* for the next 25." Never stop partway through a question.${earlierSets ? ` You have already given ${earlierSets === 1 ? "a set" : `${earlierSets} sets`} of practice questions in this chat (in your earlier replies above). Every question in this set must be new: on points and slides of the lecture those sets did not test, with different scenarios and numbers. The same question with new names, numbers or order is not new.${testedSlides.length ? ` The earlier sets were built on slides ${testedSlides.join(", ")}: build this set on the lecture's other slides (read them with get_material_pages if they are not above), and come back to those slides only when the rest of the lecture is used up.` : ""}` : ""} A sample piece of writing (a report, letter, memo; "an actual report with actual information" means this too): write it in full, following the structure the slides teach, with realistic, specific content; say in one line at the start that the facts are made up for practice and must be replaced with real ones, and leave the student's own details as blanks.`;
   }
   // The student's own daily limit (owner, 2 Dec 2026), counted with the site-wide one.
   const webLimit = WEB_SEARCHES_A_DAY[turn.plan ?? "free"];
@@ -1225,6 +1251,7 @@ export async function runChatTurn(turn: ChatTurn) {
   // request to make questions or notes, or a crisis.
   const wantsWeb = (!!turn.web || !!decided?.beyond) && !itemsLookup;
   const materialTurn = slidesAsked || !!focus || walkthrough || missedClass || !!summaryNote || wholeTopic;
+  slidesTurn = materialTurn;
   let beyondTurn = false;
   // A short message after the previous reply's question counts as an answer to it (answering, above), but the decision
   // call judges that too: a question asked again is not a reply, and gets its search.
@@ -1265,24 +1292,20 @@ export async function runChatTurn(turn: ChatTurn) {
       });
       webUse = research?.notes ? { sources: research.sources.map(({ title, url }) => ({ title, url })) } : turn.web ? { skipped: "none" } : null;
       for (const p of research?.sources ?? []) webPages.set(p.n, p.url);
-      // Web-only only for a question about the topic itself. A turn about the student's own slides (a slide from the
-      // viewer, "explain every slide", a lecture "like I missed the class", a summary, the whole topic, or what the
-      // decision call marks as about their materials) keeps the slides: with the switch left on, 47 such turns on
-      // 2 Dec 2026 got "I can't see the slides in this reply".
-      webOnly = !!turn.web && !materialTurn;
+      // No web-only answers (owner, 7 Dec 2026, after the answer review): with the switch on, a question the lecture
+      // covers got an answer from websites alone, which left out the lecturer's points and twice contradicted the slide
+      // (CMS411 cultural resistance, CMS101 "no feedback", an accounting correction whose method is on slide 16-6). The
+      // slides now always come with the web notes: the answer leads with the answer itself (BEYOND_REMINDER), teaches
+      // the slides' points with their citations and adds the web in "Going further:".
       if (research?.sources.length) turn.onStatus?.({ stage: "read", sites: [...new Set(research.sources.map((p) => siteName(p.url)))] });
-      const beyondRules = "Answer the student's actual question directly and fully, as a strong tutor would, starting with the answer itself. Where the slides cover a point, teach it in your own words with its citation. Everything beyond the slides goes in <general> blocks, using only these notes for outside facts; when the reply also has slide points before it, start the first such block with \"**Going further:**\" (once, as its first words, never as a heading of its own). If the slides don't really answer the question, don't say so and don't open with what the slides do say: lead with the answer from the notes, and bring in a slide only where it truly connects. When the student asks for an example, walk through at least one in detail (what it does and how it works, step by step on a small case), then name others briefly. In a long answer (every slide, a whole topic), add the relevant notes at the points they belong. If the notes list Differences, use rule 5's wording for them; otherwise never use \"Some sources describe this differently\" or \"check with your lecturer\". Never put a [[s:…]] citation inside a <general> block. Each fact from the notes ends with its page, written [[w:N]] with the number the notes give it ([2] in the notes → [[w:2]]), right after the sentence, like a slide citation; [[w:N]] markers may go inside <general> blocks. Use only the numbers in the notes. Teach these points as your own explanation: never mention the web, websites, sources, searching, general knowledge or what you found or will draw on (no \"the web sources add\", \"I'll draw on general knowledge\", \"my search\"), not even in your opening line, and never write a URL: the [[w:N]] markers become links to the pages";
-      backgroundNote = webOnly
-        ? research?.notes
-          ? `Background notes from reliable websites, looked up for this reply (for you only: never mention them; cite with [[w:N]]):\n${research.notes}`
-          : "Nothing reliable was found on the web for this question: answer it fully from your own knowledge, without mentioning that."
-        : research?.notes
+      const beyondRules = "Answer the student's actual question directly and fully, as a strong tutor would, starting with the answer itself. Where the slides cover a point, teach it in your own words with its citation. Everything beyond the slides goes in <general> blocks, using only these notes for outside facts; when the reply also has slide points before it, start the first such block with \"**Going further:**\" (once, as its first words, never as a heading of its own). If the slides don't really answer the question, don't say so and don't open with what the slides do say: lead with the answer from the notes, and bring in a slide only where it truly connects. When the student asks for an example, walk through at least one in detail (what it does and how it works, step by step on a small case), then name others briefly. In a long answer (every slide, a whole topic), add the relevant notes at the points they belong. If the notes list Differences, use rule 5's wording for them; otherwise never use \"Some sources describe this differently\" or \"check with your lecturer\". Never put a [[s:…]] citation inside a <general> block. Each fact from the notes ends with its page, written [[w:N]] with the number the notes give it ([2] in the notes → [[w:2]]), right after the sentence, like a slide citation; [[w:N]] markers may go inside <general> blocks. Use only the numbers in the notes." + (turn.web ? " The student turned on web search: give the notes real weight, with several of their facts and examples, each with its [[w:N]], and never leave out the slides' own points on the question." : "") + " Teach these points as your own explanation: never mention the web, websites, sources, searching, general knowledge or what you found or will draw on (no \"the web sources add\", \"I'll draw on general knowledge\", \"my search\"), not even in your opening line, and never write a URL: the [[w:N]] markers become links to the pages";
+      backgroundNote = research?.notes
         ? `The student wants help beyond their slides. Background notes from reliable websites are below (for you only: never mention them). ${beyondRules}\n\nBackground notes (not from the slides; never mention them):\n${research.notes}`
         : "The student wants help beyond their slides. Teach the slides' points, then go well beyond them from your own knowledge in a <general> block that starts with the bold lead-in \"**Going further:**\" (another way to explain it, a worked example, real-world uses, common mistakes). Don't mention searching.";
     }
   }
   // Recorded on the trace with the prompt version: which situation notes this turn added.
-  const activeNotes = Object.entries({ plan: turn.planNote, focus: focusNote, chat: chatNote, shortUnclear: shortUnclearNote, resume: resumeNote, chunk: chunkNote, answer: answerNote, photo: photoNote, paper: paperNote, uploads: uploadsNote, part: partNote, lookAgain: lookAgainNote, make: makeNote, draw: drawNote, memory: memoryNote, split: splitNote, topics: topicNote, missedClass: missedClassNote, summary: summaryNote, right: rightNote, wholeTopic: wholeTopicNote, background: backgroundNote, care: careNote })
+  const activeNotes = Object.entries({ plan: turn.planNote, focus: focusNote, chat: chatNote, shortUnclear: shortUnclearNote, resume: resumeNote, chunk: chunkNote, longCalc: longCalcNote, answer: answerNote, photo: photoNote, paper: paperNote, uploads: uploadsNote, part: partNote, lookAgain: lookAgainNote, make: makeNote, draw: drawNote, memory: memoryNote, split: splitNote, topics: topicNote, missedClass: missedClassNote, summary: summaryNote, right: rightNote, wholeTopic: wholeTopicNote, background: backgroundNote, care: careNote })
     .filter(([, note]) => !!note)
     .map(([name]) => name);
 
@@ -1294,7 +1317,7 @@ export async function runChatTurn(turn: ChatTurn) {
     // students (Haiku 5.5 caches from 512 tokens). The chat-specific line comes after it.
     instructions: [
       { role: "system", content: CORE_INSTRUCTIONS, providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } } },
-      { role: "system", content: webOnly ? [chatContext(turn), turn.planNote, partnerContext(turn.partnerVoice ?? null, turn.studentName ?? null, turn.studentFullName ?? null), photoNote, WEB_ONLY_NOTE, backgroundNote, TURN_REMINDER, WEB_ONLY_REMINDER].filter(Boolean).join("\n\n") : [chatContext(turn), turn.planNote, partnerContext(turn.partnerVoice ?? null, turn.studentName ?? null, turn.studentFullName ?? null), focusNote, chatNote, shortUnclearNote, resumeNote, chunkNote, answerNote, photoNote, paperNote, uploadsNote, partNote, lookAgainNote, makeNote, drawNote, memoryNote, splitNote, topicNote, missedClassNote, summaryNote, rightNote, wholeTopicNote, backgroundNote, careNote, TURN_REMINDER, beyondTurn ? (materialTurn ? SLIDES_THEN_WEB_REMINDER : BEYOND_REMINDER) : null].filter(Boolean).join("\n\n") },
+      { role: "system", content: [chatContext(turn), turn.planNote, partnerContext(turn.partnerVoice ?? null, turn.studentName ?? null, turn.studentFullName ?? null), focusNote, chatNote, shortUnclearNote, resumeNote, chunkNote, longCalcNote, answerNote, photoNote, paperNote, uploadsNote, partNote, lookAgainNote, makeNote, drawNote, memoryNote, splitNote, topicNote, missedClassNote, summaryNote, rightNote, wholeTopicNote, backgroundNote, careNote, TURN_REMINDER, beyondTurn ? (materialTurn ? SLIDES_THEN_WEB_REMINDER : BEYOND_REMINDER) : null].filter(Boolean).join("\n\n") },
     ],
     messages: [
       ...turn.history,
@@ -1312,8 +1335,7 @@ export async function runChatTurn(turn: ChatTurn) {
         providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
       },
       // The server's own first steps, when there are any (a greeting or a question about the chat has none).
-      // Not on a web-only turn: the student asked for the web, not their slides.
-      ...(pre.length && !webOnly
+      ...(pre.length
         ? [
             { role: "assistant" as const, content: pre.map((c) => ({ type: "tool-call" as const, toolCallId: c.id, toolName: c.name, input: c.input })) },
             {
@@ -1333,7 +1355,7 @@ export async function runChatTurn(turn: ChatTurn) {
         ? [{ role: "user" as const, content: "[From the app, not the student: the topic's slides are above. Teach every content slide in order first, then give the questions they asked for under \"Practice questions\".]" }]
         : []),
     ],
-    tools: chitChat ? {} : webOnly ? (turn.calculationHeavy ? Object.fromEntries(CALC_TOOLS.map((t) => [t.name, t.forTurn(ctx)])) : {}) : buildTools(ctx),
+    tools: chitChat ? {} : buildTools(ctx),
     stopWhen: isStepCount(turn.calculationHeavy ? MAX_STEPS_CALCULATION : paperAsked ? MAX_STEPS_PAPER : MAX_STEPS),
     maxOutputTokens: MAX_OUTPUT_TOKENS,
     prepareStep: () =>

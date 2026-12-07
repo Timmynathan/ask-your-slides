@@ -18,6 +18,9 @@ import { firstName, nameFromEmail } from "@/lib/agent/student-name";
 // lib/agent/run.ts) could take ~3 min, so the ceiling stays at 5 min.
 export const maxDuration = 300;
 
+/** How much of a chat's first request is kept once it has fallen out of the history. */
+const FIRST_REQUEST_CHARS = 1500;
+
 /** Photos per question, and the largest one accepted (base64 characters, ~2 MB of image). */
 export const MAX_CHAT_IMAGES = 3;
 const MAX_IMAGE_CHARS = 2_800_000;
@@ -149,6 +152,18 @@ export async function POST(request: Request) {
   // Start on a question, not on an answer whose question was cut.
   while (kept.length && kept.at(-1)!.role === "assistant") kept.pop();
   const history: ModelMessage[] = kept.reverse();
+  // The chat's first request stays in view when the memory limit has dropped it (answer review, 7 Dec 2026: a student
+  // asked to wait for 33 textbook photos and then teach them all; by "that's all 33" the photo text had pushed that
+  // first message out, and the bot said there was no earlier request). Its words only, not its photo text.
+  if (recent.length >= HISTORY_LIMIT || kept.length < recent.length) {
+    const first = await db.from("messages").select("content").eq("conversation_id", conversationId).eq("role", "user").order("created_at", { ascending: true }).limit(1).maybeSingle();
+    const opening = (first.data as { content: string } | null)?.content?.trim();
+    const head = history[0];
+    if (opening && head?.role === "user" && typeof head.content === "string" && !head.content.startsWith(opening)) {
+      const shown = opening.length > FIRST_REQUEST_CHARS ? `${opening.slice(0, FIRST_REQUEST_CHARS)}…` : opening;
+      head.content = `[The student's first message in this chat, earlier than the messages below: "${shown}"]\n\n${head.content}`;
+    }
+  }
 
   const row: { id?: string; conversation_id: string; user_id: string; role: "user"; content: string } = {
     conversation_id: conversationId,
