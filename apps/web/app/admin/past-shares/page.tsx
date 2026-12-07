@@ -6,6 +6,7 @@ import { Logo } from "@/components/brand/logo";
 import { PastShares, type SharedPaper } from "@/components/admin/past-shares";
 import { DashboardLink } from "@/components/admin/live-refresh";
 import { isAdminEmail } from "@/lib/admin";
+import { pagesBase, pagesShown, readPreview } from "@/lib/past/clean-pages";
 import { requireUser } from "@/lib/auth/session";
 import { adminClient } from "@/lib/supabase/admin";
 
@@ -40,6 +41,8 @@ async function Loaded() {
       .map(async (r) => {
         const paths = r.share?.paths ?? [];
         const signed = paths.length ? (await db.storage.from("uploads").createSignedUrls(paths, 3600)).data ?? [] : [];
+        const [preview, shown] = await Promise.all([readPreview(db, r.course_id, r.id), pagesShown(db, r.course_id, r.id)]);
+        const cleanSigned = preview?.pages.length ? (await db.storage.from("slides").createSignedUrls(preview.pages.map((n) => `${pagesBase(r.course_id, r.id)}/${n}.webp`), 3600)).data ?? [] : [];
         return {
           id: r.id,
           status: r.status,
@@ -50,6 +53,8 @@ async function Loaded() {
           student: r.share?.student ?? "a student",
           report: r.share?.report ?? null,
           pages: signed.map((s) => s.signedUrl).filter((u): u is string => !!u),
+          cleaned: preview ? { pages: cleanSigned.map((s) => s.signedUrl).filter((u): u is string => !!u), notes: preview.notes, shown } : null,
+          isPdf: paths.some((p) => p.endsWith(".pdf")),
           questions: ((qs ?? []) as { paper_id: string; number: string; text: string; marks: number | null }[]).filter((q) => q.paper_id === r.id).map((q) => ({ number: q.number, text: q.text, marks: q.marks == null ? null : Number(q.marks) })),
           decided: r.share?.decided ?? null,
           reward:

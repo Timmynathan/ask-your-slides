@@ -19,6 +19,9 @@ export interface SharedPaper {
   decided: { action: string; at: string; reward?: string } | null;
   /** Phase 2: what approving means for the sharer. */
   reward: string | null;
+  /** Cleaned page images (lib/past/clean-pages.ts): what students would see; `shown` once they do. */
+  cleaned: { pages: string[]; notes: string[]; shown: boolean } | null;
+  isPdf: boolean;
 }
 
 export function PastShares({ papers }: { papers: SharedPaper[] }) {
@@ -36,9 +39,11 @@ function Shared({ paper: p }: { paper: SharedPaper }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  async function act(action: "approve" | "hide") {
+  const [showPages, setShowPages] = useState(true);
+  async function act(action: "approve" | "hide" | "clean" | "pages", extra: Record<string, unknown> = {}) {
     setBusy(true);
-    const res = await fetch("/api/admin/past-shares", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: p.id, action }) });
+    if (action === "clean") setMsg("Cleaning the pages… (about 20 seconds)");
+    const res = await fetch("/api/admin/past-shares", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: p.id, action, ...extra }) });
     const body = await res.json().catch(() => ({}));
     setMsg(body.message ?? body.error ?? "Done.");
     setBusy(false);
@@ -89,6 +94,36 @@ function Shared({ paper: p }: { paper: SharedPaper }) {
           )}
         </div>
       )}
+      {!p.isPdf && p.status !== "rejected" && (
+        <div className="mt-4">
+          <p className="text-sm font-medium">
+            Cleaned pages <span className="font-normal text-muted">{p.cleaned?.shown ? "· students see these" : "· what students would see"}</span>
+          </p>
+          {p.cleaned?.pages.length ? (
+            <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+              {p.cleaned.pages.map((url, i) => (
+                <a key={i} href={url} target="_blank" rel="noreferrer" className="shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt={`Cleaned page ${i + 1}`} className="h-56 rounded-lg bg-white ring-1 ring-line" />
+                </a>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-1 text-sm text-muted">{p.cleaned ? "No page could be cleaned." : "Not cleaned yet (it starts when the paper passes the AI check)."}</p>
+          )}
+          {p.cleaned?.notes.length ? <p className="mt-1 text-[13px] text-muted">{p.cleaned.notes.join(" · ")}</p> : null}
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" disabled={busy} onClick={() => act("clean")} className="rounded-full px-3.5 py-1.5 text-[13px] text-ink ring-1 ring-line-strong transition hover:bg-sunken disabled:opacity-50">
+              {p.cleaned ? "Clean again" : "Clean the pages"}
+            </button>
+            {p.status === "ok" && !!p.cleaned?.pages.length && (
+              <button type="button" disabled={busy} onClick={() => act("pages", { show: !p.cleaned!.shown })} className="rounded-full px-3.5 py-1.5 text-[13px] text-ink ring-1 ring-line-strong transition hover:bg-sunken disabled:opacity-50">
+                {p.cleaned.shown ? "Take the pages down" : "Show the pages to students"}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       {p.questions.length > 0 && (
         <details className="mt-3 text-sm">
           <summary className="cursor-pointer text-muted">{p.questions.length} questions as read</summary>
@@ -107,9 +142,15 @@ function Shared({ paper: p }: { paper: SharedPaper }) {
       {p.decided?.reward === "finals" && <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-300">Approved: the sharer got Finals free.</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {p.status !== "ok" && p.questions.length > 0 && (
-          <button type="button" disabled={busy} onClick={() => act("approve")} className="rounded-full bg-brand px-5 py-2 text-sm font-medium text-brand-ink transition hover:opacity-90 disabled:opacity-50">
+          <button type="button" disabled={busy} onClick={() => act("approve", { showPages: showPages && !!p.cleaned?.pages.length })} className="rounded-full bg-brand px-5 py-2 text-sm font-medium text-brand-ink transition hover:opacity-90 disabled:opacity-50">
             Approve for everyone
           </button>
+        )}
+        {p.status !== "ok" && p.questions.length > 0 && !!p.cleaned?.pages.length && (
+          <label className="flex items-center gap-2 text-sm text-ink">
+            <input type="checkbox" checked={showPages} onChange={(e) => setShowPages(e.target.checked)} className="h-4 w-4 accent-brand" />
+            with the cleaned pages
+          </label>
         )}
         {p.status !== "rejected" && (
           <button type="button" disabled={busy} onClick={() => act("hide")} className="rounded-full px-5 py-2 text-sm text-ink ring-1 ring-line-strong transition hover:bg-sunken disabled:opacity-50">

@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
 import { noteFailure } from "@/lib/alerts";
 import { firstName } from "@/lib/agent/student-name";
+import { cleanSharedPages } from "@/lib/past/clean-pages";
 import { processShare, SHARE_MAX_PAGES } from "@/lib/past/share";
 import { adminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -50,6 +51,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       type: parsed.data.type,
       studentLabel: label,
     });
+    // Cleaned page images for the owner's review (lib/past/clean-pages.ts), after the student has their answer.
+    if (report.passed) after(() => cleanSharedPages(db, id).catch((e) => console.error("clean pages failed", id, e)));
     return NextResponse.json({ passed: report.passed, reason: report.studentReason, questions: report.questions, paperId: id, cost });
   } catch (e) {
     await noteFailure(db, "share", e);
