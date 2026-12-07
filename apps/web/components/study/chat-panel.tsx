@@ -186,6 +186,8 @@ export function ChatPanel({
   const [webStatus, setWebStatus] = useState<WebStatus | null>(null);
   const [webUsedUp, setWebUsedUp] = useState<WebUsedUp | null>(null);
   const [webUsedUpNote, setWebUsedUpNote] = useState(false);
+  // Web searches left today, from the server when the chat opened, counted down as answers use them.
+  const [webLeft, setWebLeft] = useState<number | null>(null);
   useEffect(() => {
     try {
       const [day, why] = (localStorage.getItem(WEB_USED_UP_KEY) ?? "").split(":");
@@ -199,6 +201,28 @@ export function ChatPanel({
       localStorage.setItem(WEB_USED_UP_KEY, `${lagosDay(new Date())}:${why}`);
     } catch {}
   };
+  useEffect(() => {
+    // The server's count, once per chat opened (owner, 7 Dec 2026): the switch is greyed before the first question
+    // past the limit, on every device, and comes back when a new plan gives more searches. A failed read changes nothing.
+    let live = true;
+    fetch("/api/web/status", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s: { left: number | null; usedUp: WebUsedUp | null } | null) => {
+        if (!live || !s || s.left === null) return;
+        setWebLeft(s.left);  
+        if (s.usedUp) markWebUsedUp(s.usedUp);
+        else {
+          setWebUsedUp(null);
+          try {
+            localStorage.removeItem(WEB_USED_UP_KEY);
+          } catch {}
+        }
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);  
   const toggleWeb = () => {
     if (webUsedUp) {
       setWebUsedUpNote(true);
@@ -259,6 +283,11 @@ export function ChatPanel({
     onFinish: ({ message }) => {
       const skipped = message.metadata?.web && "skipped" in message.metadata.web ? message.metadata.web.skipped : null;
       if (skipped === "limit" || skipped === "paused") markWebUsedUp(skipped);
+      else if (message.metadata?.web && "sources" in message.metadata.web && webLeft !== null) {
+        const now = Math.max(0, webLeft - 1);
+        setWebLeft(now);
+        if (now === 0) markWebUsedUp("limit");
+      }
       const r = message.metadata?.remaining;
       if (typeof r === "number") {
         setLeft(r);
