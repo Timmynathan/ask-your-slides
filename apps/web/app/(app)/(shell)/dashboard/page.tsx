@@ -146,7 +146,7 @@ async function Loaded() {
         canInvite={!!gift || !!referral}
         user={{ id: user.id, email: user.email ?? "", displayName: profile.display_name ?? null }}
       />
-      {state.welcome && <FinalsWelcome id={state.welcome.id} endsAt={state.welcome.endsAt} daily={FINALS_DAILY} trial={state.welcome.trial} />}
+      {state.welcome && <FinalsWelcome id={state.welcome.id} endsAt={state.welcome.endsAt} daily={FINALS_DAILY} trial={state.welcome.trial} kind={state.welcome.kind} />}
       {/* Invite 5, get Finals for Free students (owner, 5 Dec 2026): the same pop-up, once per device. */}
       {referral && (
         <GiftPopup

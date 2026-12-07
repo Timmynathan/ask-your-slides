@@ -16,9 +16,11 @@ interface Props {
   onOpenMap(): void;
   /** Share a past paper (owner, 7 Dec 2026). */
   onShare?(): void;
+  /** A Free student and a course with no past paper: sharing the first one earns Finals (phase 2). */
+  reward?: boolean;
 }
 
-export function PastBox({ papers, total, active, onOpenPaper, onOpenMap, onShare }: Props) {
+export function PastBox({ papers, total, active, onOpenPaper, onOpenMap, onShare, reward = false }: Props) {
   if (!papers.length) {
     return (
       <div className="rounded-[22px] border border-white/15 px-4 py-3.5 text-white/70">
@@ -31,6 +33,7 @@ export function PastBox({ papers, total, active, onOpenPaper, onOpenMap, onShare
             Have the original paper? Share it
           </button>
         )}
+        {onShare && reward && <p className="mt-2 text-center text-[12px] text-white/80">Get Finals free once we&apos;ve checked it.</p>}
       </div>
     );
   }

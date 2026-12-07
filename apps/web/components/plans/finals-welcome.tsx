@@ -51,8 +51,20 @@ function confetti(count: number, seed: number) {
   }));
 }
 
-/** trial: Finals from a course-rep promo code (lasts a few days), not a payment. */
-export function FinalsWelcome({ id, endsAt, daily, trial = false }: { id: string; endsAt: string; daily: number; trial?: boolean }) {
+/** Why the student has Finals (the entitlement's source): the badge and the line under the title. Only "manual"
+ *  is a payment; the rest used to say "Payment confirmed" too (7 Dec 2026). */
+const REASONS: Record<string, { badge: string; line: string }> = {
+  manual: { badge: "Payment confirmed", line: "Thanks for paying. Everything is unlocked. Go ace those exams." },
+  gift: { badge: "A gift from a friend", line: "A friend gave you Finals. Everything is unlocked. Go ace those exams." },
+  hardship: { badge: "Your place is confirmed", line: "Everything is unlocked. Go ace those exams." },
+  referral: { badge: "Invite 5, done", line: "Five coursemates joined with your link. Everything is unlocked." },
+  upload: { badge: "Paper approved", line: "Thanks for sharing that past paper: your coursemates can practise it now. Everything is unlocked." },
+  comp: { badge: "On the house", line: "Everything is unlocked. Go ace those exams." },
+};
+
+/** trial: Finals from a course-rep promo code (lasts a few days), not a payment. kind: the entitlement's source. */
+export function FinalsWelcome({ id, endsAt, daily, trial = false, kind = null }: { id: string; endsAt: string; daily: number; trial?: boolean; kind?: string | null }) {
+  const reason = REASONS[kind ?? "manual"] ?? REASONS.manual;
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const pieces = useMemo(() => confetti(70, 7), []);
@@ -139,13 +151,13 @@ export function FinalsWelcome({ id, endsAt, daily, trial = false }: { id: string
             <Icon d={ICONS.cap} size={36} />
           </div>
           <p className="welcome-rise mt-5 inline-flex rounded-full bg-white/20 px-3 py-1 text-[12px] font-semibold uppercase tracking-wider" style={{ animationDelay: "250ms" }}>
-            {trial ? "Promo code applied" : "Payment confirmed"}
+            {trial ? "Promo code applied" : reason.badge}
           </p>
           <h2 id="welcome-title" className="welcome-rise mt-3 font-heading text-4xl font-semibold tracking-tight" style={{ animationDelay: "380ms" }}>
             {trial ? `You've got Finals for ${daysLeft} day${daysLeft === 1 ? "" : "s"}!` : "You're on Finals!"}
           </h2>
           <p className="welcome-rise mt-2 text-[15px] text-white/85" style={{ animationDelay: "500ms" }}>
-            {trial ? "Every Finals feature is yours to try. Go explore." : "Thanks for paying. Everything is unlocked. Go ace those exams."}
+            {trial ? "Every Finals feature is yours to try. Go explore." : reason.line}
           </p>
         </div>
         <div className="px-7 pb-7 pt-6">

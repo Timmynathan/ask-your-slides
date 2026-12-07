@@ -11,7 +11,7 @@ import { FINALS_DAILY } from "@/lib/plans/config";
 import { FinalsWelcome } from "./finals-welcome";
 
 const EVERY_MS = 30_000;
-type Welcome = { id: string; endsAt: string; trial: boolean };
+type Welcome = { id: string; endsAt: string; trial: boolean; kind?: string | null };
 
 export function FinalsWatcher() {
   const router = useRouter();
@@ -52,5 +52,5 @@ export function FinalsWatcher() {
     return stop;
   }, [router]);
 
-  return welcome ? <FinalsWelcome id={welcome.id} endsAt={welcome.endsAt} daily={FINALS_DAILY} trial={welcome.trial} /> : null;
+  return welcome ? <FinalsWelcome id={welcome.id} endsAt={welcome.endsAt} daily={FINALS_DAILY} trial={welcome.trial} kind={welcome.kind} /> : null;
 }

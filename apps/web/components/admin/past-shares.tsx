@@ -16,7 +16,9 @@ export interface SharedPaper {
   report: { passed: boolean; verdict: string; facts: string[]; summary: string; pageNotes: string[] } | null;
   pages: string[];
   questions: { number: string; text: string; marks: number | null }[];
-  decided: { action: string; at: string } | null;
+  decided: { action: string; at: string; reward?: string } | null;
+  /** Phase 2: what approving means for the sharer. */
+  reward: string | null;
 }
 
 export function PastShares({ papers }: { papers: SharedPaper[] }) {
@@ -101,6 +103,8 @@ function Shared({ paper: p }: { paper: SharedPaper }) {
           </ol>
         </details>
       )}
+      {p.reward && <p className="mt-3 text-sm text-ink">{p.reward}</p>}
+      {p.decided?.reward === "finals" && <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-300">Approved: the sharer got Finals free.</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {p.status !== "ok" && p.questions.length > 0 && (
           <button type="button" disabled={busy} onClick={() => act("approve")} className="rounded-full bg-brand px-5 py-2 text-sm font-medium text-brand-ink transition hover:opacity-90 disabled:opacity-50">

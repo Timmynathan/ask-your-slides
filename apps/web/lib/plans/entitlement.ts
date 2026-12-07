@@ -15,7 +15,7 @@ export interface PlanState {
   createdAt: Date;
   /** A Finals plan switched on in the last WELCOME_DAYS days: the app shows the "You're on Finals"
    *  pop-up once (per device) for it. Null otherwise. */
-  welcome: { id: string; endsAt: string; trial: boolean } | null;
+  welcome: { id: string; endsAt: string; trial: boolean; kind?: string | null } | null;
   /** How the current Finals plan came: manual (paid), comp, promo, gift or hardship. Null on Free. */
   source?: string | null;
   /** When the current Finals plan was switched on (null on Free). */
@@ -57,7 +57,7 @@ export async function planState(db: Db, userId: string, now: Date): Promise<Plan
     plan: active.plan,
     endsAt: new Date(active.ends_at),
     createdAt,
-    welcome: fresh ? { id: active.id!, endsAt: active.ends_at, trial: active.source === "promo" } : null,
+    welcome: fresh ? { id: active.id!, endsAt: active.ends_at, trial: active.source === "promo", kind: active.source ?? null } : null,
     source: active.source ?? null,
     since: new Date(active.created_at ?? active.starts_at),
   };

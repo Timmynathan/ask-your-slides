@@ -19,12 +19,20 @@ async function Loaded() {
   const db = adminClient();
   const { data } = await db
     .from("past_papers")
-    .select("id, status, session, type, created_at, share, courses(code, title, programme)")
+    .select("id, status, session, type, created_at, share, course_id, uploaded_by, courses(code, title, programme)")
     .not("uploaded_by", "is", null)
     .order("created_at", { ascending: false })
     .limit(60);
-  const rows = (data ?? []) as unknown as { id: string; status: SharedPaper["status"]; session: string; type: string; created_at: string; share: { report?: SharedPaper["report"]; paths?: string[]; student?: string; decided?: SharedPaper["decided"] } | null; courses: { code: string; title: string; programme: string } | null }[];
+  const rows = (data ?? []) as unknown as { id: string; course_id: string; uploaded_by: string | null; status: SharedPaper["status"]; session: string; type: string; created_at: string; share: { report?: SharedPaper["report"]; paths?: string[]; student?: string; decided?: SharedPaper["decided"] } | null; courses: { code: string; title: string; programme: string } | null }[];
   const ids = rows.map((r) => r.id);
+  // Phase 2: approving the first visible paper of a course gives a Free sharer Finals.
+  const pendingCourses = [...new Set(rows.filter((r) => r.status === "pending").map((r) => r.course_id))];
+  const { data: okPapers } = pendingCourses.length ? await db.from("past_papers").select("course_id").eq("status", "ok").in("course_id", pendingCourses) : { data: [] };
+  const hasPapers = new Set(((okPapers ?? []) as { course_id: string }[]).map((p) => p.course_id));
+  const sharers = [...new Set(rows.filter((r) => r.status === "pending" && r.uploaded_by).map((r) => r.uploaded_by!))];
+  const { data: ents } = sharers.length ? await db.from("entitlements").select("user_id, starts_at, ends_at").in("user_id", sharers) : { data: [] };
+  const now = new Date().toISOString();
+  const onFinals = new Set(((ents ?? []) as { user_id: string; starts_at: string; ends_at: string }[]).filter((e) => e.starts_at <= now && now < e.ends_at).map((e) => e.user_id));
   const { data: qs } = ids.length ? await db.from("past_questions").select("paper_id, number, text, marks, sort_order").in("paper_id", ids).order("sort_order") : { data: [] };
   const papers: SharedPaper[] = await Promise.all(
     rows
@@ -44,6 +52,8 @@ async function Loaded() {
           pages: signed.map((s) => s.signedUrl).filter((u): u is string => !!u),
           questions: ((qs ?? []) as { paper_id: string; number: string; text: string; marks: number | null }[]).filter((q) => q.paper_id === r.id).map((q) => ({ number: q.number, text: q.text, marks: q.marks == null ? null : Number(q.marks) })),
           decided: r.share?.decided ?? null,
+          reward:
+            r.status !== "pending" ? null : hasPapers.has(r.course_id) ? "The course already has past papers: no Finals reward." : r.uploaded_by && onFinals.has(r.uploaded_by) ? "First paper for this course; the sharer is already on Finals." : "First paper for this course: approving gives the sharer Finals free until 31 December.",
         };
       }),
   );

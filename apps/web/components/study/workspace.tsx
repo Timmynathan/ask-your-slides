@@ -129,6 +129,8 @@ export function Workspace(data: WorkspaceData) {
   }, [closeDrawer]);
   // Share a past paper (owner, 7 Dec 2026): the window, then the shared paper opens for its sharer.
   const [sharing, setSharing] = useState(false);
+  // Phase 2: a Free student sharing the first past paper of a course gets Finals once the owner approves it.
+  const shareReward = data.plan.id === "free" && data.past.total === 0;
   const [pastVersion, setPastVersion] = useState(0);
   const openShared = (paperId: string) => {
     setSharing(false);
@@ -279,6 +281,7 @@ export function Workspace(data: WorkspaceData) {
         closeDrawer();
         setSharing(true);
       }}
+      shareReward={shareReward}
     />
   );
 
@@ -481,7 +484,7 @@ export function Workspace(data: WorkspaceData) {
           }
         />
       )}
-      {sharing && <SharePaperDialog course={course} onClose={() => setSharing(false)} onOpenPaper={openShared} />}
+      {sharing && <SharePaperDialog course={course} reward={shareReward} onClose={() => setSharing(false)} onOpenPaper={openShared} />}
       {preview && (
         <SlidePreview
           // One viewer per material: flipping pages keeps it mounted, so the current page stays until the next loads.

@@ -17,7 +17,7 @@ const STEPS = ["Uploading your pages…", "Reading your paper…", "Checking it'
 
 type Phase = { kind: "pick" } | { kind: "working"; step: number } | { kind: "passed"; paperId: string; questions: number } | { kind: "failed"; reason: string };
 
-export function SharePaperDialog({ course, onClose, onOpenPaper }: { course: CourseItem; onClose(): void; onOpenPaper(paperId: string): void }) {
+export function SharePaperDialog({ course, onClose, onOpenPaper, reward = false }: { course: CourseItem; onClose(): void; onOpenPaper(paperId: string): void; reward?: boolean }) {
   const [files, setFiles] = useState<File[]>([]);
   const [session, setSession] = useState(SESSIONS[0]);
   const [type, setType] = useState<"exam" | "test">("exam");
@@ -89,7 +89,7 @@ export function SharePaperDialog({ course, onClose, onOpenPaper }: { course: Cou
           <div className="text-center">
             <h2 className="font-heading text-[22px] font-semibold">Thank you!</h2>
             <p className="mx-auto mt-2 max-w-sm text-[15px] text-muted">
-              Your paper is ready for you now: {phase.questions} question{phase.questions === 1 ? "" : "s"}, with answers when you open them. Your coursemates will see it once we&apos;ve checked it.
+              Your paper is ready for you now: {phase.questions} question{phase.questions === 1 ? "" : "s"}, with answers when you open them. Your coursemates will see it once we&apos;ve checked it{reward ? ", and you'll get Finals free then, usually within a day" : ""}.
             </p>
             <button type="button" onClick={() => onOpenPaper(phase.paperId)} className="mt-6 rounded-full bg-brand px-6 py-3 text-[15px] font-medium text-brand-ink transition hover:opacity-90">
               Practise it now
@@ -115,6 +115,11 @@ export function SharePaperDialog({ course, onClose, onOpenPaper }: { course: Cou
             <p className="mt-2 text-[14.5px] text-muted">
               Help your coursemates: share the real {courseName(course)} exam or test paper, as it was handed out. We check it&apos;s from this course, you can practise it straight away, and everyone else gets it once we&apos;ve reviewed it.
             </p>
+            {reward && (
+              <p className="mt-3 rounded-xl bg-sunken px-4 py-3 text-[14px] text-ink">
+                We don&apos;t have a past paper for this course yet. Share the first one and <strong className="font-semibold">get Finals free</strong> once we&apos;ve checked it.
+              </p>
+            )}
 
             <button
               type="button"

@@ -110,7 +110,7 @@ async function Loaded({ params, searchParams }: Props) {
         initialPast={sp.past === "1" && (past.total > 0 || !PAST_QUESTIONS_LIVE) && !initialChat}
         initialAsk={!initialChat && !topicFromUrl && sp.ask?.trim() ? sp.ask.trim().slice(0, 4000) : null}
       />
-      {state.welcome && <FinalsWelcome id={state.welcome.id} endsAt={state.welcome.endsAt} daily={FINALS_DAILY} trial={state.welcome.trial} />}
+      {state.welcome && <FinalsWelcome id={state.welcome.id} endsAt={state.welcome.endsAt} daily={FINALS_DAILY} trial={state.welcome.trial} kind={state.welcome.kind} />}
     </>
   );
 }

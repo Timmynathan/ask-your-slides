@@ -24,11 +24,12 @@ interface Props {
   past: WorkspaceData["past"] | null;
   onOpenPast(paperId: string | null): void; // null = the Exam map / all questions
   onSharePaper?(): void;
+  shareReward?: boolean;
   /** Opens "Add your own notes" (handouts not on eLearning; feedback 30 Nov 2026). */
   onAddNotes?(): void;
 }
 
-export function Sidebar({ topics, topicKinds = {}, chats, topicId, chatId, onOpenScope, onOpenChat, pastActive, past, onOpenPast, onAddNotes, onSharePaper }: Props) {
+export function Sidebar({ topics, topicKinds = {}, chats, topicId, chatId, onOpenScope, onOpenChat, pastActive, past, onOpenPast, onAddNotes, onSharePaper, shareReward = false }: Props) {
   const scopes: { id: string | null; label: string }[] = [
     { id: null, label: "Whole course" },
     ...topics.map((t) => ({ id: t.id, label: t.title })),
@@ -79,7 +80,7 @@ export function Sidebar({ topics, topicKinds = {}, chats, topicId, chatId, onOpe
       {/* Past questions first: real PAU papers by year (replaced "Search the web", owner 14 Nov 2026). */}
       {past && (
         <div data-laptop-tour="past" className="shrink-0 px-3 pt-2">
-          <PastBox papers={past.papers} total={past.total} active={pastActive} onOpenPaper={onOpenPast} onOpenMap={() => onOpenPast(null)} onShare={onSharePaper} />
+          <PastBox papers={past.papers} total={past.total} active={pastActive} onOpenPaper={onOpenPast} onOpenMap={() => onOpenPast(null)} onShare={onSharePaper} reward={shareReward} />
         </div>
       )}
 
