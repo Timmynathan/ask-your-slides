@@ -105,7 +105,7 @@ const BEYOND_REMINDER =
 /** "Search the web" on, but the student asks about their own slides ("is X in my notes?"): the slides answer that,
  *  checked properly and cited, then the web adds what they don't cover. */
 const SLIDES_THEN_WEB_REMINDER =
-  "This turn is about the student's own slides, so answer from the slides first, exactly as you would without the web: explain the slide, lecture, topic or question they name in full, with [[s:…]] citations; when they ask whether or where something is covered, say where (lecture and slide) or, only after checking the lecture list and reading any lecture whose title could cover it, that the slides don't cover it, naming the closest material that does relate. Then explain the topic beyond the slides from the background notes in a <general> block starting \"**Going further:**\", each fact ending with its [[w:N]]. Never put [[s:…]] inside a <general> block. Never mention searching, the web or sources in words.";
+  "This turn is about the student's own slides, so answer from the slides first, exactly as you would without the web: explain the slide, lecture, topic or question they name in full, with [[s:…]] citations; when they ask whether or where something is covered, say where (lecture and slide) or, only after checking the lecture list and reading any lecture whose title could cover it, that the slides don't cover it, naming the closest material that does relate. Then explain the topic beyond the slides from the background notes in a <general> block starting \"**From the web:**\", each fact ending with its [[w:N]]. Never put [[s:…]] inside a <general> block. Never mention searching, the web or sources in words.";
 
 export interface TurnSummary {
   citations: Citation[];
@@ -132,6 +132,48 @@ export function asksForCodeOverview(message: string): boolean {
 }
 
 const MAX_CODE_PAGES = 30; // across all files read for a code overview (scripts are 1 part each; notebooks more)
+
+/** Real past-paper questions from this course, as a style guide for made questions (owner, 7 Dec 2026: quiz and
+ *  practice questions felt cheap, "simple list and explain"; questions shaped like the lecturer's own exams are the
+ *  app's edge). The topic's questions first, else the course's; never definitions or ones from papers still under
+ *  review; at most one per paper, different kinds where possible. Shown to the model only, never to copy. */
+export const PAST_STYLE_EXAMPLES = 3;
+async function pastStyleExamples(db: ReturnType<typeof adminClient>, courseId: string, topicId: string | null): Promise<string[]> {
+  try {
+    let ids: string[] | null = null;
+    if (topicId) {
+      const linked = await db.from("question_topics").select("question_id").eq("topic_id", topicId).limit(300);
+      ids = ((linked.data ?? []) as { question_id: string }[]).map((r) => r.question_id);
+    }
+    const pick = async (only: string[] | null) => {
+      let q = db.from("past_questions").select("text, marks, type, paper_id").eq("course_id", courseId).neq("type", "define").in("relevance", ["covered", "partial"]).limit(300);
+      if (only) q = q.in("id", only.slice(0, 300));
+      const rows = ((await q).data ?? []) as { text: string; marks: number | null; type: string; paper_id: string }[];
+      const okPapers = new Set(
+        (((await db.from("past_papers").select("id").in("id", [...new Set(rows.map((r) => r.paper_id))]).eq("status", "ok")).data ?? []) as { id: string }[]).map((p) => p.id),
+      );
+      const usable = rows.filter((r) => okPapers.has(r.paper_id) && r.text.length >= 60 && r.text.length <= 700);
+      // Longest-first gives the fuller, exam-shaped questions; then one per paper and per kind.
+      usable.sort((a, b) => b.text.length - a.text.length);
+      const out: typeof usable = [];
+      const papers = new Set<string>();
+      const kinds = new Set<string>();
+      for (const pass of [true, false]) {
+        for (const r of usable) {
+          if (out.length >= PAST_STYLE_EXAMPLES || out.includes(r) || papers.has(r.paper_id) || (pass && kinds.has(r.type))) continue;
+          out.push(r);
+          papers.add(r.paper_id);
+          kinds.add(r.type);
+        }
+      }
+      return out.map((r) => `${r.text.trim()}${r.marks ? ` (${r.marks} marks)` : ""}`);
+    };
+    const fromTopic = ids?.length ? await pick(ids) : [];
+    return fromTopic.length ? fromTopic : await pick(null);
+  } catch {
+    return [];
+  }
+}
 
 /** The practical (scripts, notebooks) materials of a topic, or of the course in a whole-course chat,
  *  in teaching order, within a page budget. */
@@ -1194,6 +1236,11 @@ export async function runChatTurn(turn: ChatTurn) {
       }
     }
     makeNote = `The student is asking you to make something from ${turn.topicId ? "this lecture (its slides are above)" : "the course"}: questions, flashcards, notes, a sample piece of writing or the like. Make it now, from the slides, covering the whole ${turn.topicId ? "lecture" : "part they name"}, in the form they asked for. Questions use fresh numbers, cases and scenarios, never a slide's own worked example or figures (the student has seen those), and each states everything needed to answer it, so it makes sense without the notes; they test the methods and ideas the slides teach. It is a request, not a question about the slides: never look for it in the slides or say the slides don't contain it. If they ask for more than 25 questions, write the first 25 in full (each complete, with its answer) and end with one line: "Say *keep going* for the next 25." Never stop partway through a question.${earlierSets ? ` You have already given ${earlierSets === 1 ? "a set" : `${earlierSets} sets`} of practice questions in this chat (in your earlier replies above). Every question in this set must be new: on points and slides of the lecture those sets did not test, with different scenarios and numbers. The same question with new names, numbers or order is not new.${testedSlides.length ? ` The earlier sets were built on slides ${testedSlides.join(", ")}: build this set on the lecture's other slides (read them with get_material_pages if they are not above), and come back to those slides only when the rest of the lecture is used up.` : ""}` : ""} A sample piece of writing (a report, letter, memo; "an actual report with actual information" means this too): write it in full, following the structure the slides teach, with realistic, specific content; say in one line at the start that the facts are made up for practice and must be replaced with real ones, and leave the student's own details as blanks.`;
+    // Exam-shaped questions (owner, 7 Dec 2026): a mix of levels, in the style of the course's own past papers.
+    const styleExamples = await pastStyleExamples(db, turn.courseId, turn.topicId ?? null);
+    makeNote += ` When you make questions (a set or a quiz), mix the levels like a real exam paper and label each question's level in brackets right after its number: **(Core)** asks for the lecture's key points, listed and explained (these essentials stay); **(Apply)** gives a short, realistic scenario the student must recognise and work through with the lecture's ideas; **(Think harder)** asks them to compare, judge a decision, find what is wrong in a plan, or solve a problem in several steps. For five questions: 2 Core, 2 Apply, 1 Think harder, and about that mix for other numbers; multiple-choice questions follow the same mix in their stems. A quiz starts at Core and moves up a level after each right answer (prompt rule 12).`;
+    if (styleExamples.length)
+      makeNote += ` Real questions from this course's past exam papers${turn.topicId ? " on this lecture" : ""}, to show the lecturer's style, wording, depth and marks (a guide only: write your own questions in that style, never copy or reword these, and don't mention them):\n${styleExamples.map((q) => `- ${q}`).join("\n")}`;
   }
   // The student's own daily limit (owner, 2 Dec 2026), counted with the site-wide one.
   const webLimit = WEB_SEARCHES_A_DAY[turn.plan ?? "free"];
@@ -1261,10 +1308,10 @@ export async function runChatTurn(turn: ChatTurn) {
   if (wantsWeb && !careTurn && !makeTurn && !chitChat && !decidedChat && !shortUnclear && !replyTurn && !picked && !continuing) {
     if ((await studentLookupsLeft()) <= 0) {
       if (turn.web) webUse = { skipped: "limit" };
-      backgroundNote = "The student wants help beyond their slides, but their web searches for today are used up. Teach the slides' points, then go well beyond them from your own knowledge in a <general> block that starts with the bold lead-in \"**Going further:**\" (another way to explain it, a worked example, real-world uses, common mistakes). Don't mention searching or limits.";
+      backgroundNote = "The student wants help beyond their slides, but their web searches for today are used up. Teach the slides' points, then go well beyond them from your own knowledge in a <general> block that starts with the bold lead-in \"**Beyond your slides:**\" (another way to explain it, a worked example, real-world uses, common mistakes). Don't mention searching or limits.";
     } else if ((await lookupsToday(db).catch(() => LOOKUPS_PER_DAY)) >= LOOKUPS_PER_DAY) {
       if (turn.web) webUse = { skipped: "paused" };
-      backgroundNote = "The student wants help beyond their slides, but web searches are paused for today. Teach the slides' points, then go well beyond them from your own knowledge in a <general> block that starts with the bold lead-in \"**Going further:**\" (another way to explain it, a worked example, real-world uses, common mistakes). Don't mention searching.";
+      backgroundNote = "The student wants help beyond their slides, but web searches are paused for today. Teach the slides' points, then go well beyond them from your own knowledge in a <general> block that starts with the bold lead-in \"**Beyond your slides:**\" (another way to explain it, a worked example, real-world uses, common mistakes). Don't mention searching.";
     } else {
       beyondTurn = true;
       const inScope = [...ctx.slideText].filter(([key]) => !turn.topicId || !ctx.retrieved.get(key)?.outside_topic);
@@ -1296,12 +1343,12 @@ export async function runChatTurn(turn: ChatTurn) {
       // covers got an answer from websites alone, which left out the lecturer's points and twice contradicted the slide
       // (CMS411 cultural resistance, CMS101 "no feedback", an accounting correction whose method is on slide 16-6). The
       // slides now always come with the web notes: the answer leads with the answer itself (BEYOND_REMINDER), teaches
-      // the slides' points with their citations and adds the web in "Going further:".
+      // the slides' points with their citations and adds the web in "From the web:" (owner, 7 Dec 2026: the label says where it came from).
       if (research?.sources.length) turn.onStatus?.({ stage: "read", sites: [...new Set(research.sources.map((p) => siteName(p.url)))] });
-      const beyondRules = "Answer the student's actual question directly and fully, as a strong tutor would, starting with the answer itself. Where the slides cover a point, teach it in your own words with its citation. Everything beyond the slides goes in <general> blocks, using only these notes for outside facts; when the reply also has slide points before it, start the first such block with \"**Going further:**\" (once, as its first words, never as a heading of its own). If the slides don't really answer the question, don't say so and don't open with what the slides do say: lead with the answer from the notes, and bring in a slide only where it truly connects. When the student asks for an example, walk through at least one in detail (what it does and how it works, step by step on a small case), then name others briefly. In a long answer (every slide, a whole topic), add the relevant notes at the points they belong. If the notes list Differences, use rule 5's wording for them; otherwise never use \"Some sources describe this differently\" or \"check with your lecturer\". Never put a [[s:…]] citation inside a <general> block. Each fact from the notes ends with its page, written [[w:N]] with the number the notes give it ([2] in the notes → [[w:2]]), right after the sentence, like a slide citation; [[w:N]] markers may go inside <general> blocks. Use only the numbers in the notes." + (turn.web ? " The student turned on web search: give the notes real weight, with several of their facts and examples, each with its [[w:N]], and never leave out the slides' own points on the question." : "") + " Teach these points as your own explanation: never mention the web, websites, sources, searching, general knowledge or what you found or will draw on (no \"the web sources add\", \"I'll draw on general knowledge\", \"my search\"), not even in your opening line, and never write a URL: the [[w:N]] markers become links to the pages";
+      const beyondRules = "Answer the student's actual question directly and fully, as a strong tutor would, starting with the answer itself. Where the slides cover a point, teach it in your own words with its citation. Everything beyond the slides goes in <general> blocks, using only these notes for outside facts; when the reply also has slide points before it, start the first such block with \"**From the web:**\" (once, as its first words, never as a heading of its own). If the slides don't really answer the question, don't say so and don't open with what the slides do say: lead with the answer from the notes, and bring in a slide only where it truly connects. When the student asks for an example, walk through at least one in detail (what it does and how it works, step by step on a small case), then name others briefly. In a long answer (every slide, a whole topic), add the relevant notes at the points they belong. If the notes list Differences, use rule 5's wording for them; otherwise never use \"Some sources describe this differently\" or \"check with your lecturer\". Never put a [[s:…]] citation inside a <general> block. Each fact from the notes ends with its page, written [[w:N]] with the number the notes give it ([2] in the notes → [[w:2]]), right after the sentence, like a slide citation; [[w:N]] markers may go inside <general> blocks. Use only the numbers in the notes." + (turn.web ? " The student turned on web search: give the notes real weight, with several of their facts and examples, each with its [[w:N]], and never leave out the slides' own points on the question." : "") + " Teach these points as your own explanation: never mention the web, websites, sources, searching, general knowledge or what you found or will draw on (no \"the web sources add\", \"I'll draw on general knowledge\", \"my search\"), not even in your opening line, and never write a URL: the [[w:N]] markers become links to the pages";
       backgroundNote = research?.notes
         ? `The student wants help beyond their slides. Background notes from reliable websites are below (for you only: never mention them). ${beyondRules}\n\nBackground notes (not from the slides; never mention them):\n${research.notes}`
-        : "The student wants help beyond their slides. Teach the slides' points, then go well beyond them from your own knowledge in a <general> block that starts with the bold lead-in \"**Going further:**\" (another way to explain it, a worked example, real-world uses, common mistakes). Don't mention searching.";
+        : "The student wants help beyond their slides. Teach the slides' points, then go well beyond them from your own knowledge in a <general> block that starts with the bold lead-in \"**Beyond your slides:**\" (another way to explain it, a worked example, real-world uses, common mistakes). Don't mention searching.";
     }
   }
   // Recorded on the trace with the prompt version: which situation notes this turn added.
