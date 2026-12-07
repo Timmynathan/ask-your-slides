@@ -1,4 +1,5 @@
 import "server-only";
+import { NPS_TAGS } from "@/lib/feedback/nps-tags";
 import { rangeStart, type Overview, type Range } from "@/lib/admin";
 import type { DeviceStats, RecommendStats, SignInInfo } from "@/lib/admin-shared";
 import { adminClient } from "@/lib/supabase/admin";
@@ -179,10 +180,16 @@ async function deviceCounts(db: ReturnType<typeof adminClient>, from: string | n
  *  more than once counts once, with their latest score. Admins are left out. */
 async function recommendStats(db: ReturnType<typeof adminClient>, from: string | null): Promise<RecommendStats> {
   const exclude = new Set((process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));
-  let q = db.from("nps_responses").select("user_id, score, reason, created_at, profiles(email, display_name)").order("created_at", { ascending: false }).limit(5000);
-  if (from) q = q.gte("created_at", from);
-  const { data, error } = await q;
-  const rows = (error ? [] : ((data ?? []) as unknown as { user_id: string; score: number; reason: string | null; created_at: string; profiles: { email: string; display_name: string | null } | null }[])).filter(
+  // tags since migration 20261207000001; before it's pushed, the same read without them.
+  const read = (cols: string) => {
+    let q = db.from("nps_responses").select(`${cols}, profiles(email, display_name)`).order("created_at", { ascending: false }).limit(5000);
+    if (from) q = q.gte("created_at", from);
+    return q;
+  };
+  let res = await read("user_id, score, reason, tags, created_at");
+  if (res.error?.code === "42703" || res.error?.code === "PGRST204") res = await read("user_id, score, reason, created_at");
+  const { data, error } = res;
+  const rows = (error ? [] : ((data ?? []) as unknown as { user_id: string; score: number; reason: string | null; tags?: string[]; created_at: string; profiles: { email: string; display_name: string | null } | null }[])).filter(
     (r) => !exclude.has((r.profiles?.email ?? "").toLowerCase()),
   );
   const latest = new Map<string, (typeof rows)[number]>();
@@ -191,6 +198,20 @@ async function recommendStats(db: ReturnType<typeof adminClient>, from: string |
   const count = (ok: (s: number) => boolean) => scores.filter(ok).length;
   const promoters = count((s) => s >= 9);
   const detractors = count((s) => s <= 6);
+  // One-tap reasons: each student's latest answer, counted by their plan when they answered.
+  const tagged = [...latest.values()].filter((r) => r.tags?.length);
+  const finalsAt = new Map<string, { starts_at: string; ends_at: string }[]>();
+  if (tagged.length) {
+    const { data: ents } = await db.from("entitlements").select("user_id, starts_at, ends_at").in("user_id", [...new Set(tagged.map((r) => r.user_id))]);
+    for (const e of (ents ?? []) as { user_id: string; starts_at: string; ends_at: string }[]) finalsAt.set(e.user_id, [...(finalsAt.get(e.user_id) ?? []), e]);
+  }
+  const reasons = Object.entries(NPS_TAGS).flatMap(([band, list]) =>
+    list.map((t) => {
+      const who = tagged.filter((r) => r.tags!.includes(t.id));
+      const finals = who.filter((r) => (finalsAt.get(r.user_id) ?? []).some((e) => e.starts_at <= r.created_at && r.created_at < e.ends_at)).length;
+      return { id: t.id, label: t.label, band: band as "low" | "mid" | "high", free: who.length - finals, finals };
+    }),
+  );
   return {
     students: scores.length,
     average: scores.length ? Math.round((10 * scores.reduce((a, b) => a + b, 0)) / scores.length) / 10 : null,
@@ -199,7 +220,8 @@ async function recommendStats(db: ReturnType<typeof adminClient>, from: string |
     passives: scores.length - promoters - detractors,
     detractors,
     scores: Array.from({ length: 11 }, (_, s) => ({ score: 10 - s, n: count((x) => x === 10 - s) })),
-    responses: rows.slice(0, 200).map((r) => ({ score: r.score, reason: r.reason, email: r.profiles?.email ?? "", name: r.profiles?.display_name ?? null, createdAt: r.created_at })),
+    reasons,
+    responses: rows.slice(0, 200).map((r) => ({ score: r.score, reason: r.reason, tags: r.tags ?? [], email: r.profiles?.email ?? "", name: r.profiles?.display_name ?? null, createdAt: r.created_at })),
   };
 }
 

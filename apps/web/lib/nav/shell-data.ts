@@ -47,7 +47,7 @@ export async function shellData(supabase: SupabaseClient, user: { id: string; em
 }
 
 /** Paid Finals (gift link), or Free and Invite 5 not used yet (referral). Fails closed. */
-async function canInviteFor(userId: string): Promise<boolean> {
+export async function canInviteFor(userId: string): Promise<boolean> {
   try {
     const { data } = await adminClient().from("entitlements").select("source, starts_at, ends_at").eq("user_id", userId);
     const rows = (data ?? []) as { source: string; starts_at: string; ends_at: string }[];

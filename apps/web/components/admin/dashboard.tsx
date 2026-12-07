@@ -7,6 +7,7 @@
 //   Courses: every course with its students and questions, grouped by department.
 //   Health: error codes, slowest and most expensive answers.
 // Read-only. Data: public.admin_overview() via the server. The tab is kept in the URL (?tab=).
+import { NPS_TAG_LABEL } from "@/lib/feedback/nps-tags";
 import { errorInfo, splitErrors } from "@/lib/admin/error-codes";
 import { Activity, AlertTriangle, ChevronDown, Coins, Crown, Download, Gauge, HeartHandshake, MessageSquare, Repeat, Smile, ThumbsDown, ThumbsUp, Timer, Users, Wallet, type LucideIcon } from "lucide-react";
 import { featureLabel } from "@/lib/feedback-features";
@@ -480,6 +481,7 @@ function Recommend({ data }: { data: RecommendStats }) {
                   <span className="w-12 shrink-0 tabular-nums font-medium text-ink">{r.score}/10</span>
                   <span className="min-w-0">
                     <span className="block truncate text-ink">{r.name ?? r.email}</span>
+                    {r.tags.length > 0 && <span className="block text-muted">{r.tags.map((t) => NPS_TAG_LABEL[t] ?? t).join(" · ")}</span>}
                     {r.reason && <span className="block text-muted">{r.reason.length > 120 ? `${r.reason.slice(0, 120)}…` : r.reason}</span>}
                   </span>
                 </li>
@@ -489,6 +491,32 @@ function Recommend({ data }: { data: RecommendStats }) {
           {data.responses.length > 6 && <p className="mt-3 text-xs text-muted">Everyone is in the Feedback tab.</p>}
         </Card>
       </div>
+      <Card title="Why they scored (one-tap reasons, since 7 Dec 2026)">
+        {data.reasons.every((r) => r.free + r.finals === 0) ? (
+          <p className="text-sm text-muted">No reasons tapped yet in this period.</p>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-3">
+            {(["low", "mid", "high"] as const).map((band) => (
+              <div key={band}>
+                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">{band === "low" ? "Critics (0–6): what let them down" : band === "mid" ? "Neutral (7–8): what would make it a 10" : "Fans (9–10): what they like most"}</p>
+                <ul className="space-y-1.5 text-sm">
+                  {data.reasons
+                    .filter((r) => r.band === band)
+                    .sort((a, b) => b.free + b.finals - (a.free + a.finals))
+                    .map((r) => (
+                      <li key={r.id} className="flex items-baseline justify-between gap-3">
+                        <span className={r.free + r.finals ? "text-ink" : "text-muted"}>{r.label}</span>
+                        <span className="shrink-0 tabular-nums text-muted">
+                          <span className="font-medium text-ink">{r.free + r.finals}</span> · Free {r.free} · Finals {r.finals}
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
     </div>
   );
 }
@@ -517,7 +545,14 @@ function RecommendAnswers({ rows, newSince }: { rows: RecommendStats["responses"
                   <span>{r.email}</span>
                   <span>· {new Date(r.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" })}</span>
                 </div>
-                <p className={`mt-1 whitespace-pre-wrap text-sm ${r.reason ? "text-ink" : "text-muted"}`}>{r.reason ?? "No reason written."}</p>
+                {r.tags.length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {r.tags.map((t) => (
+                      <span key={t} className="rounded-full bg-sunken px-2.5 py-0.5 text-xs text-ink">{NPS_TAG_LABEL[t] ?? t}</span>
+                    ))}
+                  </div>
+                )}
+                <p className={`mt-1 whitespace-pre-wrap text-sm ${r.reason ? "text-ink" : "text-muted"}`}>{r.reason ?? (r.tags.length ? "No words written." : "No reason given.")}</p>
               </div>
             </li>
           ))}

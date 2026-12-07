@@ -1,4 +1,5 @@
 import "server-only";
+import { NPS_TAG_LABEL } from "@/lib/feedback/nps-tags";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { attentionReasons } from "@/lib/admin/attention";
 
@@ -91,13 +92,23 @@ export async function weeklyReport(db: Db, now = new Date()): Promise<WeeklyRepo
   const studentComments = comments.filter((c) => isStudent(c.user_id));
 
   // The recommend-us card (nps_responses; none until its migration is pushed). NPS = % 9-10 minus % 0-6.
-  const nps = await all<{ user_id: string; score: number; reason: string | null; created_at: string }>((a, b) =>
-    db.from("nps_responses").select("user_id, score, reason, created_at").gte("created_at", weekStart).range(a, b),
-  ).catch(() => []);
+  // tags (one-tap reasons) since migration 20261207000001; without them until it's pushed.
+  const nps = await all<{ user_id: string; score: number; reason: string | null; tags?: string[]; created_at: string }>((a, b) =>
+    db.from("nps_responses").select("user_id, score, reason, tags, created_at").gte("created_at", weekStart).range(a, b),
+  ).catch(() =>
+    all<{ user_id: string; score: number; reason: string | null; tags?: string[]; created_at: string }>((a, b) =>
+      db.from("nps_responses").select("user_id, score, reason, created_at").gte("created_at", weekStart).range(a, b),
+    ).catch(() => []),
+  );
   const npsWeek = nps.filter((r) => isStudent(r.user_id));
   const npsLine = npsWeek.length
     ? `Recommend score: ${npsWeek.length} answered, average ${(npsWeek.reduce((s, r) => s + r.score, 0) / npsWeek.length).toFixed(1)} of 10, NPS ${Math.round((100 * (npsWeek.filter((r) => r.score >= 9).length - npsWeek.filter((r) => r.score <= 6).length)) / npsWeek.length)}.`
     : "Recommend score: nobody answered the card this week.";
+  const tapCounts = new Map<string, number>();
+  for (const r of npsWeek) for (const t of r.tags ?? []) tapCounts.set(t, (tapCounts.get(t) ?? 0) + 1);
+  const npsTaps = tapCounts.size
+    ? `Reasons tapped: ${[...tapCounts].sort((a, b) => b[1] - a[1]).map(([t, k]) => `${NPS_TAG_LABEL[t] ?? t}: ${k}`).join(" · ")}.`
+    : null;
   const npsReasons = npsWeek.filter((r) => r.reason).slice(0, 5).map((r) => `${r.score}/10: "${r.reason!.replace(/\s+/g, " ").slice(0, 200)}"`);
 
   // Answers that need a look (lib/admin/attention.ts).
@@ -179,6 +190,7 @@ export async function weeklyReport(db: Db, now = new Date()): Promise<WeeklyRepo
       title: "What students told us",
       lines: [
         npsLine,
+        ...(npsTaps ? [npsTaps] : []),
         ...npsReasons,
         `Ratings: ${up} thumbs up, ${down.length} thumbs down (${rWeek.length} in all, ${change(rWeek.length, rLast)}).`,
         ...(down.length ? [`Thumbs-down reasons: ${[...new Set(down.map((d) => d.reason ?? "no reason"))].join(", ")}.`] : []),

@@ -89,7 +89,9 @@ export interface RecommendStats {
   detractors: number;
   scores: { score: number; n: number }[];
   /** Every answer in the period, newest first (up to 200): who, the exact score, and their reason if any. */
-  responses: { score: number; reason: string | null; email: string; name: string | null; createdAt: string }[];
+  responses: { score: number; reason: string | null; tags: string[]; email: string; name: string | null; createdAt: string }[];
+  /** The one-tap reasons (lib/feedback/nps-tags.ts, since 7 Dec 2026): how many students tapped each, by plan at the time. */
+  reasons: { id: string; label: string; band: "low" | "mid" | "high"; free: number; finals: number }[];
 }
 
 export const TABS = [
