@@ -5,7 +5,7 @@
 // "Past questions" in the Topics panel, or from a topic chat's "N past questions" chip (practice for
 // that topic, with a way back to the chat). Answers are fetched only after an attempt.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, X } from "lucide-react";
+import { Camera, MessageCircleQuestion, X } from "lucide-react";
 import { blobToDataUrl, shrinkImage } from "@/lib/ui/shrink-image";
 import { useDictation } from "@/lib/ui/use-dictation";
 import "katex/dist/katex.min.css";
@@ -61,6 +61,9 @@ interface Props {
   /** A Finals-only part was tapped: open the pricing sheet. */
   onLimit(code: LimitCode, resetsAt: string | null): void;
   partnerName: string;
+  /** "Ask about this answer" (owner, 7 Dec 2026: a student didn't understand a model answer): the question and its
+   *  answer go into the chat box, ready for the student to say what they don't get. */
+  onAskAbout?(text: string): void;
 }
 
 const cache = new Map<string, Promise<PastData>>();
@@ -82,7 +85,7 @@ function loadPast(courseId: string): Promise<PastData> {
   return cache.get(courseId)!;
 }
 
-export function PastPanel({ course, topics, topicId, paperId = null, onBack, onCite, onRemaining, onLimit, partnerName }: Props) {
+export function PastPanel({ course, topics, topicId, paperId = null, onBack, onCite, onRemaining, onLimit, partnerName, onAskAbout }: Props) {
   const [data, setData] = useState<PastData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false); // Free: past questions are Finals only (server says 403 "past")
@@ -169,6 +172,7 @@ export function PastPanel({ course, topics, topicId, paperId = null, onBack, onC
             onLimit={onLimit}
             partnerName={partnerName}
             onPaper={setQuestionPaper}
+            onAskAbout={onAskAbout}
           />
         ) : (
           <Picker course={course} topics={topics} data={data} onPick={practise} />
@@ -250,6 +254,7 @@ function Practice(props: {
   partnerName: string;
   /** The current question's paper, so the original paper beside it follows along. */
   onPaper?(paperId: string | null): void;
+  onAskAbout?(text: string): void;
 }) {
   const { course, topics, data, selection } = props;
   const [freeUsed, setFreeUsed] = useState<string[]>(data.access.freeQuestions);
@@ -539,7 +544,17 @@ function Practice(props: {
         )}
         {error && <p className="mt-3 text-sm text-rose-700 dark:text-rose-300">{error}</p>}
 
-        {result && <ResultView result={result} draft={q.type === "mcq" ? null : draft} photos={q.type === "mcq" ? [] : shots.map((x) => x.url)} course={course} onCite={props.onCite} partnerName={props.partnerName} />}
+        {result && (
+          <ResultView
+            result={result}
+            draft={q.type === "mcq" ? null : draft}
+            photos={q.type === "mcq" ? [] : shots.map((x) => x.url)}
+            course={course}
+            onCite={props.onCite}
+            partnerName={props.partnerName}
+            onAsk={props.onAskAbout ? () => props.onAskAbout!(askAboutText(q, data, result)) : undefined}
+          />
+        )}
       </article>
 
       <div className="mt-4 flex items-center justify-between">
@@ -554,7 +569,18 @@ function Practice(props: {
   );
 }
 
-function ResultView({ result, draft, photos, course, onCite, partnerName }: { result: Result; draft: string | null; photos: string[]; course: CourseItem; onCite(k: string): void; partnerName: string }) {
+/** The chat text for "Ask about this answer": the question (with its stem), the answer shown, and an open end for
+ *  what the student doesn't get. Kept under the chat box's 4,000 characters. */
+function askAboutText(q: PastQuestion, data: PastData, result: Result): string {
+  const paper = q.paper_id ? data.papers.find((p) => p.id === q.paper_id) : null;
+  const stem = q.parent_id ? data.questions.find((x) => x.id === q.parent_id)?.text : null;
+  const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n)}…` : t);
+  const question = clip([stem, q.text].filter(Boolean).join("\n"), 1200);
+  const answer = result.mode === "mcq" ? `The answer is ${result.answer_key}.${result.explanation ? ` ${result.explanation}` : ""}` : result.model_answer ?? "";
+  return `Help me understand the answer to this past question${paper ? ` (${paperLabel(paper)} ${q.number})` : ""}:\n"${question}"\n\nThe answer given was:\n"${clip(answer.replace(/\[\[[sw]:[^\]]+\]\]/g, "").replace(/<\/?(general|answer)>/g, "").replace(/\n{3,}/g, "\n\n").trim(), 2000)}"\n\nWhat I don't understand is: `;
+}
+
+function ResultView({ result, draft, photos, course, onCite, partnerName, onAsk }: { result: Result; draft: string | null; photos: string[]; course: CourseItem; onCite(k: string): void; partnerName: string; onAsk?(): void }) {
   return (
     <div className="mt-5 space-y-4 border-t border-line pt-4">
       {result.grounding === "general" && (
@@ -610,6 +636,16 @@ function ResultView({ result, draft, photos, course, onCite, partnerName }: { re
             <Answer text={result.model_answer} citations={result.citations} fallback={null} topicTitle={null} courseName={courseName(course)} courseId={course.id} sortOrder={course.sort_order} onCite={onCite} partnerName={partnerName} />
           </div>
         )
+      )}
+      {onAsk && (result.model_answer || result.explanation || result.answer_key) && (
+        <button
+          type="button"
+          onClick={onAsk}
+          className="inline-flex items-center gap-2 self-start rounded-full px-4 py-2 text-[14px] font-medium text-brand ring-1 ring-line-strong transition hover:bg-sunken"
+        >
+          <MessageCircleQuestion size={17} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
+          Ask about this answer
+        </button>
       )}
     </div>
   );

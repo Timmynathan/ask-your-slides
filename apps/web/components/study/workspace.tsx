@@ -346,6 +346,11 @@ export function Workspace(data: WorkspaceData) {
                   topicId={past === "topic" ? topicId : null}
                   paperId={past === "list" ? pastPaper : null}
                   onBack={() => setPast(null)}
+                  onAskAbout={(text) => {
+                    // Back to the chat (kept mounted underneath) with the question in the box to finish.
+                    setPast(null);
+                    setPrefill({ text, n: Date.now() });
+                  }}
                   onCite={setPreview}
                   onRemaining={onRemaining}
                   onLimit={onLimit}
