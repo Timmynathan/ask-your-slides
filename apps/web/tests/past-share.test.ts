@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-const { review, titleOverlap } = await import("@/lib/past/share");
+const { review, titleOverlap, parentIndexes } = await import("@/lib/past/share");
 
 // The AI reviewer's course check for shared past papers (owner, 7 Dec 2026), on the real cases from the paper audit.
 const course = (code: string, title: string, aliases: string[] = []) => ({ id: "c", code, title, aliases, code_confirmed: true });
@@ -40,5 +40,13 @@ describe("shared paper review", () => {
   it("compares titles by shared words", () => {
     expect(titleOverlap("Strategic Financial Management", "Financial Management")).toBeLessThan(0.85);
     expect(titleOverlap("Database Management II", "Database Management II")).toBe(1);
+  });
+});
+
+describe("shared paper question parents", () => {
+  it("keeps two sections' Q1s apart (MCM215, 8 Dec 2026)", () => {
+    const q = (number: string, parent: string | null, section: string | null) => ({ number, parent, section });
+    const qs = [q("Q1", null, "A"), q("Q1a", "Q1", "A"), q("Q1", null, "B"), q("Q1a", "Q1", "B"), q("Q2", null, null), q("Q2a", "Q2", null), q("Q9a", "Q9", null)];
+    expect(parentIndexes(qs)).toEqual([null, 0, null, 2, null, 4, null]);
   });
 });

@@ -65,7 +65,7 @@ export type Extraction = z.infer<typeof Extraction>;
 export const SHARE_PROMPT = (course: { code: string; title: string; aliases: string[] }) => `A student at Pan-Atlantic University (PAU) shared these page(s), saying they are an original past exam or test paper for the course ${course.code} ${course.title}${course.aliases.length ? ` (older codes: ${course.aliases.join(", ")})` : ""}. You are transcribing it so other students can practise with it, and telling the reviewer what it really is.
 
 First, document:
-- kind: question_paper (the questions set for an exam, test, quiz or assignment), marking_guide_or_answers (a marking scheme or model answers), student_answer_script (a student's written answers, even if the questions are also visible), notes_or_slides (lecture notes, slides, a handout, a textbook page), other.
+- kind: question_paper (the printed questions set for an exam, test, quiz or assignment; still a question paper when a student has written answers, ticks or notes on it), marking_guide_or_answers (a marking scheme or model answers), student_answer_script (an answer booklet or sheet that is mostly a student's own writing, not the printed question paper), notes_or_slides (lecture notes, slides, a handout, a textbook page), other.
 - readable: clear, partly (some questions can't be read), unreadable.
 - summary: one plain sentence saying what it is (e.g. "A 2024/25 first-semester exam paper for ACC 404 Financial Management, 3 pages").
 
@@ -188,6 +188,21 @@ function sessionOf(printed: string | null, fallback: string): string {
   return Number(end) === Number(m[1]) + 1 ? `${m[1]}/${end}` : fallback;
 }
 
+/** For each question, the index of the entry it belongs to (null for top-level). A part points at the nearest
+ *  earlier entry with its parent's number, preferring the same section, so two sections' "Q1"s stay apart. */
+export function parentIndexes(qs: { number: string; parent: string | null; section: string | null }[]): (number | null)[] {
+  return qs.map((q, i) => {
+    if (!q.parent) return null;
+    let any: number | null = null;
+    for (let j = i - 1; j >= 0; j--) {
+      if (qs[j].number !== q.parent) continue;
+      if (qs[j].section === q.section) return j;
+      any ??= j;
+    }
+    return any;
+  });
+}
+
 /** Reads, checks and stores one shared paper. Returns the stored paper's id and the report. */
 export async function processShare(
   db: Db,
@@ -204,23 +219,27 @@ export async function processShare(
   const x = read.output;
   let cost = ((read.usage.inputTokens ?? 0) * USD_PER_MTOK.input + (read.usage.outputTokens ?? 0) * USD_PER_MTOK.output) / 1e6;
 
-  // Each question with its stem, as searched and embedded.
-  const byNumber = new Map(x.questions.map((q) => [q.number, q]));
-  const full = (q: Extraction["questions"][number]) => {
+  // Each question with its stem, as searched and embedded. A question with parts may have no words of its own:
+  // it gets no embedding (Voyage refuses empty text; the MCM215 share that failed on 8 Dec 2026).
+  const parents = parentIndexes(x.questions);
+  const full = (i: number) => {
     const stems: string[] = [];
-    let p = q.parent ? byNumber.get(q.parent) : undefined;
-    for (let guard = 0; p && guard < 4; guard++, p = p.parent ? byNumber.get(p.parent) : undefined) if (p.text.trim()) stems.unshift(p.text);
-    return [...stems, q.text].join("\n").slice(0, 3000);
+    let p = parents[i];
+    for (let guard = 0; p !== null && guard < 4; guard++, p = parents[p]) if (x.questions[p].text.trim()) stems.unshift(x.questions[p].text);
+    return [...stems, x.questions[i].text].join("\n").trim().slice(0, 3000);
   };
-  const texts = x.questions.map(full);
-  const vectors = texts.length ? await embedDocuments(texts) : [];
+  const texts = x.questions.map((_, i) => full(i));
+  const filled = texts.map((t, i) => ({ t, i })).filter(({ t }) => t);
+  const embedded = filled.length ? await embedDocuments(filled.map(({ t }) => t)) : [];
+  const vectors: (number[] | null)[] = texts.map(() => null);
+  filled.forEach(({ i }, k) => (vectors[i] = embedded[k]));
 
   // On this course's slides? (the same search the chat uses)
   let onSlides = 0;
-  const leaves = x.questions.map((q, i) => ({ q, i })).filter(({ q }) => q.text.trim());
+  const leaves = x.questions.map((q, i) => ({ q, i })).filter(({ q, i }) => q.text.trim() && vectors[i]);
   await Promise.all(
     leaves.map(async ({ i }) => {
-      const hits = await matchSlides(db, { courseId: args.course.id, embedding: vectors[i], query: texts[i].slice(0, 500), k: 3 }).catch(() => []);
+      const hits = await matchSlides(db, { courseId: args.course.id, embedding: vectors[i]!, query: texts[i].slice(0, 500), k: 3 }).catch(() => []);
       if (hits.some((h) => (h.similarity ?? 0) >= SLIDE_MATCH)) onSlides++;
     }),
   );
@@ -262,29 +281,32 @@ export async function processShare(
   );
 
   if (report.passed) {
-    // Questions in order, parents first so parts can point at them.
-    const ids = new Map<string, string>();
-    for (const q of x.questions) ids.set(q.number, crypto.randomUUID());
-    must(
-      await db.from("past_questions").insert(
-        x.questions.map((q, i) => ({
-          id: ids.get(q.number)!,
-          course_id: args.course.id,
-          paper_id: args.id,
-          origin: "past_paper",
-          number: q.number,
-          parent_id: q.parent ? (ids.get(q.parent) ?? null) : null,
-          section: q.section,
-          text: q.text,
-          marks: q.marks,
-          type: q.type,
-          options: q.type === "mcq" ? q.options : null,
-          extraction_confidence: q.confidence,
-          embedding: JSON.stringify(vectors[i]),
-          sort_order: i,
-        })),
-      ),
+    // Questions in order, parents first so parts can point at them. One id per entry, not per number: Sections A
+    // and B can both have a "Q1" (the MCM215 share whose questions failed to save, 8 Dec 2026).
+    const ids = x.questions.map(() => crypto.randomUUID());
+    const saved = await db.from("past_questions").insert(
+      x.questions.map((q, i) => ({
+        id: ids[i],
+        course_id: args.course.id,
+        paper_id: args.id,
+        origin: "past_paper",
+        number: q.number,
+        parent_id: parents[i] === null ? null : ids[parents[i]!],
+        section: q.section,
+        text: q.text,
+        marks: q.marks,
+        type: q.type,
+        options: q.type === "mcq" ? q.options : null,
+        extraction_confidence: q.confidence,
+        embedding: vectors[i] ? JSON.stringify(vectors[i]) : null,
+        sort_order: i,
+      })),
     );
+    if (saved.error) {
+      // No paper without its questions: the student is told to try again, and a retry starts clean.
+      await db.from("past_papers").delete().eq("id", args.id);
+      throw new Error(`DB: ${saved.error.message} (${saved.error.code})`);
+    }
     await sendAlert(db, {
       kind: "paper",
       subject: `Shared past paper: ${args.course.code} (${report.questions} questions)`,
