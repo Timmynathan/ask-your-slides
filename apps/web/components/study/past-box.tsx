@@ -29,8 +29,8 @@ export function PastBox({ papers, total, active, onOpenPaper, onOpenMap, onShare
         </p>
         <p className="mt-1 text-[12.5px] leading-snug">No past papers for this course yet.</p>
         {onShare && (
-          <button type="button" onClick={onShare} className="mt-2.5 w-full rounded-full bg-white px-3.5 py-2 text-[13px] font-medium text-[#0e1664] transition hover:bg-white/90 active:scale-[0.98]">
-            Have the original paper? Share it
+          <button type="button" onClick={onShare} className="mt-2.5 w-full truncate whitespace-nowrap rounded-full bg-white px-3.5 py-2 text-[13px] font-medium text-[#0e1664] transition hover:bg-white/90 active:scale-[0.98]">
+            Share the original paper
           </button>
         )}
         {onShare && reward && <p className="mt-2 text-center text-[12px] text-white/80">Get Finals free once we&apos;ve checked it.</p>}

@@ -8,7 +8,6 @@ import { useEffect, useRef, useState } from "react";
 import { FileText, ImagePlus, X } from "lucide-react";
 import { shrinkImage } from "@/lib/ui/shrink-image";
 import type { CourseItem } from "@/lib/study/types";
-import { courseName } from "@/lib/study/course-code";
 
 const MAX_PAGES = 15;
 // The sessions a past paper could be from, newest first.
@@ -112,9 +111,7 @@ export function SharePaperDialog({ course, onClose, onOpenPaper, reward = false 
         ) : (
           <>
             <h2 className="pr-8 font-heading text-[21px] font-semibold leading-snug">Share an original past paper</h2>
-            <p className="mt-2 text-[14.5px] text-muted">
-              Help your coursemates: share the real {courseName(course)} exam or test paper, as it was handed out. We check it&apos;s from this course, you can practise it straight away, and everyone else gets it once we&apos;ve reviewed it.
-            </p>
+            <p className="mt-2 text-[14.5px] text-muted">Help your classmates out and share the real exam or test paper.</p>
             {reward && (
               <p className="mt-3 rounded-xl bg-sunken px-4 py-3 text-[14px] text-ink">
                 We don&apos;t have a past paper for this course yet. Share the first one and <strong className="font-semibold">get Finals free</strong> once we&apos;ve checked it.
@@ -175,9 +172,7 @@ export function SharePaperDialog({ course, onClose, onOpenPaper, reward = false 
               <button type="button" onClick={share} disabled={!files.length || working} className="rounded-full bg-brand px-6 py-3 text-[15px] font-medium text-brand-ink transition hover:opacity-90 disabled:opacity-50">
                 {working ? "Sharing…" : "Share paper"}
               </button>
-            </div>
-            <p className="mt-4 text-[12px] leading-relaxed text-muted">Only the questions are shown to others, never your photos. Just want help with a paper? Use + in the chat box instead.</p>
-          </>
+            </div>          </>
         )}
       </div>
     </div>
