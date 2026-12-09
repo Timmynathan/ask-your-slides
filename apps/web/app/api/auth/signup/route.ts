@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { isPauEmail, normalizeEmail, PAU_EMAIL_ERROR } from "@/lib/auth/email";
+import { emailProblem } from "@/lib/auth/allowed";
+import { normalizeEmail } from "@/lib/auth/email";
 import { directSignupEnabled } from "@/lib/auth/signup-mode";
 import { adminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -17,7 +18,8 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
   const email = normalizeEmail(body?.email);
   const password = typeof body?.password === "string" ? body.password : "";
-  if (!isPauEmail(email)) return NextResponse.json({ error: PAU_EMAIL_ERROR }, { status: 400 });
+  const problem = await emailProblem(email);
+  if (problem) return NextResponse.json({ error: problem }, { status: 400 });
   if (password.length < MIN_PASSWORD) return NextResponse.json({ error: `Use at least ${MIN_PASSWORD} characters.` }, { status: 400 });
 
   const admin = adminClient();

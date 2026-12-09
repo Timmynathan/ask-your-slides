@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { isPauEmail, normalizeEmail } from "@/lib/auth/email";
+import { emailProblem } from "@/lib/auth/allowed";
+import { normalizeEmail } from "@/lib/auth/email";
 import { adminClient } from "@/lib/supabase/admin";
 
 // GET ?email=…&since=<ms> → {bounced}: did an email to this address bounce since the code was asked for?
@@ -8,7 +9,7 @@ import { adminClient } from "@/lib/supabase/admin";
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const email = normalizeEmail(url.searchParams.get("email"));
-  if (!isPauEmail(email)) return NextResponse.json({ bounced: false });
+  if (await emailProblem(email)) return NextResponse.json({ bounced: false });
   const since = Math.max(Number(url.searchParams.get("since")) || 0, Date.now() - 15 * 60_000);
   const { count, error } = await adminClient()
     .from("email_bounces")

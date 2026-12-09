@@ -33,4 +33,6 @@ export function resolveFlag(key: FlagKey, rows: FlagRow[], overrides: Map<string
   return rows.find((r) => r.key === key)?.site_wide ? master.default_on : one(MASTER_FLAG);
 }
 
-export const flagsKilled = () => process.env.FLAGS_OFF === "1";
+/** Off unless this deployment runs the new version (NEW_VERSION=1, set on staging previews only), so the
+ *  live site never even reads the flag tables. FLAGS_OFF=1 turns everything off anywhere. */
+export const flagsKilled = () => process.env.NEW_VERSION !== "1" || process.env.FLAGS_OFF === "1";

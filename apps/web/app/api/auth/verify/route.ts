@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
-import { isOtpCode, isPauEmail, normalizeEmail, PAU_EMAIL_ERROR } from "@/lib/auth/email";
+import { emailProblem } from "@/lib/auth/allowed";
+import { isOtpCode, normalizeEmail } from "@/lib/auth/email";
 import { createClient } from "@/lib/supabase/server";
 
 /** POST {email, code} → checks the code, sets the session cookie, says where to go next. */
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
   const email = normalizeEmail(body?.email);
-  if (!isPauEmail(email)) {
-    return NextResponse.json({ error: PAU_EMAIL_ERROR }, { status: 400 });
+  const problem = await emailProblem(email);
+  if (problem) {
+    return NextResponse.json({ error: problem }, { status: 400 });
   }
   if (!isOtpCode(body?.code)) {
     console.warn("auth: code not a code", { email });

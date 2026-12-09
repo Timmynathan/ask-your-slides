@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isPauEmail } from "@/lib/auth/email";
+import { emailProblem } from "@/lib/auth/allowed";
 import { safeNext } from "@/lib/auth/next";
 import { createClient } from "@/lib/supabase/server";
 
@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 // with a plain explanation, never a blank error page.
 export async function GET(request: Request) {
   const url = new URL(request.url);
+  const via = url.searchParams.get("via") === "google" ? "google" : "microsoft";
   const next = safeNext(url.searchParams.get("next"));
   const fail = (reason: string) => NextResponse.redirect(new URL(`/sign-in?error=${reason}`, url.origin), { status: 303 });
 
@@ -16,19 +17,19 @@ export async function GET(request: Request) {
   const providerError = url.searchParams.get("error_description") ?? url.searchParams.get("error");
   if (providerError) {
     console.error("Microsoft sign-in returned an error", providerError);
-    return fail(/pau email/i.test(providerError) ? "not_pau" : "microsoft");
+    return fail(/pau email/i.test(providerError) ? "not_pau" : via);
   }
 
   const code = url.searchParams.get("code");
-  if (!code) return fail("microsoft");
+  if (!code) return fail(via);
   const supabase = await createClient();
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
   if (error || !data.user) {
     console.error("exchangeCodeForSession failed", error?.message);
-    return fail("microsoft");
+    return fail(via);
   }
   // Belt and braces: the hook already refuses non-PAU sign-ups.
-  if (!isPauEmail(data.user.email ?? "")) {
+  if (await emailProblem(data.user.email ?? "")) {
     await supabase.auth.signOut({ scope: "local" });
     return fail("not_pau");
   }

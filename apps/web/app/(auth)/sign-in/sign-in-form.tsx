@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { BusyLabel } from "@/components/ui/spinner";
-import { isPauEmail, looksLikeStudentEmail, PAU_EMAIL_ERROR } from "@/lib/auth/email";
+import { ANY_EMAIL_ERROR, emailAllowedWhen, isPauEmail, looksLikeStudentEmail, PAU_EMAIL_ERROR } from "@/lib/auth/email";
 import { safeNext } from "@/lib/auth/next";
 import { passwordHelpMailto, SUPPORT_EMAIL } from "@/lib/auth/support";
 
@@ -89,15 +89,40 @@ function MicrosoftButton({ next, primary = false }: { next: string | null; prima
   );
 }
 
+/** Open sign-up only (flag open_signup): one click with a Google account. */
+function GoogleButton({ next }: { next: string | null }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <a
+      href={`/auth/google${next ? `?next=${encodeURIComponent(next)}` : ""}`}
+      onClick={() => setBusy(true)}
+      aria-busy={busy}
+      className="flex w-full items-center justify-center gap-3 rounded-full bg-card px-4 py-3 text-base font-medium text-ink ring-1 ring-line-strong transition hover:bg-sunken active:scale-[0.98]"
+    >
+      <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden>
+        <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.3-.4-3.5z" />
+        <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+        <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2c-2 1.5-4.5 2.4-7.2 2.4-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+        <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.3-.4-3.5z" />
+      </svg>
+      {busy ? "Opening Google…" : "Continue with Google"}
+    </a>
+  );
+}
+
 const SIGN_IN_ERRORS: Record<string, string> = {
   microsoft: "Microsoft sign-in didn't finish. Try again, or use your email below.",
+  google: "Google sign-in didn't finish. Try again, or use your email below.",
   not_pau: "That Microsoft account isn't a PAU account. Use your @pau.edu.ng account.",
 };
 
 export function SignInForm({
   startWithCode = false,
   directSignup: directSignupSetting = false,
+  openSignup = false,
 }: {
+  /** New version (flag open_signup): any email address, plus Google. Off on the live site. */
+  openSignup?: boolean;
   startWithCode?: boolean;
   /** TEMPORARY (AUTH_DIRECT_SIGNUP=1): Create account is email + password, no emailed code. */
   directSignup?: boolean;
@@ -249,11 +274,11 @@ export function SignInForm({
     const email = String(form.get("email") ?? "").trim().toLowerCase();
     const intent = mode === "reset" ? "reset" : "signup";
     setNotice(null);
-    if (!isPauEmail(email)) {
-      setError(PAU_EMAIL_ERROR);
+    if (!emailAllowedWhen(openSignup, email)) {
+      setError(openSignup ? ANY_EMAIL_ERROR : PAU_EMAIL_ERROR);
       return;
     }
-    if (mode === "signup" && !looksLikeStudentEmail(email) && unusualEmail !== email) {
+    if (mode === "signup" && isPauEmail(email) && !looksLikeStudentEmail(email) && unusualEmail !== email) {
       setUnusualEmail(email);
       return;
     }
@@ -310,10 +335,10 @@ export function SignInForm({
   const emailField = (
     <>
       <label htmlFor="email" className="text-sm font-medium">
-        PAU email
+        {openSignup ? "Email" : "PAU email"}
       </label>
       <input id="email" name="email" type="email" inputMode="email" autoComplete="username" required
-        key={savedEmail} defaultValue={savedEmail} placeholder="you@pau.edu.ng" className={input} />
+        key={savedEmail} defaultValue={savedEmail} placeholder={openSignup ? "you@example.com" : "you@pau.edu.ng"} className={input} />
     </>
   );
   const passwordField = (id: string, label: string, autoComplete: string, hint?: string) => (
@@ -335,18 +360,19 @@ export function SignInForm({
   const signupStep = step.kind === "code-email" ? 1 : step.kind === "code" ? 2 : 3;
   // Create account shows both verified ways side by side (owner, 17 Nov 2026: the code emails now
   // arrive): Continue with Microsoft, or email → code. The 1-2-3 steps appear once the code is sent.
-  const microsoftSignup = mode === "signup" && step.kind === "code-email" && showMicrosoft && !directSignup;
+  const microsoftSignup = mode === "signup" && step.kind === "code-email" && showMicrosoft && !directSignup && !openSignup;
+  const yourEmail = openSignup ? "your email" : "your PAU email";
   const head =
     step.kind === "password"
-      ? { title: "Welcome back", sub: "Log in with your PAU email and password." }
+      ? { title: "Welcome back", sub: `Log in with ${yourEmail} and password.` }
       : step.kind === "code-email"
         ? mode === "reset"
-          ? { title: "Reset your password", sub: "We'll email a code to your PAU address, then you choose a new password." }
+          ? { title: "Reset your password", sub: `We'll email a code to ${openSignup ? "you" : "your PAU address"}, then you choose a new password.` }
           : microsoftSignup
             ? { title: "Create your free account", sub: "" }
             : directSignup
-            ? { title: "Create your free account", sub: "Your PAU email and a password. That's it." }
-            : { title: "Create your free account", sub: "Just your PAU email. We'll send you a code to confirm it's you." }
+            ? { title: "Create your free account", sub: `${openSignup ? "Your email" : "Your PAU email"} and a password. That's it.` }
+            : { title: "Create your free account", sub: `Just ${yourEmail}. We'll send you a code to confirm it's you.` }
         : step.kind === "code"
           ? { title: "Check your email", sub: null }
           : { title: mode === "reset" ? "Choose a new password" : "Create a password", sub: null };
@@ -384,7 +410,17 @@ export function SignInForm({
       )}
 
       <div className="mt-6">
-      {showMicrosoft && (step.kind === "password" || (step.kind === "code-email" && mode !== "reset")) && (
+      {openSignup && (step.kind === "password" || (step.kind === "code-email" && mode !== "reset")) && (
+        <div className="mb-6">
+          <GoogleButton next={next} />
+          <div className="mt-6 flex items-center gap-3 text-xs text-muted" aria-hidden>
+            <span className="h-px flex-1 bg-line" />
+            or use your email
+            <span className="h-px flex-1 bg-line" />
+          </div>
+        </div>
+      )}
+      {!openSignup && showMicrosoft && (step.kind === "password" || (step.kind === "code-email" && mode !== "reset")) && (
         <div className="mb-6">
           {/* Create account: Microsoft is the main way (owner, 26 Nov 2026: 14 of 14 Microsoft sign-ups got in, but
               half of one day's emailed-code sign-ups never did, though every code was delivered). */}

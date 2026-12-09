@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { confirmedAccountExists } from "@/lib/auth/account";
-import { isPauEmail, normalizeEmail, PAU_EMAIL_ERROR } from "@/lib/auth/email";
+import { emailProblem } from "@/lib/auth/allowed";
+import { normalizeEmail, PAU_EMAIL_ERROR } from "@/lib/auth/email";
 import { adminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -14,8 +15,9 @@ import { createClient } from "@/lib/supabase/server";
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
   const email = normalizeEmail(body?.email);
-  if (!isPauEmail(email)) {
-    return NextResponse.json({ error: PAU_EMAIL_ERROR }, { status: 400 });
+  const problem = await emailProblem(email);
+  if (problem) {
+    return NextResponse.json({ error: problem }, { status: 400 });
   }
 
   const intent = body?.intent === "signup" || body?.intent === "reset" ? (body.intent as "signup" | "reset") : null;

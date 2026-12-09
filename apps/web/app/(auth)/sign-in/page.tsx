@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { openSignupOn } from "@/lib/auth/allowed";
 import { Logo } from "@/components/brand/logo";
 import { Mascot } from "@/components/mascot/mascot";
 import { directSignupEnabled } from "@/lib/auth/signup-mode";
@@ -24,12 +26,20 @@ export function AuthPage(props: Props) {
             <Mascot partner="ada" size={44} />
             <Mascot partner="musa" size={44} />
           </div>
-          <SignInForm startWithCode={props.signUp} directSignup={directSignupEnabled()} />
+          {/* The PAU-only form shows at once; with open sign-up on (staging), the open form replaces it. */}
+          <Suspense fallback={<SignInForm startWithCode={props.signUp} directSignup={directSignupEnabled()} />}>
+            <Form signUp={props.signUp} />
+          </Suspense>
         </div>
       </main>
       <AuthAside signUp={!!props.signUp} />
     </div>
   );
+}
+
+async function Form({ signUp }: { signUp?: boolean }) {
+  const open = await openSignupOn();
+  return <SignInForm startWithCode={signUp} directSignup={directSignupEnabled()} openSignup={open} />;
 }
 
 export default function SignInPage() {
