@@ -148,7 +148,7 @@ export function StudyTools({
       {only && !current && (
         <div className="mt-4 rounded-2xl border border-dashed border-line-strong bg-card px-6 py-10 text-center">
           <p className="text-[16px] font-medium text-ink">{TOOLS.find((t) => t.kind === only)!.label} from your files</p>
-          <p className="mx-auto mt-1 max-w-sm text-[14px] text-muted">{ready ? "Made from every file in this set, each point linked to its page." : "Add a file first: these are made from your files."}</p>
+          <p className="mx-auto mt-1 max-w-sm text-[14px] text-muted">{ready ? "Made from every material in this course, each point linked to its page." : "Add materials first: these are made from them."}</p>
           <button type="button" disabled={!ready} onClick={() => make(only)} className="mt-5 rounded-full bg-brand px-5 py-2.5 text-[14.5px] font-medium text-brand-ink hover:opacity-90 disabled:opacity-50">
             {TOOLS.find((t) => t.kind === only)!.make}
           </button>
