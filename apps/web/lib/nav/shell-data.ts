@@ -5,6 +5,7 @@ import { programmeChoices, sidebarTitle } from "@/lib/programmes";
 import { myCourses } from "@/lib/study/my-courses";
 import { GIFTS_ON, REFERRALS_ON } from "@/lib/plans/config";
 import { adminClient } from "@/lib/supabase/admin";
+import { studySetsOn } from "@/lib/study-sets/server";
 
 // What the sidebar needs on pages that aren't the dashboard (Plans and pricing, Settings, Your profile:
 // owner, 21 Nov 2026): the programme title, the student's courses (for Upload) and their latest chats.
@@ -18,6 +19,8 @@ export interface ShellData {
   /** "Invite friends" shows in the menu (owner, 5 Dec 2026): students who paid (their gift link) and Free
    *  students who haven't used Invite 5, get Finals yet. */
   canInvite: boolean;
+  /** "Study sets" shows in the menu (new version, flag study_sets; always false on the live site). */
+  studySets: boolean;
 }
 
 const RECENT_MAX = 60;
@@ -25,11 +28,12 @@ const withChat = (href: string, id: string) => `${href}${href.includes("?") ? "&
 
 export async function shellData(supabase: SupabaseClient, user: { id: string; email?: string | null }): Promise<ShellData> {
   const { data: profile } = await supabase.from("profiles").select("display_name, programme, level").eq("id", user.id).single();
-  const [courses, choices, { data: chats }, paid] = await Promise.all([
+  const [courses, choices, { data: chats }, paid, sets] = await Promise.all([
     myCourses(supabase, profile?.level ?? null),
     programmeChoices(supabase),
     supabase.from("conversations").select("id, title, course_id, updated_at").order("updated_at", { ascending: false }).limit(RECENT_MAX),
     canInviteFor(user.id),
+    studySetsOn(user.id),
   ]);
   const byId = new Map(courses.map((c) => [c.id, c]));
   return {
@@ -43,6 +47,7 @@ export async function shellData(supabase: SupabaseClient, user: { id: string; em
       }),
     user: { email: user.email ?? "", displayName: profile?.display_name ?? null },
     canInvite: paid,
+    studySets: sets,
   };
 }
 

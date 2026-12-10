@@ -8,12 +8,16 @@ import { isPartnerId } from "@/lib/partners";
 import { programmeChoices } from "@/lib/programmes";
 import { planOffer } from "@/lib/plans/offer";
 import { paymentsOpen } from "@/lib/plans/manual-pay";
+import { openAccountHome } from "@/lib/study-sets/server";
 
 export const metadata: Metadata = { title: "Welcome · Ask Your Slides" };
 
 async function Loaded({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const next = safeNext((await searchParams).next);
   const { supabase, user } = await requireUser();
+  // New version (flag study_sets): accounts outside PAU start with a study set, not the PAU programme picker.
+  const home = await openAccountHome(user);
+  if (home) redirect(home);
   const [{ data: profile, error: profileError }, choices] = await Promise.all([
     supabase.from("profiles").select("display_name, onboarded, study_partner, programme, level").eq("id", user.id).single(),
     programmeChoices(supabase),

@@ -28,6 +28,12 @@ export const FREE_PRACTICE_PER_COURSE = 0;
  *  Remove a programme here once it has enough papers. */
 export const FREE_PAST_PROGRAMMES: readonly string[] = ["mass-communication", "mechanical-engineering"];
 
+// ── Study sets (new version, flag study_sets, 10 Dec 2026) ─────
+/** Study sets a Free account can have at once (owner, 9 Dec 2026: Free = 1 study set). */
+export const FREE_STUDY_SETS = 1;
+/** Finals: a generous cap, only to stop runaway creation. */
+export const FINALS_STUDY_SETS = 50;
+
 // ── Finals (one-time payment) ───────────────────────────────────
 /** Messages a day. Unlimited summaries, quiz mode. */
 export const FINALS_DAILY = 100;

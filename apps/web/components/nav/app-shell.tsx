@@ -18,7 +18,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { ASK_ANYTHING_ON } from "@/lib/ask-feature";
 import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { History, House, Menu, MessageCircle, PanelLeft, PencilLine, UserPlus, X, type LucideIcon } from "lucide-react";
+import { BookOpen, History, House, Menu, MessageCircle, PanelLeft, PencilLine, UserPlus, X, type LucideIcon } from "lucide-react";
 import { LogoMark } from "@/components/brand/logo";
 import { AccountMenu } from "@/components/ui/account-menu";
 import { HoverLink } from "@/components/ui/hover-link";
@@ -26,7 +26,7 @@ import { UploadDialog } from "./upload-dialog";
 import { FeedbackDialog } from "./feedback-dialog";
 import { RecentChatsPanel } from "./recent-chats-panel";
 
-export type ShellPage = "dashboard" | "chat" | "past" | "account";
+export type ShellPage = "dashboard" | "chat" | "past" | "account" | "sets";
 export interface ShellCourse {
   id: string;
   title: string;
@@ -166,6 +166,7 @@ export function AppShell({
   recent = [],
   user,
   canInvite = false,
+  studySets = false,
   onChangePartner,
   children,
 }: {
@@ -186,12 +187,14 @@ export function AppShell({
   /** "Invite friends" shows in the menu: the gift link for students who paid, Invite 5 for Free students
    *  (owner, 5 Dec 2026); hidden for everyone else. */
   canInvite?: boolean;
+  /** "Study sets" in the menu (new version, flag study_sets). */
+  studySets?: boolean;
   onChangePartner?(): void;
   children: ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const page: ShellPage = pageProp ?? (pathname.startsWith("/chat") ? "chat" : pathname.startsWith("/dashboard") ? "dashboard" : "account");
+  const page: ShellPage = pageProp ?? (pathname.startsWith("/chat") ? "chat" : pathname.startsWith("/dashboard") ? "dashboard" : pathname.startsWith("/sets") ? "sets" : "account");
   const [uploading, setUploading] = useState(false);
   const [openCourse, setCourse] = useState<{ id: string; title: string } | null>(null);
   const [pinned, setPinned] = useState(true);
@@ -352,6 +355,7 @@ export function AppShell({
               <span className={`${railLabel} font-heading text-[16px] text-white`}>Ask Your Slides</span>
             </Link>
             <RailButton label="Dashboard" href="/dashboard" active={page === "dashboard"} icon={House} />
+            {studySets && <RailButton label="Study sets" href="/sets" active={page === "sets"} icon={BookOpen} />}
             {/* Ask anything (owner, 22 Nov 2026): a question opens in the right course's chat. */}
             {ASK_ANYTHING_ON && <RailButton label="Ask anything" href="/chat" active={page === "chat"} icon={MessageCircle} />}
             <RecentChats recent={recent} open={chatsOpen} setOpen={setChatsOpen} />
@@ -429,6 +433,12 @@ export function AppShell({
                 <House size={18} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
                 Dashboard
               </Link>
+              {studySets && (
+                <Link href="/sets" aria-current={page === "sets" ? "page" : undefined} className={`${rowCls} ${page === "sets" ? "bg-white/12 text-white" : ""}`}>
+                  <BookOpen size={18} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
+                  Study sets
+                </Link>
+              )}
               {ASK_ANYTHING_ON && (
                 <Link href="/chat" aria-current={page === "chat" ? "page" : undefined} className={`${rowCls} ${page === "chat" ? "bg-white/12 text-white" : ""}`}>
                   <MessageCircle size={18} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
