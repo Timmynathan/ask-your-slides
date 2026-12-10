@@ -71,12 +71,14 @@ async function inParts<T>(items: T[], run: (item: T) => Promise<{ text: string; 
 /** A PDF, read in parts of PART_PAGES pages, numbered as in the whole file. */
 export async function readPdf(bytes: Uint8Array): Promise<{ text: string; cost: number }> {
   let doc: PDFDocument;
+  let total: number;
   try {
     doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+    // A damaged file can load and then fail here (no page tree): the same message.
+    total = doc.getPageCount();
   } catch {
     throw new Error("This PDF couldn't be opened. Save it again as a PDF (or print it to PDF) and upload that.");
   }
-  const total = doc.getPageCount();
   if (total > MAX_UPLOAD_PAGES) throw new Error(TOO_MANY_PAGES);
   const starts = Array.from({ length: Math.ceil(total / PART_PAGES) }, (_, i) => i * PART_PAGES);
   return inParts(starts, async (start) => {
