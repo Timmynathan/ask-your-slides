@@ -117,10 +117,12 @@ export async function loadHome(supabase: SupabaseClient, db: Db, now = Date.now(
 }
 
 /** "Thu, Dec 10" in Lagos time, and the study streak (days in a row with a question), for the top bar. */
-export async function homeDay(db: Db, userId: string): Promise<{ today: string; streak: number }> {
+export async function homeDay(db: Db, userId: string): Promise<{ today: string; streak: number; studiedToday: boolean }> {
   const now = new Date();
   const today = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "Africa/Lagos" }).format(now);
   const { data } = await db.from("usage_daily").select("day").eq("user_id", userId).gt("message_count", 0).order("day", { ascending: false }).limit(400);
   const { currentStreak } = await import("@/lib/study/streak");
-  return { today, streak: currentStreak(new Set(((data ?? []) as { day: string }[]).map((r) => r.day)), now) };
+  const days = new Set(((data ?? []) as { day: string }[]).map((r) => r.day));
+  const { lagosDay } = await import("@/lib/plans/limits");
+  return { today, streak: currentStreak(days, now), studiedToday: days.has(lagosDay(now)) };
 }

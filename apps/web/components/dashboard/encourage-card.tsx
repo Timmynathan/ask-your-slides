@@ -17,7 +17,8 @@ const LINES: Line[] = [
   () => "Future you is already thanking you.",
   () => "Understand it once, and it stays with you.",
   () => "Hard topic? Good. That's where you grow.",
-  (_, d) => (d > 1 ? `${d} days is plenty if you start today.` : "Today counts. Make it a good one."),
+  // No exam date (study sets accounts pass Infinity): the everyday line.
+  (_, d) => (d > 1 && Number.isFinite(d) ? `${d} days is plenty if you start today.` : "Today counts. Make it a good one."),
   () => "Focus on the next slide, not the whole course.",
   () => "Consistency beats cramming. Every time.",
   () => "Rest counts too. Come back fresh.",

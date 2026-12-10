@@ -35,6 +35,7 @@ async function Loaded() {
       user={{ id: user.id, email: user.email ?? "", displayName: me?.display_name ?? null }}
       today={day.today}
       streak={day.streak}
+      studiedToday={day.studiedToday}
       blocked={limitProblem(state.plan, home.sets.length)}
       planLine={state.plan === "free" ? freePlanLine() : null}
     />
