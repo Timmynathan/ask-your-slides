@@ -8,11 +8,11 @@ type Quote = { text: string; name: string; detail: string; photo?: string; initi
 const QUOTES = testimonials as Quote[];
 const STEP = ["", "md:ml-[14%]", "md:ml-[7%]"];
 
-export function Testimonials() {
+export function Testimonials({ general = false }: { general?: boolean }) {
   return (
     <section id="reviews" className="mx-auto max-w-6xl scroll-mt-20 px-5 pb-20 pt-4">
       <h2 className="max-w-xl font-heading text-4xl font-normal leading-[1.1] tracking-tight text-white sm:text-5xl">
-        Helping PAU students study smarter.
+        {general ? "Helping students study smarter." : "Helping PAU students study smarter."}
       </h2>
       <div className="mt-12 space-y-12 sm:mt-14 sm:space-y-14">
         {QUOTES.map((q, i) => (

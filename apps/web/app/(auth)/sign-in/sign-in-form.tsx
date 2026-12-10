@@ -615,7 +615,7 @@ export function SignInForm({
             Escalate to admin
           </a>
           <p className="mt-2 text-[12px] text-muted">
-            No email app? Write to <span className="font-medium text-ink">{SUPPORT_EMAIL}</span> from your PAU email.
+            No email app? Write to <span className="font-medium text-ink">{SUPPORT_EMAIL}</span> from {isPauEmail(helpEmail) ? "your PAU email" : "the email you signed up with"}.
           </p>
         </div>
       )}
@@ -675,8 +675,15 @@ function DeliveryWatch({ email, onFix }: { email: string; onFix(): void }) {
   return (
     <div role="alert" className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800">
       <p>
-        We couldn&apos;t deliver to <span className="font-medium">{email}</span>. That address doesn&apos;t exist at PAU, so no code
-        will arrive. Check the spelling: PAU emails look like <span className="font-medium">firstname.lastname@pau.edu.ng</span>.
+        We couldn&apos;t deliver to <span className="font-medium">{email}</span>.{" "}
+        {isPauEmail(email) ? (
+          <>
+            That address doesn&apos;t exist at PAU, so no code will arrive. Check the spelling: PAU emails look like{" "}
+            <span className="font-medium">firstname.lastname@pau.edu.ng</span>.
+          </>
+        ) : (
+          <>That address doesn&apos;t seem to exist, so no code will arrive. Check the spelling.</>
+        )}
       </p>
       <button type="button" onClick={onFix} className="mt-3 rounded-full bg-brand px-4 py-2 font-medium text-brand-ink hover:opacity-90">
         Fix my email

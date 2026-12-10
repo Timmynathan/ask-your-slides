@@ -1,6 +1,6 @@
 // Browser calls for study sets (new version, 10 Dec 2026).
 
-export async function createStudySet(body: { title: string; school?: string; display_name?: string }): Promise<{ id: string } | { error: string; limit?: boolean }> {
+export async function createStudySet(body: { title: string; school?: string; display_name?: string; study_partner?: string }): Promise<{ id: string } | { error: string; limit?: boolean }> {
   const r = await fetch("/api/study-sets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
   const b = await r?.json().catch(() => null);
   if (r?.ok && b?.id) return { id: b.id };

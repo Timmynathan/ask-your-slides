@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { openSignupOn } from "@/lib/auth/allowed";
+import { generalAudience } from "@/lib/audience";
 import { Logo } from "@/components/brand/logo";
 import { Mascot } from "@/components/mascot/mascot";
 import { directSignupEnabled } from "@/lib/auth/signup-mode";
@@ -32,9 +33,15 @@ export function AuthPage(props: Props) {
           </Suspense>
         </div>
       </main>
-      <AuthAside signUp={!!props.signUp} />
+      <Suspense fallback={<AuthAside signUp={!!props.signUp} />}>
+        <Aside signUp={!!props.signUp} />
+      </Suspense>
     </div>
   );
+}
+
+async function Aside({ signUp }: { signUp: boolean }) {
+  return <AuthAside signUp={signUp} general={await generalAudience()} />;
 }
 
 async function Form({ signUp }: { signUp?: boolean }) {

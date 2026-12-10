@@ -66,7 +66,7 @@ const TEXT = "text-[15px] sm:text-[18px] lg:text-[20px]";
 // Same quiet grey pill as the citation chips in the real chat (components/study/answer.tsx).
 const CHIP = "whitespace-nowrap rounded-full bg-[#eef2f8] px-2 py-px align-middle text-[11.5px] text-[#191919]/70 sm:text-[13px]";
 
-export function ChatDemo() {
+export function ChatDemo({ general = false }: { general?: boolean }) {
   const [elapsed, setElapsed] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);
@@ -387,8 +387,8 @@ export function ChatDemo() {
             <div className="fade-in absolute inset-0 z-10 grid place-items-center bg-white/60 px-4 backdrop-blur-[3px]">
               <div className="pop-in flex max-w-md flex-col items-center rounded-3xl bg-white px-6 py-7 text-center shadow-xl ring-1 ring-black/5 sm:px-10 sm:py-9">
                 <Mascot partner="ada" size={56} mood="happy" title="" />
-                <p className="mt-4 font-heading text-[22px] font-semibold leading-tight text-[#191919] sm:text-[28px]">Your course slides are already here.</p>
-                <p className="mt-2 text-[14px] text-[#5f6673] sm:text-[16px]">Free for PAU students. Sign up with your PAU email in seconds.</p>
+                <p className="mt-4 font-heading text-[22px] font-semibold leading-tight text-[#191919] sm:text-[28px]">{general ? "Your slides, explained." : "Your course slides are already here."}</p>
+                <p className="mt-2 text-[14px] text-[#5f6673] sm:text-[16px]">{general ? "Free to start. Sign up with Google or your email in seconds." : "Free for PAU students. Sign up with your PAU email in seconds."}</p>
                 <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row">
                   <Link
                     href="/sign-up"

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { planState } from "@/lib/plans/entitlement";
+import { PARTNER_IDS, type PartnerId } from "@/lib/partners";
 import { cleanText, limitProblem, SCHOOL_MAX, TITLE_MAX } from "@/lib/study-sets/rules";
 import { studySetsOn } from "@/lib/study-sets/server";
 import { adminClient } from "@/lib/supabase/admin";
@@ -15,6 +16,8 @@ const Body = z
     title: z.string().max(TITLE_MAX * 2),
     school: z.string().max(SCHOOL_MAX * 2).nullable().optional(),
     display_name: z.string().max(120).nullable().optional(),
+    // The study partner picked on the first-run screen (/start).
+    study_partner: z.enum(PARTNER_IDS as [PartnerId, ...PartnerId[]]).optional(),
   })
   .strict();
 
@@ -49,6 +52,7 @@ export async function POST(request: Request) {
   // First run: the account is set up once it has a set (and the name, when given).
   const profile: Record<string, unknown> = { onboarded: true };
   if (name) profile.display_name = name;
+  if (parsed.data.study_partner) profile.study_partner = parsed.data.study_partner;
   await db.from("profiles").update(profile).eq("id", auth.user.id);
 
   return NextResponse.json({ id: set.id });

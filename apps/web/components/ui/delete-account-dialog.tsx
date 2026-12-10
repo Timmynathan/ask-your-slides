@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Spinner } from "./spinner";
 
-export function DeleteAccountDialog({ onClose }: { onClose(): void }) {
+export function DeleteAccountDialog({ onClose, pau = true }: { onClose(): void; pau?: boolean }) {
   const router = useRouter();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,7 +50,7 @@ export function DeleteAccountDialog({ onClose }: { onClose(): void }) {
         <h2 className="text-[20px] text-ink">Delete your account?</h2>
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
           This permanently deletes your profile, all your chats and your ratings. It can&apos;t be undone. You can sign up again later
-          with the same PAU email.
+          with the same {pau ? "PAU " : ""}email.
         </p>
         <label className="mt-5 block text-sm text-ink">
           Type <span className="font-semibold">DELETE</span> to confirm

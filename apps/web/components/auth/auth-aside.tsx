@@ -12,7 +12,7 @@ const CAST: { partner: PartnerId; x: number; y: number; size: number; delay: num
   { partner: "zara", x: 128, y: 112, size: 100, delay: 0.45 },
 ];
 
-export function AuthAside({ signUp }: { signUp: boolean }) {
+export function AuthAside({ signUp, general = false }: { signUp: boolean; general?: boolean }) {
   return (
     <aside className="relative hidden flex-col items-center justify-between overflow-hidden border-l border-line bg-[#f4f6fa] px-10 py-14 lg:flex" aria-hidden>
       <p className="max-w-lg text-center font-heading text-[30px] leading-snug text-ink">
@@ -40,7 +40,7 @@ export function AuthAside({ signUp }: { signUp: boolean }) {
         <p className="max-w-sm text-center font-heading text-[22px] leading-snug text-ink">
           {signUp ? (
             <>
-              Your PAU slides are already here.
+              {general ? "Upload your slides and notes." : "Your PAU slides are already here."}
               <br />
               Ask, and we&apos;ll explain them.
             </>
@@ -52,10 +52,14 @@ export function AuthAside({ signUp }: { signUp: boolean }) {
             </>
           )}
         </p>
-        <div className="text-center">
-          <p className="text-sm text-muted">Built for students at</p>
-          <p className="mt-2 font-heading text-[24px] tracking-tight text-ink">Pan-Atlantic University</p>
-        </div>
+        {general ? (
+          <p className="text-center text-sm text-muted">For students at any school or university</p>
+        ) : (
+          <div className="text-center">
+            <p className="text-sm text-muted">Built for students at</p>
+            <p className="mt-2 font-heading text-[24px] tracking-tight text-ink">Pan-Atlantic University</p>
+          </div>
+        )}
       </div>
     </aside>
   );

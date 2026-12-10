@@ -8,6 +8,11 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import { ArrowUp, ExternalLink, Loader2, Plus, Square, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Answer } from "@/components/study/answer";
+import { PartnerCast } from "@/components/chat/partner-cast";
+import { Mascot } from "@/components/mascot/mascot";
+import { PartnerPicker } from "@/components/study/partner-picker";
+import { Typewriter } from "@/components/ui/typewriter";
+import { fill, pick, PARTNERS, type PartnerId } from "@/lib/partners";
 import type { CitationInfo } from "@/lib/study/format";
 
 export type Citation = CitationInfo & { file_id: string; page: number };
@@ -34,7 +39,10 @@ function errorText(error: Error): string {
 
 const toUi = (rows: StoredMessage[]): Msg[] => rows.map((r) => ({ id: r.id, role: r.role, parts: [{ type: "text", text: r.content }], metadata: { citations: r.citations } }));
 
-export function StudyChat({ setId, setTitle, initialChatId, initialMessages, ready, suggestions = [] }: {
+export function StudyChat({ setId, setTitle, initialChatId, initialMessages, ready, suggestions = [], partner: initialPartner, studentName = null }: {
+  /** The student's study partner (the same four as the course chat): face, greeting and voice. */
+  partner: PartnerId;
+  studentName?: string | null;
   setId: string;
   setTitle: string;
   initialChatId: string | null;
@@ -44,6 +52,9 @@ export function StudyChat({ setId, setTitle, initialChatId, initialMessages, rea
   suggestions?: string[];
 }) {
   const [chatId, setChatId] = useState(initialChatId);
+  const [partner, setPartner] = useState(initialPartner);
+  const [picking, setPicking] = useState(false);
+  const p = PARTNERS[partner];
   const [input, setInput] = useState("");
   const [left, setLeft] = useState<number | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -129,11 +140,15 @@ export function StudyChat({ setId, setTitle, initialChatId, initialMessages, rea
         )}
       </div>
 
-      <div className="mt-4 rounded-2xl bg-card ring-1 ring-line">
+      <div className="group/chat mt-4 rounded-2xl bg-card ring-1 ring-line">
         <div className="max-h-[65vh] space-y-5 overflow-y-auto px-4 py-5 sm:px-5">
           {messages.length === 0 && (
-            <div className="text-center">
-              <p className="text-[14.5px] text-muted">{ready ? "Ask anything about your files. Answers point to the page they come from." : "Add a file above, then ask questions about it here."}</p>
+            <div className="flex flex-col items-center pt-4 text-center">
+              <PartnerCast partner={partner} onChangePartner={() => setPicking(true)} />
+              <h3 className="mt-3 max-w-full break-words font-heading text-[22px] font-normal leading-[1.2] text-ink">{setTitle}</h3>
+              <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-muted">
+                {ready ? <Typewriter key={partner} parts={[fill(pick(p.greetings, setId), studentName)]} delay={250} /> : "Add a file above, then ask me anything about it. I'll show you the page each answer comes from."}
+              </p>
               {ready && suggestions.length > 0 && (
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   {suggestions.map((s) => (
@@ -151,7 +166,9 @@ export function StudyChat({ setId, setTitle, initialChatId, initialMessages, rea
                 <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-sunken px-4 py-2.5 text-[15px] text-ink">{textOf(m)}</p>
               </div>
             ) : (
-              <div key={m.id}>
+              <div key={m.id} className="flex gap-3">
+                <Mascot partner={partner} size={28} animated={false} className="mt-0.5 hidden sm:block" />
+                <div className="min-w-0 flex-1">
                 <Answer
                   text={textOf(m)}
                   citations={m.metadata?.citations ?? []}
@@ -161,19 +178,21 @@ export function StudyChat({ setId, setTitle, initialChatId, initialMessages, rea
                   courseId=""
                   sortOrder={0}
                   prefetch={false}
-                  partnerName="Your tutor"
+                  partnerName={p.name}
                   onCite={(key) => {
                     const c = citations.get(key);
                     if (c) setViewing(c);
                   }}
                 />
                 {m.metadata?.truncated && <p className="mt-2 text-[13px] text-muted">This answer was cut short. Ask &ldquo;keep going&rdquo; for the rest.</p>}
+                </div>
               </div>
             ),
           )}
           {status === "submitted" && (
-            <p className="flex items-center gap-2 text-[14px] text-muted">
-              <Loader2 size={15} className="animate-spin" aria-hidden /> Reading your files…
+            <p className="flex items-center gap-3 text-[14px] text-muted" role="status">
+              <Mascot partner={partner} size={28} mood="thinking" />
+              <span className="thinking-fade">Thinking…</span>
             </p>
           )}
           {shownError && (
@@ -220,6 +239,16 @@ export function StudyChat({ setId, setTitle, initialChatId, initialMessages, rea
       </div>
       {left !== null && <p className="mt-2 text-right text-[12.5px] text-muted">{left === 0 ? "No questions left today." : `${left} question${left === 1 ? "" : "s"} left today`}</p>}
       {viewing && <PageViewer citation={viewing} onClose={() => setViewing(null)} />}
+      {picking && (
+        <PartnerPicker
+          current={partner}
+          onClose={() => setPicking(false)}
+          onChanged={(id) => {
+            setPartner(id);
+            setPicking(false);
+          }}
+        />
+      )}
     </section>
   );
 }

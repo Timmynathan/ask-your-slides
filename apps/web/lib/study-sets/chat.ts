@@ -12,6 +12,7 @@ import { stepCountIs, streamText, tool, type ModelMessage, type TextStreamPart, 
 import { z } from "zod";
 import { createCitationFilter } from "@/lib/agent/citations";
 import { CHAT_MODEL } from "@/lib/agent/run";
+import { partnerContext } from "@/lib/agent/prompt";
 import { supportsClaim } from "@/lib/agent/support";
 import type { adminClient } from "@/lib/supabase/admin";
 import type { CitationInfo } from "@/lib/study/format";
@@ -43,6 +44,8 @@ export interface StudyTurn {
   history: ModelMessage[];
   message: string;
   studentName: string | null;
+  /** The study partner's voice (lib/partners.ts): how answers are explained, never the rules. */
+  partnerVoice: string | null;
   assistantMessageId: string;
   refund(): Promise<void>;
   startedAt: number;
@@ -132,7 +135,7 @@ export function runStudyTurn(turn: StudyTurn) {
         model: anthropic(CHAT_MODEL),
         system: [
           { role: "system", content: STUDY_INSTRUCTIONS, providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } } },
-          { role: "system", content: setContext(turn.set, turn.files, turn.studentName) },
+          { role: "system", content: [setContext(turn.set, turn.files, null), partnerContext(turn.partnerVoice, turn.studentName)].join("\n\n") },
         ],
         messages: [...turn.history, { role: "user", content: userContent }],
         tools,

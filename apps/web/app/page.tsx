@@ -14,6 +14,7 @@ import { ScrollCue, SeeHowItWorks } from "@/components/landing/see-how";
 import { BooksDoodle, DeskSceneDoodle, StudyDeskDoodle } from "@/components/landing/doodles";
 import { directSignupEnabled } from "@/lib/auth/signup-mode";
 import { getCatalog } from "@/lib/catalog";
+import { generalAudience } from "@/lib/audience";
 
 export const metadata: Metadata = {
   title: "Ask Your Slides: stop uploading slides to ChatGPT",
@@ -27,10 +28,11 @@ export const metadata: Metadata = {
 
 export default async function Landing() {
   // Departments, courses and counts come from the database (cached hourly), not from the copy.
-  const catalog = await getCatalog();
+  // General wording for students anywhere when open sign-up is on (staging); PAU wording on the live site.
+  const [catalog, general] = await Promise.all([getCatalog(), generalAudience()]);
   return (
     <div className="flex min-h-dvh flex-col bg-page">
-      <Banner text="Every PAU course slide, ready to chat with." linkText="Start studying" href="/sign-up" />
+      <Banner text={general ? "Your slides and notes, ready to chat with." : "Every PAU course slide, ready to chat with."} linkText="Start studying" href="/sign-up" />
 
       <StretchNav>
         <Link href="/" aria-label="Ask Your Slides home">
@@ -48,9 +50,18 @@ export default async function Landing() {
         {/* Hero: the value in one line (no more uploading slides to a chatbot), one button. */}
         <section className="relative flex min-h-[calc(100dvh-7.5rem)] flex-col items-center justify-center overflow-hidden px-5 pb-40 pt-16 text-center sm:pb-48">
           <h1 className="max-w-6xl font-heading text-[2.4rem] font-normal leading-[1.08] tracking-tight text-ink sm:text-6xl lg:text-[4.25rem]">
-            Stop uploading slides to ChatGPT.
+            {general ? "Turn your slides into a tutor." : "Stop uploading slides to ChatGPT."}
           </h1>
           {/* Phones get a shorter line (owner, 19 Nov 2026: two lines under the headline from 360px). */}
+          {general ? (
+            <p className="mt-4 max-w-2xl text-balance text-[14px] leading-relaxed text-muted sm:mt-6 sm:text-[17px]">
+              Upload your slides, notes or a photo of your handwritten notes
+              <span className="sm:hidden">. Ask anything and see the exact page it comes from.</span>
+              <span className="hidden sm:inline">
+                . Ask anything and see the exact page each answer comes from, and get notes, flashcards and a quiz in one click.
+              </span>
+            </p>
+          ) : (
           <p className="mt-4 max-w-2xl text-balance text-[14px] leading-relaxed text-muted sm:mt-6 sm:text-[17px]">
             All your <strong className="font-bold text-brand underline decoration-pau-400 decoration-2 underline-offset-[5px] dark:text-pau-400">PAU</strong> course slides are already here
             <span className="sm:hidden">. Ask anything and see the exact slide it comes from.</span>
@@ -58,13 +69,15 @@ export default async function Landing() {
               , so there&apos;s nothing to upload. Ask a question and get the answer straight from your slides, with the exact slide shown.
             </span>
           </p>
+          )}
           <HeroActions seeHow={<SeeHowItWorks />} />
           <ScrollCue />
           <BooksDoodle className="pointer-events-none absolute bottom-6 left-[4%] w-40 text-black sm:w-56 lg:left-[12%] lg:w-64 dark:text-[#faf9f5]" />
           <StudyDeskDoodle className="pointer-events-none absolute -right-6 bottom-4 w-56 text-black sm:right-0 sm:w-80 lg:right-[8%] lg:w-[400px] dark:text-[#faf9f5]" />
         </section>
 
-        {/* Made for PAU: the student's own course codes, read from the database. */}
+        {/* Made for PAU: the student's own course codes, read from the database. Not in the general version. */}
+        {!general && (
         <section className="relative overflow-hidden bg-navy text-white">
           <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-pau-400/30 blur-3xl" aria-hidden />
           <div className="pointer-events-none absolute -bottom-28 right-0 h-80 w-80 rounded-full bg-[#2a3591] blur-3xl" aria-hidden />
@@ -75,14 +88,16 @@ export default async function Landing() {
             <CoursePills codes={catalog.courseCodes} />
           </div>
         </section>
+        )}
 
         {/* Figures beside a student's video (owner, 20 Nov 2026); set in stats-section.tsx. */}
-        <StatsSection />
+        {/* PAU sign-ups and courses: not in the general version (they'd claim the wrong audience). */}
+        {!general && <StatsSection />}
 
         {/* Why not a general chatbot? Kept to the one point that matters. */}
         <section id="why" className="mx-auto max-w-5xl scroll-mt-20 px-5 py-20">
           <h2 className="text-center font-heading text-4xl font-semibold tracking-tight text-ink">Why not just ChatGPT, Claude or Gemini?</h2>
-          <p className="mx-auto mt-3 max-w-xl text-center text-lg text-muted">They don&apos;t have your slides. We do.</p>
+          <p className="mx-auto mt-3 max-w-xl text-center text-lg text-muted">{general ? "They don't know your course. We read your files." : <>They don&apos;t have your slides. We do.</>}</p>
           <div className="mt-10 grid gap-6 md:grid-cols-2">
             <div className="rounded-[25px] bg-tint p-7 ring-1 ring-line">
               {/* Third-party logos are their owners' trademarks, used here only to name the products compared. */}
@@ -95,7 +110,7 @@ export default async function Landing() {
                 <img src="/logos/gemini.svg" alt="Gemini" width={32} height={32} className="h-8 w-8" />
               </div>
               <ul className="mt-5 space-y-3 text-[16px] text-ink">
-                {["You upload your slides, every time", "Answers aren't from your slides", "Not built for your courses"].map((t) => (
+                {(general ? ["Answers aren't tied to your slides", "No page to check the answer against", "Not built for revising"] : ["You upload your slides, every time", "Answers aren't from your slides", "Not built for your courses"]).map((t) => (
                   <li key={t} className="flex gap-3">
                     <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-sunken text-xs text-muted" aria-hidden>✕</span>
                     {t}
@@ -108,7 +123,7 @@ export default async function Landing() {
                 <Logo size={24} />
               </span>
               <ul className="mt-5 space-y-3 text-[16px]">
-                {["All your slides are already here", "Every answer shows the exact slide", "Built for your PAU courses"].map((t) => (
+                {(general ? ["Upload once, ask anything", "Every answer shows the exact page", "Notes, flashcards and quizzes in one click"] : ["All your slides are already here", "Every answer shows the exact slide", "Built for your PAU courses"]).map((t) => (
                   <li key={t} className="flex gap-3">
                     <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-white text-xs font-bold text-[#0e1664]" aria-hidden>✓</span>
                     {t}
@@ -126,12 +141,12 @@ export default async function Landing() {
           </h2>
           <p className="mx-auto mt-4 max-w-md text-[15px] leading-relaxed text-muted sm:text-base">
             No more scrolling through 80-slide decks the night before. Ask about the hardest topic in a lecture and get it
-            broken down step by step, in plain words, straight from your PAU slides.
+            broken down step by step, in plain words, straight from your {general ? "" : "PAU "}slides.
           </p>
         </div>
 
         {/* The demo, framed as a full-screen video player. "See how it works" brings it here and plays it. */}
-        <ChatDemo />
+        <ChatDemo general={general} />
 
         {/* Features: a deck of cards with tabs (drag a card, or pick a tab), below the demo. */}
         <section id="features" className="scroll-mt-20 overflow-hidden bg-tint py-20">
@@ -143,8 +158,9 @@ export default async function Landing() {
                 <em className="italic">Personalized</em> tutoring, totally redefined
               </h2>
               <p className="max-w-md text-[15px] leading-relaxed text-muted md:mt-3 md:justify-self-end sm:text-base">
-                Your PAU slides are already loaded. Ask anything and see the exact slide, get a lecture summarised, quiz yourself
-                and practise past questions with answers, so you understand faster and walk into the exam ready.
+                {general
+                  ? "Upload your slides and notes. Ask anything and see the exact page, get notes, flashcards and a quiz in one click, so you understand faster and walk into the exam ready."
+                  : "Your PAU slides are already loaded. Ask anything and see the exact slide, get a lecture summarised, quiz yourself and practise past questions with answers, so you understand faster and walk into the exam ready."}
               </p>
             </div>
             <div className="mt-12">
@@ -163,9 +179,9 @@ export default async function Landing() {
           </h2>
           <ol className="mt-12 grid gap-5 rounded-[28px] bg-[#141b66] px-6 py-9 ring-1 ring-white/10 sm:px-10 md:grid-cols-3 md:gap-0 md:divide-x md:divide-white/10 md:py-12">
             {[
-              { Icon: Mail, title: directSignupEnabled() ? "Sign up with your PAU email" : "Sign in with your PAU email" },
+              { Icon: Mail, title: general ? "Sign up with Google or your email" : directSignupEnabled() ? "Sign up with your PAU email" : "Sign in with your PAU email" },
               { Icon: UsersRound, title: "Pick your study partner" },
-              { Icon: MessageSquareText, title: "Ask about any slide" },
+              { Icon: MessageSquareText, title: general ? "Upload your slides and ask" : "Ask about any slide" },
             ].map(({ Icon, title }) => (
               <li key={title} className="flex items-center gap-4 md:flex-col md:gap-5 md:px-6 md:text-center">
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/10 text-white md:h-14 md:w-14">
@@ -177,7 +193,7 @@ export default async function Landing() {
           </ol>
         </section>
 
-        <Testimonials />
+        <Testimonials general={general} />
         </div>
 
         {/* No prices on the landing page (owner, 20 Nov 2026): plans show after sign-up (/pricing, /pay). */}
@@ -213,8 +229,9 @@ export default async function Landing() {
           <div className="max-w-sm">
             <Logo light />
             <p className="mt-3 text-sm text-white/75">
-              Ask Your Slides is an independent study tool for PAU students. It is not affiliated with or endorsed by
-              Pan-Atlantic University.
+              {general
+                ? "Ask Your Slides is an independent study tool for students. It is not affiliated with or endorsed by any university."
+                : "Ask Your Slides is an independent study tool for PAU students. It is not affiliated with or endorsed by Pan-Atlantic University."}
             </p>
           </div>
           <div className="flex gap-10 text-sm">

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { DeleteAccountDialog } from "@/components/ui/delete-account-dialog";
+import { isPauEmail } from "@/lib/auth/email";
 import { SignOutButton } from "@/components/ui/sign-out-button";
 import { UpgradeButton } from "@/components/plans/upgrade-dialog";
 import type { PlanId } from "@/lib/plans/config";
@@ -127,7 +128,7 @@ export function SettingsView({ email, plan, onLeaderboard, emailUpdates }: { ema
         </button>
         <p className="mt-1 text-[13px] text-muted">Removes your account, chats and uploads for good.</p>
       </section>
-      {deleting && <DeleteAccountDialog onClose={() => setDeleting(false)} />}
+      {deleting && <DeleteAccountDialog pau={isPauEmail(email)} onClose={() => setDeleting(false)} />}
     </PageFrame>
   );
 }

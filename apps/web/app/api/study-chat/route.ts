@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prefetchQueryEmbedding } from "@/lib/agent/embed";
 import { HISTORY_LIMIT, HISTORY_MAX_CHARS } from "@/lib/agent/run";
 import { firstName } from "@/lib/agent/student-name";
+import { isPartnerId, PARTNERS } from "@/lib/partners";
 import { noteFailure } from "@/lib/alerts";
 import { admitChatTurn } from "@/lib/plans/gate";
 import { runStudyTurn } from "@/lib/study-sets/chat";
@@ -74,7 +75,8 @@ export async function POST(request: Request) {
   must(saved);
   if (chat.title === "New chat") await db.from("study_chats").update({ title: message.slice(0, 80) }).eq("id", chatId);
 
-  const { data: profile } = await supabase.from("profiles").select("display_name").eq("id", auth.user.id).single();
+  const { data: profile } = await supabase.from("profiles").select("display_name, study_partner").eq("id", auth.user.id).single();
+  const partner = isPartnerId(profile?.study_partner) ? PARTNERS[profile.study_partner] : null;
   const assistantMessageId = crypto.randomUUID();
   const failed = (e: unknown) => after(() => noteFailure(db, "chat", e));
   const turn = runStudyTurn({
@@ -86,6 +88,7 @@ export async function POST(request: Request) {
     history,
     message,
     studentName: firstName(profile?.display_name),
+    partnerVoice: partner?.voice ?? null,
     assistantMessageId,
     refund: admitted.refund,
     startedAt,

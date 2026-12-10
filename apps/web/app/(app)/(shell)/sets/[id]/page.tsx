@@ -7,6 +7,8 @@ import { PageFrame } from "@/components/account/page-frame";
 import { ContentSkeleton } from "@/components/nav/content-skeleton";
 import { DeleteStudySet } from "@/components/study-sets/delete-set";
 import { requireUser } from "@/lib/auth/session";
+import { firstName } from "@/lib/agent/student-name";
+import { isPartnerId, type PartnerId } from "@/lib/partners";
 import { SetFiles } from "@/components/study-sets/set-files";
 import { StudyChat, type StoredMessage } from "@/components/study-sets/study-chat";
 import { StudyTools, type ToolOutput } from "@/components/study-sets/study-tools";
@@ -38,6 +40,9 @@ async function Loaded({ params }: { params: Promise<{ id: string }> }) {
     }
   }
   const ready = ((files ?? []) as StudyFile[]).some((f) => f.status === "ready");
+  // The study partner (chosen at /start, or at the PAU onboarding): face, greeting and voice in the chat.
+  const { data: me } = await supabase.from("profiles").select("display_name, study_partner").eq("id", user.id).single();
+  const partner: PartnerId = isPartnerId(me?.study_partner) ? me.study_partner : "ada";
   // Study tools (flag study_tools): the latest notes, flashcards and quiz.
   let outputs: ToolOutput[] = [];
   if (toolsOn) {
@@ -66,7 +71,7 @@ async function Loaded({ params }: { params: Promise<{ id: string }> }) {
       )}
       {toolsOn && uploads && firstFileReading((files ?? []) as StudyFile[], STALE_READING_MS) && <SampleSet />}
       {toolsOn && uploads && <StudyTools key={ready ? "ready" : "waiting"} setId={set.id} ready={ready} initial={outputs} expectWelcome={expectingWelcome({ ready, tools: outputs.length, welcomeStartedAt: set.welcome_started_at })} />}
-      {chatOn && uploads && <StudyChat key={chat?.id ?? "new"} setId={set.id} setTitle={set.title} initialChatId={chat?.id ?? null} initialMessages={chat?.messages ?? []} ready={ready} suggestions={set.suggestions ?? []} />}
+      {chatOn && uploads && <StudyChat key={chat?.id ?? "new"} setId={set.id} setTitle={set.title} initialChatId={chat?.id ?? null} initialMessages={chat?.messages ?? []} ready={ready} suggestions={set.suggestions ?? []} partner={partner} studentName={firstName(me?.display_name)} />}
       <div className="mt-10 border-t border-line pt-6">
         <DeleteStudySet id={set.id} title={set.title} />
       </div>
