@@ -7,7 +7,7 @@ import { firstName } from "@/lib/agent/student-name";
 import { noteFailure } from "@/lib/alerts";
 import { admitChatTurn } from "@/lib/plans/gate";
 import { runStudyTurn } from "@/lib/study-sets/chat";
-import type { SetFile } from "@/lib/study-sets/retrieval";
+import { readyFiles } from "@/lib/study-sets/set-files";
 import { studyChatOn } from "@/lib/study-sets/server";
 import { adminClient, must } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -45,15 +45,7 @@ export async function POST(request: Request) {
   const { data: chat } = await supabase.from("study_chats").select("id, title, set_id, study_sets(title, school)").eq("id", chatId).maybeSingle();
   if (!chat) return NextResponse.json({ error: "Chat not found." }, { status: 404 });
   const set = chat.study_sets as unknown as { title: string; school: string | null };
-  const { data: fileRows } = await supabase
-    .from("study_files")
-    .select("id, title, kind, pages, content_hash, paths, status")
-    .eq("set_id", chat.set_id)
-    .order("created_at");
-  // Numbered by the order they were added (F1, F2…), counting only files that are ready.
-  const files: SetFile[] = ((fileRows ?? []) as (Omit<SetFile, "n"> & { status: string })[])
-    .filter((f) => f.status === "ready" && f.content_hash)
-    .map((f, i) => ({ id: f.id, n: i + 1, title: f.title, kind: f.kind, pages: f.pages ?? 0, content_hash: f.content_hash, paths: f.paths }));
+  const files = await readyFiles(supabase, chat.set_id);
   if (!files.length) return NextResponse.json({ error: "Add a file to this study set first. Questions are answered from your files." }, { status: 409 });
 
   const db = adminClient();

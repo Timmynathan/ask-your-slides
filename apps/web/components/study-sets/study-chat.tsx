@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Answer } from "@/components/study/answer";
 import type { CitationInfo } from "@/lib/study/format";
 
-type Citation = CitationInfo & { file_id: string; page: number };
+export type Citation = CitationInfo & { file_id: string; page: number };
 type Meta = { citations?: Citation[]; remaining?: number; truncated?: boolean };
 type Msg = UIMessage<Meta>;
 
@@ -224,7 +224,7 @@ export function StudyChat({ setId, setTitle, initialChatId, initialMessages, rea
   );
 }
 
-function PageViewer({ citation, onClose }: { citation: Citation; onClose(): void }) {
+export function PageViewer({ citation, onClose }: { citation: Citation; onClose(): void }) {
   const [page, setPage] = useState<{ title: string; page: number; text: string | null; url: string | null } | { error: string } | null>(null);
   useEffect(() => {
     let cancelled = false;
