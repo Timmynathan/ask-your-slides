@@ -227,6 +227,7 @@ export function AppShell({
   // A course, or a study set (new version: /sets/…, which doesn't exist on the live site).
   const inCourse = !!courseMenu || (!!openCourse && (pathname.startsWith("/study") || pathname.startsWith("/sets/")));
   const hasPanel = inCourse && !railOnly;
+  const setPanel = pathname.startsWith("/sets/");
   const panelTitle = courseMenu?.title ?? openCourse?.title ?? "";
   const [feedback, setFeedback] = useState(false);
   // While studying, Invite friends opens over the chat instead of leaving it (owner, 7 Dec 2026).
@@ -377,20 +378,25 @@ export function AppShell({
           </div>
         </div>
 
-        {/* The course panel, beside the page when open */}
+        {/* The course panel, beside the page when open. A study set's course (new version, /sets/…; owner's
+            StudyFetch reference, 10 Dec 2026): no title row (the course's own menu starts with its name and
+            cover) and a rounded top corner against the rail. */}
         {shown && (
+          <div className={setPanel ? "h-full bg-pau-900" : "h-full"}>
           <div
-            className="relative flex h-full flex-col border-r border-white/10 bg-navy pb-4 pt-[18px] text-white"
+            className={`relative flex h-full flex-col border-r border-white/10 bg-navy pb-4 pt-[18px] text-white ${setPanel ? "rounded-tl-[24px]" : ""}`}
             style={{ width: panelW }}
           >
-            <p className="truncate pb-4 pl-5 pr-14 text-[15px] font-medium leading-9" title={panelTitle}>
-              {panelTitle}
-            </p>
+            {!setPanel && (
+              <p className="truncate pb-4 pl-5 pr-14 text-[15px] font-medium leading-9" title={panelTitle}>
+                {panelTitle}
+              </p>
+            )}
             {/* Upload button removed (owner, 22 Nov 2026): the chat box's + covers it. */}
             {courseMenu ? (
               <div className="mt-3 min-h-0 flex-1 overflow-hidden border-t border-white/10">{courseMenu.body}</div>
             ) : (
-              <div ref={setSlot} className="mt-3 min-h-0 flex-1 overflow-hidden border-t border-white/10" />
+              <div ref={setSlot} className={setPanel ? "min-h-0 flex-1 overflow-hidden" : "mt-3 min-h-0 flex-1 overflow-hidden border-t border-white/10"} />
             )}
             {/* Drag the right edge to resize; far enough left closes the panel. */}
             {open && (
@@ -405,6 +411,7 @@ export function AppShell({
                 className={`absolute -right-1.5 top-0 h-full w-3 cursor-col-resize touch-none rounded-full transition-colors ${dragging ? "bg-white/25" : "hover:bg-white/15"}`}
               />
             )}
+          </div>
           </div>
         )}
         {/* The panel's button, beside its title: always here in a course, open or closed. Click only
