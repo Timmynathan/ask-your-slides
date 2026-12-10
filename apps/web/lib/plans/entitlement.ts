@@ -75,12 +75,15 @@ export interface UsageNow {
 }
 
 /** Limits and today's counts for one course, for the server and for display. */
-export async function usageNow(db: Db, state: PlanState, opts: { userId: string; courseId: string; premium: boolean; now: Date }): Promise<UsageNow> {
+export async function usageNow(db: Db, state: PlanState, opts: { userId: string; courseId: string | null; premium: boolean; now: Date }): Promise<UsageNow> {
   const limits = limitsFor(state.plan, { createdAt: state.createdAt, now: opts.now, premium: opts.premium });
   const day = lagosDay(opts.now);
   const [daily, course, summaries] = await Promise.all([
     db.from("usage_daily").select("message_count").eq("user_id", opts.userId).eq("day", day).maybeSingle(),
-    db.from("usage_course_daily").select("message_count").eq("user_id", opts.userId).eq("day", day).eq("course_id", opts.courseId).maybeSingle(),
+    // No course (a study set's chat, new version): only the daily count applies.
+    opts.courseId
+      ? db.from("usage_course_daily").select("message_count").eq("user_id", opts.userId).eq("day", day).eq("course_id", opts.courseId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
     db.from("summary_uses").select("id", { count: "exact", head: true }).eq("user_id", opts.userId),
   ]);
   const used = (must(daily) as { message_count: number } | null)?.message_count ?? 0;

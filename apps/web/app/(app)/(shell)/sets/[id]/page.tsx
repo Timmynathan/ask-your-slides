@@ -8,7 +8,8 @@ import { ContentSkeleton } from "@/components/nav/content-skeleton";
 import { DeleteStudySet } from "@/components/study-sets/delete-set";
 import { requireUser } from "@/lib/auth/session";
 import { SetFiles } from "@/components/study-sets/set-files";
-import { STUDY_FILE_COLUMNS, studySetsOn, studyUploadsOn, type StudyFile, type StudySet } from "@/lib/study-sets/server";
+import { StudyChat, type StoredMessage } from "@/components/study-sets/study-chat";
+import { STUDY_FILE_COLUMNS, studyChatOn, studySetsOn, studyUploadsOn, type StudyFile, type StudySet } from "@/lib/study-sets/server";
 
 export const metadata: Metadata = { title: "Study set · Ask Your Slides" };
 
@@ -21,8 +22,18 @@ async function Loaded({ params }: { params: Promise<{ id: string }> }) {
   const { data } = await supabase.from("study_sets").select("id, title, school, created_at").eq("id", id).maybeSingle();
   if (!data) notFound();
   const set = data as StudySet;
-  const uploads = await studyUploadsOn(user.id);
+  const [uploads, chatOn] = await Promise.all([studyUploadsOn(user.id), studyChatOn(user.id)]);
   const { data: files } = uploads ? await supabase.from("study_files").select(STUDY_FILE_COLUMNS).eq("set_id", id).order("created_at") : { data: null };
+  // The tutor chat (flag study_chat): the latest chat of this set and its messages.
+  let chat: { id: string; messages: StoredMessage[] } | null = null;
+  if (chatOn) {
+    const { data: latest } = await supabase.from("study_chats").select("id").eq("set_id", id).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    if (latest) {
+      const { data: rows } = await supabase.from("study_messages").select("id, role, content, citations").eq("chat_id", latest.id).order("created_at");
+      chat = { id: latest.id, messages: (rows ?? []) as StoredMessage[] };
+    }
+  }
+  const ready = ((files ?? []) as StudyFile[]).some((f) => f.status === "ready");
   return (
     <PageFrame title={set.title}>
       <p className="mt-1 text-[15px] text-muted">
@@ -42,6 +53,7 @@ async function Loaded({ params }: { params: Promise<{ id: string }> }) {
           <p className="mx-auto mt-1 max-w-sm text-[14.5px] text-muted">Slides, PDFs, Word documents and photos of your notes. Uploading is coming in the next update.</p>
         </section>
       )}
+      {chatOn && uploads && <StudyChat key={chat?.id ?? "new"} setId={set.id} setTitle={set.title} initialChatId={chat?.id ?? null} initialMessages={chat?.messages ?? []} ready={ready} />}
       <div className="mt-10 border-t border-line pt-6">
         <DeleteStudySet id={set.id} title={set.title} />
       </div>

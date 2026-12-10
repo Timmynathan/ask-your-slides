@@ -35,3 +35,5 @@ export interface StudyFile {
 }
 
 export const STUDY_FILE_COLUMNS = "id, title, kind, status, error, pages, reused, reading_started_at, created_at";
+
+export const studyChatOn = (userId: string) => isOn("study_chat", userId);

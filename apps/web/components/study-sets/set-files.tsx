@@ -4,6 +4,7 @@
 // or photos (handwritten notes too); each is read in the background and its status updates here.
 // Same browser checks as the live uploads (lib/uploads/documents.ts): too long or old .doc says so at once.
 import { AlertCircle, Check, FileText, Image as ImageIcon, Loader2, RotateCw, Trash2, Upload } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StudyFile } from "@/lib/study-sets/server";
 import { checkDocument, docTitle, UPLOAD_ACCEPT, withDocType } from "@/lib/uploads/documents";
@@ -49,11 +50,19 @@ export function SetFiles({ setId, initialFiles }: { setId: string; initialFiles:
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
+  const router = useRouter();
   const refresh = useCallback(async () => {
     const r = await fetch(`/api/study-sets/${setId}/files`, { cache: "no-store" }).catch(() => null);
     const b = await r?.json().catch(() => null);
-    if (r?.ok && Array.isArray(b?.files)) setFiles(b.files);
-  }, [setId]);
+    if (!r?.ok || !Array.isArray(b?.files)) return;
+    const next = b.files as StudyFile[];
+    // A file just became ready: refresh the page so the chat below can use it.
+    setFiles((prev) => {
+      const readyBefore = new Set(prev.filter((f) => f.status === "ready").map((f) => f.id));
+      if (next.some((f) => f.status === "ready" && !readyBefore.has(f.id))) setTimeout(() => router.refresh(), 0);
+      return next;
+    });
+  }, [setId, router]);
 
   // While a file is uploading or being read, check again every few seconds.
   // The clock for "stuck" (kept in state: render stays pure), ticking every 30 s.

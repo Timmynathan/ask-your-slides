@@ -37,7 +37,8 @@ export interface Admitted {
 
 export async function admitChatTurn(
   db: Db,
-  opts: { userId: string; courseId: string; premium: boolean; message: string; now?: Date; kind?: "chat" | "marking" },
+  // kind "study": a study set's chat (new version, no course): the daily count only, no PAU quiz/summary locks.
+  opts: { userId: string; courseId: string | null; premium: boolean; message: string; now?: Date; kind?: "chat" | "marking" | "study" },
 ): Promise<{ ok: true; turn: Admitted } | { ok: false; refusal: Refusal }> {
   const now = opts.now ?? new Date();
   const state = await planState(db, opts.userId, now);
