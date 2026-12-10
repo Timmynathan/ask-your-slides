@@ -25,7 +25,7 @@ import { NewStudySet } from "./new-set";
 // Book covers, by the set's place in the list (static class names so Tailwind keeps them).
 const COVERS = ["bg-[#f5a46c]", "bg-[#8fb8f0]", "bg-[#9ad3a6]", "bg-[#c6a7f0]", "bg-[#f2cf63]", "bg-[#f19fb5]", "bg-[#7fcfd3]"];
 const TINTS = ["bg-[#e7f0ff]", "bg-[#e8f6ec]", "bg-[#fdeee2]", "bg-[#f1eaff]", "bg-[#fff4cf]", "bg-[#e3f5f6]"];
-const PROMPTS = ["Explain the hardest idea in my notes", "Quiz me on this set", "What should I revise first?", "Summarise my latest file"];
+const PROMPTS = ["Explain the hardest idea in my notes", "Quiz me on this course", "What should I revise first?", "Summarise my latest file"];
 
 export function SetsHome({ sets, materials, activities, partner: initialPartner, user, today, streak, blocked, planLine, courses, features }: {
   sets: HomeSet[];

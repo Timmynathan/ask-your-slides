@@ -114,21 +114,33 @@ const railCls = (active: boolean) =>
 const railLabel =
   "pointer-events-none whitespace-nowrap pr-3 text-[14.5px] opacity-0 transition-opacity duration-150 group-hover/rail:opacity-100 group-hover/rail:delay-100";
 
+/** New version (accounts outside PAU; owner, 10 Dec 2026): the rail stays thin and each icon shows its name
+ *  in a small label on hover, instead of the rail opening wide. */
+const RailTips = createContext(false);
+
 function RailButton({ label, active = false, href, onClick, icon: Icon }: { label: string; active?: boolean; href?: string; onClick?(): void; icon: LucideIcon }) {
+  const tips = useContext(RailTips);
   const inner = (
     <>
       <span className="grid h-11 w-11 shrink-0 place-items-center">
         <Icon size={20} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
       </span>
-      <span className={railLabel}>{label}</span>
+      {tips ? (
+        <span className="pointer-events-none absolute left-full top-1/2 z-[70] ml-3 -translate-y-1/2 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1.5 text-[12.5px] text-white opacity-0 shadow-lg ring-1 ring-white/15 transition-opacity delay-150 group-hover/tip:opacity-100">
+          {label}
+        </span>
+      ) : (
+        <span className={railLabel}>{label}</span>
+      )}
     </>
   );
+  const cls = `${railCls(active)} ${tips ? "group/tip relative" : ""}`;
   return href ? (
-    <Link href={href} aria-label={label} aria-current={active ? "page" : undefined} className={railCls(active)}>
+    <Link href={href} aria-label={label} aria-current={active ? "page" : undefined} className={cls}>
       {inner}
     </Link>
   ) : (
-    <button type="button" onClick={onClick} aria-label={label} className={railCls(active)}>
+    <button type="button" onClick={onClick} aria-label={label} className={cls}>
       {inner}
     </button>
   );
@@ -203,7 +215,37 @@ export function AppShell({
   const page: ShellPage = pageProp ?? (pathname.startsWith("/chat") ? "chat" : pathname.startsWith("/dashboard") || pathname === home ? "dashboard" : pathname.startsWith("/sets") ? "sets" : "account");
   const [uploading, setUploading] = useState(false);
   const [openCourse, setCourse] = useState<{ id: string; title: string } | null>(null);
-  const [pinned, setPinned] = useState(true);
+  // New version (accounts outside PAU; owner, 10 Dec 2026): the course menu stays tucked away and slides out
+  // over the page while the pointer is near the sidebar; the pin keeps it open.
+  const hoverMenu = openAccount;
+  const [pinned, setPinned] = useState(!openAccount);
+  const [hovering, setHovering] = useState(false);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hoverTo = (on: boolean) => {
+    if (!hoverMenu) return;
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    // A short pause both ways: passing the pointer by doesn't flash it open, and a slip off doesn't snap it shut.
+    hoverTimer.current = setTimeout(() => setHovering(on), on ? 120 : 280);
+  };
+  // Native listeners on the sidebar's own element: the course menu is a portal from the page, and React's
+  // enter/leave events follow the component tree, so moving onto the menu would count as leaving the sidebar.
+  const asideRef = useRef<HTMLElement | null>(null);
+  const hoverToRef = useRef(hoverTo);
+  useEffect(() => {
+    hoverToRef.current = hoverTo;
+  });
+  useEffect(() => {
+    const el = asideRef.current;
+    if (!el || !hoverMenu) return;
+    const enter = () => hoverToRef.current(true);
+    const leave = () => hoverToRef.current(false);
+    el.addEventListener("mouseenter", enter);
+    el.addEventListener("mouseleave", leave);
+    return () => {
+      el.removeEventListener("mouseenter", enter);
+      el.removeEventListener("mouseleave", leave);
+    };
+  }, [hoverMenu]);
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   // Smaller laptops: panel + chat + an open slide leave the chat too narrow, so the panel tucks away
   // (still a hover away) while a slide is open, and comes back when it closes.
@@ -301,10 +343,10 @@ export function AppShell({
   }, []);
   const courseKey = courseMenu ? "menu" : (openCourse?.id ?? null);
   useEffect(() => {
-    if (!courseKey) return;
+    if (!courseKey || hoverMenu) return;
     const id = setTimeout(() => setPinned(true), 0);
     return () => clearTimeout(id);
-  }, [courseKey]);
+  }, [courseKey, hoverMenu]);
   const autoTucked = tucked && narrow && !untuck;
   const open = pinned && !autoTucked;
   const togglePin = () => {
@@ -345,18 +387,20 @@ export function AppShell({
     remember({ width: w });
   }
 
-  const shown = hasPanel && open;
+  const shown = hasPanel && (open || (hoverMenu && hovering && !chatsOpen));
+  const floating = shown && !open; // shown by hover: over the page, not beside it
   const panelW = Math.max(MIN_W, width);
   const rowCls = "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[14.5px] text-white/75 transition hover:bg-white/8 hover:text-white";
   return (
     <div className="min-h-dvh bg-page" style={{ ["--shell-pad" as string]: `${RAIL + (hasPanel ? (open ? panelW : 52) : 0)}px` }}>
-      <aside className="fixed inset-y-0 left-0 z-40 hidden md:flex" aria-label="Main">
+      <RailTips.Provider value={hoverMenu}>
+      <aside ref={asideRef} className="fixed inset-y-0 left-0 z-40 hidden md:flex" aria-label="Main">
         {/* Rail: a 64 px slot; the rail itself sits over the page and the course panel, and opens
             on hover (after a short pause, so passing the pointer over it doesn't flash it open). */}
         <div className="relative w-16 shrink-0">
           <div
             data-laptop-tour="rail"
-            className={`absolute inset-y-0 left-0 z-[60] flex w-16 flex-col gap-1.5 bg-pau-900 px-2.5 py-4 transition-[width,box-shadow] delay-0 duration-200 ease-out ${chatsOpen ? "" : "group/rail hover:w-56 hover:shadow-2xl hover:delay-150"}`}
+            className={`absolute inset-y-0 left-0 z-[60] flex w-16 flex-col gap-1.5 bg-pau-900 px-2.5 py-4 transition-[width,box-shadow] delay-0 duration-200 ease-out ${chatsOpen || hoverMenu ? "" : "group/rail hover:w-56 hover:shadow-2xl hover:delay-150"}`}
           >
             <Link href="/" aria-label="Ask Your Slides home" className="mb-2 flex h-11 w-full items-center">
               <span className="grid h-11 w-11 shrink-0 place-items-center">
@@ -389,7 +433,7 @@ export function AppShell({
         {shown && (
           <div className={setPanel ? "h-full bg-pau-900" : "h-full"}>
           <div
-            className={`relative flex h-full flex-col border-r border-white/10 bg-navy pb-4 pt-[18px] text-white ${setPanel ? "rounded-tl-[24px]" : ""}`}
+            className={`relative flex h-full flex-col border-r border-white/10 bg-navy pb-4 pt-[18px] text-white ${setPanel ? "rounded-tl-[24px]" : ""} ${floating ? "slide-in-left shadow-2xl" : ""}`}
             style={{ width: panelW }}
           >
             {!setPanel && (
@@ -438,6 +482,7 @@ export function AppShell({
           </div>
         )}
       </aside>
+      </RailTips.Provider>
       {/* Phones: the same items as a drawer from the left (pages outside a course). */}
       {drawer && (
         <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
