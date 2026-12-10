@@ -29,8 +29,9 @@ export const FREE_PRACTICE_PER_COURSE = 0;
 export const FREE_PAST_PROGRAMMES: readonly string[] = ["mass-communication", "mechanical-engineering"];
 
 // ── Study sets (new version, flag study_sets, 10 Dec 2026) ─────
-/** Study sets a Free account can have at once (owner, 9 Dec 2026: Free = 1 study set). */
-export const FREE_STUDY_SETS = 1;
+/** Courses a Free account can have at once (owner, 10 Dec 2026: courses named at sign-up fill the dashboard;
+ *  was 1). Materials stay at UPLOADS_ALLOWED.free. */
+export const FREE_STUDY_SETS = 6;
 /** Finals: a generous cap, only to stop runaway creation. */
 export const FINALS_STUDY_SETS = 50;
 

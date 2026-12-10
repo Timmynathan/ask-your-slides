@@ -15,7 +15,7 @@ export function limitProblem(plan: PlanId, count: number): string | null {
   const limit = studySetLimit(plan);
   if (count < limit) return null;
   return plan === "free"
-    ? `The Free plan includes ${limit} course. Delete it to start a new one.`
+    ? `The Free plan includes ${limit} course${limit === 1 ? "" : "s"}. Delete one to start a new one.`
     : `You have ${limit} courses, the most an account can hold. Delete one to start a new one.`;
 }
 

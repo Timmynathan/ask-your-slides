@@ -3,15 +3,16 @@ import { FINALS_STUDY_SETS, FREE_STUDY_SETS } from "@/lib/plans/config";
 import { cleanText, isOpenAccount, limitProblem, studySetLimit } from "@/lib/study-sets/rules";
 
 describe("study set limits", () => {
-  it("Free holds 1 set, Finals the larger cap", () => {
-    expect(FREE_STUDY_SETS).toBe(1);
-    expect(studySetLimit("free")).toBe(1);
+  it("Free holds 6 courses, Finals the larger cap", () => {
+    expect(FREE_STUDY_SETS).toBe(6);
+    expect(studySetLimit("free")).toBe(6);
     expect(studySetLimit("finals")).toBe(FINALS_STUDY_SETS);
   });
 
   it("allows a set below the limit and explains when it's reached", () => {
     expect(limitProblem("free", 0)).toBeNull();
-    expect(limitProblem("free", 1)).toMatch(/Free plan includes 1 course/);
+    expect(limitProblem("free", 5)).toBeNull();
+    expect(limitProblem("free", 6)).toMatch(/Free plan includes 6 courses/);
     expect(limitProblem("finals", 1)).toBeNull();
     expect(limitProblem("finals", FINALS_STUDY_SETS)).toMatch(/Delete one/);
   });
