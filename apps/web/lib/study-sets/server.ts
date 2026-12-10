@@ -32,9 +32,15 @@ export interface StudyFile {
   reused: boolean;
   reading_started_at: string | null;
   created_at: string;
+  topic_id: string | null;
 }
 
-export const STUDY_FILE_COLUMNS = "id, title, kind, status, error, pages, reused, reading_started_at, created_at";
+export const STUDY_FILE_COLUMNS = "id, title, kind, status, error, pages, reused, reading_started_at, created_at, topic_id";
+
+export interface StudyTopic {
+  id: string;
+  title: string;
+}
 
 export const studyChatOn = (userId: string) => isOn("study_chat", userId);
 

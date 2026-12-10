@@ -6,7 +6,7 @@
 import { AlertCircle, Check, FileText, Image as ImageIcon, Loader2, RotateCw, Trash2, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import type { StudyFile } from "@/lib/study-sets/server";
+import type { StudyFile, StudyTopic } from "@/lib/study-sets/server";
 import { startReading } from "./upload-client";
 
 const POLL_MS = 3000;
@@ -20,7 +20,12 @@ function stuck(f: StudyFile, now: number): boolean {
   return false;
 }
 
-export function SetFiles({ setId, initialFiles, onFiles, onAdd, refreshSignal = 0 }: {
+export function SetFiles({ setId, initialFiles, onFiles, onAdd, refreshSignal = 0, topics = [], onlyTopic = null, heading = "Materials" }: {
+  /** The course's topics: each material can be moved to another (or a new) one. */
+  topics?: StudyTopic[];
+  /** Show only this topic's materials. */
+  onlyTopic?: string | null;
+  heading?: string;
   setId: string;
   initialFiles: StudyFile[];
   /** The files after each refresh (the workspace's sidebar lists them). */
@@ -66,12 +71,22 @@ export function SetFiles({ setId, initialFiles, onFiles, onAdd, refreshSignal = 
       clearInterval(t);
     };
   }, []);
-  const working = files.some((f) => (f.status === "uploading" || f.status === "reading") && !stuck(f, now));
+  // Also while a ready material is being sorted into a topic (a moment after it's read).
+  const working = files.some((f) => ((f.status === "uploading" || f.status === "reading") && !stuck(f, now)) || (f.status === "ready" && !f.topic_id));
   useEffect(() => {
     if (!working) return;
     const t = setInterval(refresh, POLL_MS);
     return () => clearInterval(t);
   }, [working, refresh]);
+
+  async function move(id: string, target: { topic_id: string } | { new_topic: string }) {
+    setError(null);
+    const r = await fetch(`/api/study-files/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(target) }).catch(() => null);
+    if (!r?.ok) setError((await r?.json().catch(() => null))?.error ?? "Couldn't move it. Try again.");
+    refresh();
+  }
+
+  const shown = onlyTopic ? files.filter((f) => f.topic_id === onlyTopic) : files;
 
   async function retry(id: string) {
     setError(null);
@@ -93,7 +108,7 @@ export function SetFiles({ setId, initialFiles, onFiles, onAdd, refreshSignal = 
   return (
     <section>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[18px] font-medium text-ink">Materials</h2>
+        <h2 className="text-[18px] font-medium text-ink">{heading}</h2>
         <button
           type="button"
           onClick={onAdd}
@@ -109,7 +124,7 @@ export function SetFiles({ setId, initialFiles, onFiles, onAdd, refreshSignal = 
         </p>
       )}
 
-      {files.length === 0 ? (
+      {shown.length === 0 ? (
         <button
           type="button"
           onClick={onAdd}
@@ -123,8 +138,8 @@ export function SetFiles({ setId, initialFiles, onFiles, onAdd, refreshSignal = 
         </button>
       ) : (
         <ul className="mt-4 divide-y divide-line rounded-2xl bg-card ring-1 ring-line">
-          {files.map((f) => (
-            <FileRow key={f.id} file={f} now={now} onRetry={() => retry(f.id)} onRemove={() => remove(f.id)} />
+          {shown.map((f) => (
+            <FileRow key={f.id} file={f} now={now} topics={topics} onMove={(t) => move(f.id, t)} onRetry={() => retry(f.id)} onRemove={() => remove(f.id)} />
           ))}
         </ul>
       )}
@@ -132,8 +147,16 @@ export function SetFiles({ setId, initialFiles, onFiles, onAdd, refreshSignal = 
   );
 }
 
-function FileRow({ file, now, onRetry, onRemove }: { file: StudyFile; now: number; onRetry(): void; onRemove(): void }) {
+function FileRow({ file, now, topics, onMove, onRetry, onRemove }: {
+  file: StudyFile;
+  now: number;
+  topics: StudyTopic[];
+  onMove(target: { topic_id: string } | { new_topic: string }): void;
+  onRetry(): void;
+  onRemove(): void;
+}) {
   const [confirming, setConfirming] = useState(false);
+  const [naming, setNaming] = useState<string | null>(null);
   const Icon = file.kind === "photos" ? ImageIcon : FileText;
   return (
     <li className="flex items-center gap-3 px-4 py-3">
@@ -143,6 +166,40 @@ function FileRow({ file, now, onRetry, onRemove }: { file: StudyFile; now: numbe
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] text-ink">{file.title}</p>
         <Status file={file} now={now} />
+        {/* Its topic: sorted by the AI, changeable here (or into a new topic). */}
+        {file.status === "ready" && topics.length > 0 && (
+          naming !== null ? (
+            <form
+              className="mt-1.5 flex items-center gap-1.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (naming.trim()) onMove({ new_topic: naming.trim() });
+                setNaming(null);
+              }}
+            >
+              <input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} maxLength={120} placeholder="New topic name" aria-label="New topic name" className="min-w-0 flex-1 rounded-lg bg-sunken px-2.5 py-1 text-[13px] outline-none focus:ring-2 focus:ring-pau-200" />
+              <button type="submit" className="rounded-full bg-brand px-3 py-1 text-[12.5px] font-medium text-brand-ink">Move</button>
+              <button type="button" onClick={() => setNaming(null)} className="rounded-full px-2 py-1 text-[12.5px] text-muted hover:bg-sunken">Cancel</button>
+            </form>
+          ) : (
+            <label className="mt-1 flex items-center gap-1.5 text-[12.5px] text-muted">
+              Topic
+              <select
+                value={file.topic_id ?? ""}
+                onChange={(e) => (e.target.value === "__new" ? setNaming("") : e.target.value && onMove({ topic_id: e.target.value }))}
+                className="max-w-[16rem] truncate rounded-md bg-transparent py-0.5 text-[12.5px] text-ink underline decoration-dotted underline-offset-2 outline-none hover:bg-sunken"
+              >
+                {!file.topic_id && <option value="">Sorting…</option>}
+                {topics.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.title}
+                  </option>
+                ))}
+                <option value="__new">New topic…</option>
+              </select>
+            </label>
+          )
+        )}
       </div>
       {(file.status === "failed" || stuck(file, now)) && (
         <button type="button" onClick={onRetry} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] text-ink hover:bg-sunken">

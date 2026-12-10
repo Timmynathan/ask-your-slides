@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useShellCourse } from "@/components/nav/app-shell";
-import type { StudyFile } from "@/lib/study-sets/server";
+import type { StudyFile, StudyTopic } from "@/lib/study-sets/server";
 import { AddMaterials } from "./add-materials";
 import { CourseMenu } from "./course-menu";
 import { Mascot } from "@/components/mascot/mascot";
@@ -61,12 +61,14 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
     setShellCourse?.({ id: current.id, title: current.title });
     return () => setShellCourse?.(null);
   }, [setShellCourse, current]);
-  const [menuFiles, setMenuFiles] = useState<{ id: string | null; files: StudyFile[] }>({ id: null, files: [] });
+  const [menuFiles, setMenuFiles] = useState<{ id: string | null; files: StudyFile[]; topics: StudyTopic[] }>({ id: null, files: [], topics: [] });
   const [uploading, setUploading] = useState(false);
   const loadFiles = useCallback(async (id: string) => {
-    const r = await fetch(`/api/study-sets/${id}/files`, { cache: "no-store" }).catch(() => null);
-    const b = await r?.json().catch(() => null);
-    if (r?.ok && Array.isArray(b?.files)) setMenuFiles({ id, files: b.files });
+    const [f, t] = await Promise.all([
+      fetch(`/api/study-sets/${id}/files`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch(`/api/study-sets/${id}/topics`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ]);
+    if (Array.isArray(f?.files)) setMenuFiles({ id, files: f.files, topics: Array.isArray(t?.topics) ? t.topics : [] });
   }, []);
   useEffect(() => {
     if (!current || !features.uploads) return;
@@ -111,13 +113,16 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
             course={{ id: current.id, title: current.title }}
             courses={courses}
             files={menuFiles.id === current.id ? menuFiles.files : []}
+            topics={menuFiles.id === current.id ? menuFiles.topics : []}
+            scope={null}
             active="dashboard"
             features={features}
             onSwitch={(id) => setSetId(id)}
-            onView={(v) => router.push(`/sets/${current.id}?view=${v}`)}
-            onNewChat={() => router.push(`/sets/${current.id}?view=chat`)}
+            onOverview={() => router.push(`/sets/${current.id}?view=files`)}
+            onScope={(t) => router.push(`/sets/${current.id}?view=chat${t ? `&topic=${t}` : ""}`)}
+            onTopicMaterials={(t) => router.push(`/sets/${current.id}?view=files&topic=${t}`)}
+            onTool={(v) => router.push(`/sets/${current.id}?view=${v}`)}
             onUpload={() => setUploading(true)}
-            onFile={(f) => router.push(`/sets/${current.id}${f.status === "ready" ? `?file=${f.id}` : "?view=files"}`)}
           />,
           shell.slot,
         )}

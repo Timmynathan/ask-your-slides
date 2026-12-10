@@ -37,7 +37,10 @@ export function StudyTools({
   only,
   onCite,
   onOutputs,
+  topicId = null,
 }: {
+  /** One topic's tools (made from its materials), or null for the whole course. */
+  topicId?: string | null;
   setId: string;
   ready: boolean;
   initial: ToolOutput[];
@@ -58,13 +61,13 @@ export function StudyTools({
   const of = (k: Kind) => outputs.find((o) => o.kind === k) ?? null;
 
   const refresh = useCallback(async () => {
-    const r = await fetch(`/api/study-sets/${setId}/tools`, { cache: "no-store" }).catch(() => null);
+    const r = await fetch(`/api/study-sets/${setId}/tools${topicId ? `?topic=${topicId}` : ""}`, { cache: "no-store" }).catch(() => null);
     const b = await r?.json().catch(() => null);
     if (r?.ok && Array.isArray(b?.outputs)) {
       setOutputs(b.outputs);
       onOutputs?.(b.outputs);
     }
-  }, [setId, onOutputs]);
+  }, [setId, onOutputs, topicId]);
   const working = outputs.some((o) => o.status === "generating");
   useEffect(() => {
     if (!working && !waiting) return;
@@ -94,7 +97,7 @@ export function StudyTools({
     setError(null);
     setOpen(kind);
     setOutputs((list) => [...list.filter((o) => o.kind !== kind), { id: "pending", kind, status: "generating", error: null, content: null }]);
-    const r = await fetch(`/api/study-sets/${setId}/tools`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind }) }).catch(() => null);
+    const r = await fetch(`/api/study-sets/${setId}/tools`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, ...(topicId ? { topic_id: topicId } : {}) }) }).catch(() => null);
     const b = await r?.json().catch(() => null);
     if (!r?.ok) setError(b?.error ?? "Couldn't start. Try again.");
     refresh();

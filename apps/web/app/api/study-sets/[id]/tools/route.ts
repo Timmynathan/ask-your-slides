@@ -16,7 +16,7 @@ export const maxDuration = 300;
 //   daily limit (admitChatTurn, kind "study"). One of each kind at a time.
 
 type Params = { params: Promise<{ id: string }> };
-const COLUMNS = "id, kind, status, content, error, created_at, started_at";
+const COLUMNS = "id, kind, status, content, error, created_at, started_at, topic_id";
 
 async function context(params: Params["params"]) {
   const { id } = await params;
@@ -29,15 +29,19 @@ async function context(params: Params["params"]) {
   return { supabase, user: auth.user, set };
 }
 
-export async function GET(_request: Request, { params }: Params) {
+export async function GET(request: Request, { params }: Params) {
   const c = await context(params);
   if ("error" in c) return c.error;
-  const { data } = await c.supabase.from("study_outputs").select(COLUMNS).eq("set_id", c.set.id).order("created_at", { ascending: false }).limit(30);
+  // ?topic=<id>: that topic's tools; none: the whole course's.
+  const topic = new URL(request.url).searchParams.get("topic");
+  let q = c.supabase.from("study_outputs").select(COLUMNS).eq("set_id", c.set.id);
+  q = topic && z.uuid().safeParse(topic).success ? q.eq("topic_id", topic) : q.is("topic_id", null);
+  const { data } = await q.order("created_at", { ascending: false }).limit(30);
   const latest = latestTools(data ?? [], TOOL_KINDS);
   return NextResponse.json({ outputs: latest }, { headers: { "Cache-Control": "no-store" } });
 }
 
-const Body = z.object({ kind: z.enum(TOOL_KINDS as [ToolKind, ...ToolKind[]]) }).strict();
+const Body = z.object({ kind: z.enum(TOOL_KINDS as [ToolKind, ...ToolKind[]]), topic_id: z.uuid().nullable().optional() }).strict();
 
 export async function POST(request: Request, { params }: Params) {
   const c = await context(params);
@@ -45,11 +49,18 @@ export async function POST(request: Request, { params }: Params) {
   const parsed = Body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Pick notes, flashcards or a quiz." }, { status: 400 });
   const { kind } = parsed.data;
-  const files = await readyFiles(c.supabase, c.set.id);
+  // One topic's materials (RLS: the topic must be the student's, in this course), or the whole course's.
+  let topicId: string | null = null;
+  if (parsed.data.topic_id) {
+    const { data: topic } = await c.supabase.from("study_topics").select("id").eq("id", parsed.data.topic_id).eq("set_id", c.set.id).maybeSingle();
+    if (!topic) return NextResponse.json({ error: "Not found." }, { status: 404 });
+    topicId = topic.id;
+  }
+  const files = (await readyFiles(c.supabase, c.set.id)).filter((f) => !topicId || f.topic_id === topicId);
   if (!files.length) return NextResponse.json({ error: "Add a file first: these are made from your files." }, { status: 409 });
 
   // Already being made (and not cut off): say so instead of making a second one.
-  const { data: running } = await c.supabase.from("study_outputs").select("id, started_at").eq("set_id", c.set.id).eq("kind", kind).eq("status", "generating").order("started_at", { ascending: false }).limit(1).maybeSingle();
+  const { data: running } = await c.supabase.from("study_outputs").select("id, started_at").eq("set_id", c.set.id).eq("kind", kind).eq("status", "generating")[topicId ? "eq" : "is"]("topic_id", topicId as string).order("started_at", { ascending: false }).limit(1).maybeSingle();
   if (running && Date.now() - new Date(running.started_at).getTime() < STALE_GENERATING_MS) return NextResponse.json({ id: running.id, status: "generating" });
 
   const db = adminClient();
@@ -58,7 +69,7 @@ export async function POST(request: Request, { params }: Params) {
 
   const { data: row, error } = await db
     .from("study_outputs")
-    .insert({ set_id: c.set.id, user_id: c.user.id, kind, source_hashes: files.map((f) => f.content_hash) })
+    .insert({ set_id: c.set.id, user_id: c.user.id, kind, topic_id: topicId, source_hashes: files.map((f) => f.content_hash) })
     .select("id")
     .single();
   if (error || !row) {

@@ -16,6 +16,8 @@ export interface SetFile {
   pages: number;
   content_hash: string;
   paths: string[];
+  /** Its topic in the course (null while it is being sorted). */
+  topic_id?: string | null;
 }
 
 export interface PageHit {

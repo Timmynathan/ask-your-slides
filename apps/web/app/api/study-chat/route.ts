@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   const { chat_id: chatId, message, message_id: messageId } = parsed.data;
   prefetchQueryEmbedding(message);
 
-  const { data: chat } = await supabase.from("study_chats").select("id, title, set_id, study_sets(title, school)").eq("id", chatId).maybeSingle();
+  const { data: chat } = await supabase.from("study_chats").select("id, title, set_id, topic_id, study_sets(title, school), study_topics(title)").eq("id", chatId).maybeSingle();
   if (!chat) return NextResponse.json({ error: "Chat not found." }, { status: 404 });
   const set = chat.study_sets as unknown as { title: string; school: string | null };
   const files = await readyFiles(supabase, chat.set_id);
@@ -79,7 +79,9 @@ export async function POST(request: Request) {
   const partner = isPartnerId(profile?.study_partner) ? PARTNERS[profile.study_partner] : null;
   const assistantMessageId = crypto.randomUUID();
   const failed = (e: unknown) => after(() => noteFailure(db, "chat", e));
+  const topic = chat.topic_id ? { id: chat.topic_id as string, title: (chat.study_topics as unknown as { title: string } | null)?.title ?? "" } : null;
   const turn = runStudyTurn({
+    topic,
     db,
     userId: auth.user.id,
     chatId,

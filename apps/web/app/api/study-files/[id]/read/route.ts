@@ -4,6 +4,7 @@ import { canStartReading } from "@/lib/study-sets/file-rules";
 import { readStudyFile, STALE_READING_MS } from "@/lib/study-sets/files";
 import { studyUploadsOn } from "@/lib/study-sets/server";
 import { maybeWelcomePack } from "@/lib/study-sets/welcome";
+import { assignTopic } from "@/lib/study-sets/topics";
 import { adminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -30,6 +31,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   if (!claimed?.length) return NextResponse.json({ ok: true, status: "reading" });
   after(async () => {
     await readStudyFile(db, id);
+    // Into a topic of its course (AI grouping, lib/study-sets/topics.ts), then, for the course's first file,
+    // the welcome pack.
+    await assignTopic(db, id);
     // The set's first ready file: notes, a 5-question quiz and 3 suggested questions, once (welcome.ts).
     await maybeWelcomePack(db, id);
   });

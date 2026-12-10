@@ -53,7 +53,10 @@ export function StudyChat({
   onCite,
   onChatStarted,
   autoAsk = null,
+  topicId = null,
 }: {
+  /** A chat in one topic of the course (its materials first), or null for the whole course. */
+  topicId?: string | null;
   setId: string;
   setTitle: string;
   /** The chat to show (null: a new one, made when the first question is sent). */
@@ -69,7 +72,7 @@ export function StudyChat({
   /** A citation was tapped: open that page beside the chat. */
   onCite(c: Citation): void;
   /** The first question of a new chat: the chat now exists (for the sidebar's list). */
-  onChatStarted?(chat: { id: string; title: string }): void;
+  onChatStarted?(chat: { id: string; title: string; topic_id: string | null }): void;
   /** A question typed on the home page: sent once when the chat opens. */
   autoAsk?: string | null;
 }) {
@@ -118,14 +121,14 @@ export function StudyChat({
 
   async function ensureChat(first: string): Promise<string | null> {
     if (chatId) return chatId;
-    const r = await fetch(`/api/study-sets/${setId}/chats`, { method: "POST" }).catch(() => null);
+    const r = await fetch(`/api/study-sets/${setId}/chats`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(topicId ? { topic_id: topicId } : {}) }).catch(() => null);
     const b = await r?.json().catch(() => null);
     if (!r?.ok || !b?.id) {
       setFailure(b?.error ?? "Couldn't start a chat. Try again.");
       return null;
     }
     setChatId(b.id);
-    onChatStarted?.({ id: b.id, title: first.slice(0, 80) });
+    onChatStarted?.({ id: b.id, title: first.slice(0, 80), topic_id: topicId });
     return b.id as string;
   }
 

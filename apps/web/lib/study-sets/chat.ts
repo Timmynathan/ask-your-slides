@@ -43,6 +43,8 @@ export interface StudyTurn {
   chatId: string;
   set: { title: string; school: string | null };
   files: SetFile[];
+  /** A chat in one topic of the course: its materials first, then the rest of the course (labelled). */
+  topic: { id: string; title: string } | null;
   history: ModelMessage[];
   message: string;
   studentName: string | null;
@@ -63,12 +65,25 @@ export function runStudyTurn(turn: StudyTurn) {
   const shown = (hits: PageHit[]) => hits.map((h) => ({ key: h.key, file: h.file.title, page: h.page, text: h.text }));
   let output = "";
 
+  // A topic chat (like the live topic chats): the topic's materials first; the rest of the course only when the
+  // topic has too little on it, and those pages are marked so the answer can say where they come from.
+  const inTopic = turn.topic ? turn.files.filter((f) => f.topic_id === turn.topic!.id) : turn.files;
+  const elsewhere = turn.topic ? turn.files.filter((f) => f.topic_id !== turn.topic!.id) : [];
+  async function scopedSearch(query: string): Promise<PageHit[]> {
+    const hits = await searchFiles(db, inTopic.length ? inTopic : turn.files, query, 8);
+    if (!turn.topic || hits.length >= 3 || !elsewhere.length) return hits;
+    return [...hits, ...(await searchFiles(db, elsewhere, query, 5))];
+  }
+  const topicNote = turn.topic
+    ? `This chat is about the topic "${turn.topic.title}" of the course (files ${inTopic.map((f) => `F${f.n}`).join(", ") || "none yet"}). Answer from its pages first. Pages from other topics of the course are marked outside="true": use them only when the topic doesn't cover the question, and say in a few words that it comes from elsewhere in the course.`
+    : null;
+
   const tools: ToolSet = {
     search_files: tool({
       description: "Search the student's files for a topic, term or question. Returns matching pages with their keys.",
       inputSchema: z.object({ query: z.string().min(2).max(300) }),
       execute: async ({ query }) => {
-        const hits = await searchFiles(db, turn.files, query, 8);
+        const hits = await scopedSearch(query);
         remember(hits);
         return hits.length ? { pages: shown(hits) } : { pages: [], note: "Nothing in the files matches. Try other words before saying the files don't cover it." };
       },
@@ -112,7 +127,7 @@ export function runStudyTurn(turn: StudyTurn) {
       // The server's first search: the question itself (plus the last question for short follow-ups).
       const lastAsk = [...turn.history].reverse().find((m) => m.role === "user");
       const query = turn.message.length < 40 && typeof lastAsk?.content === "string" ? `${lastAsk.content.slice(0, 300)}\n${turn.message}` : turn.message;
-      const hits = await searchFiles(db, turn.files, query, 8).catch((e) => {
+      const hits = await scopedSearch(query).catch((e) => {
         errors.push({ code: "presearch_failed", detail: e instanceof Error ? e.message : String(e) });
         return [] as PageHit[];
       });
@@ -122,7 +137,7 @@ export function runStudyTurn(turn: StudyTurn) {
       const images = pictured.length ? await pageImages(db, pictured) : [];
 
       const excerpts = hits.length
-        ? hits.map((h) => `<page key="${h.key}" file="${h.file.title}" page="${h.page}">\n${h.text}\n</page>`).join("\n\n")
+        ? hits.map((h) => `<page key="${h.key}" file="${h.file.title}" page="${h.page}"${turn.topic && h.file.topic_id !== turn.topic.id ? ' outside="true"' : ""}>\n${h.text}\n</page>`).join("\n\n")
         : "(No page matched the question.)";
       const userContent = [
         { type: "text" as const, text: `[From the app, not the student: pages from the student's files that match this message]\n${excerpts}` },
@@ -137,7 +152,7 @@ export function runStudyTurn(turn: StudyTurn) {
         model: anthropic(CHAT_MODEL),
         system: [
           { role: "system", content: STUDY_INSTRUCTIONS, providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } } },
-          { role: "system", content: [setContext(turn.set, turn.files, null), partnerContext(turn.partnerVoice, turn.studentName)].join("\n\n") },
+          { role: "system", content: [setContext(turn.set, turn.files, null), topicNote, partnerContext(turn.partnerVoice, turn.studentName)].filter(Boolean).join("\n\n") },
         ],
         messages: [...turn.history, { role: "user", content: userContent }],
         tools,
@@ -171,7 +186,8 @@ export function runStudyTurn(turn: StudyTurn) {
           onInvalid: (k) => errors.push({ code: "citation_invalid", detail: k }),
           onCited: (k) => {
             const h = retrieved.get(k)!;
-            cited.set(k, { slide_key: k, material_title: h.file.title, material_kind: "notes", slide_number: h.page, file_id: h.file.id, page: h.page, hash: h.file.content_hash });
+            const outside = !!turn.topic && h.file.topic_id !== turn.topic.id;
+            cited.set(k, { slide_key: k, material_title: h.file.title, material_kind: "notes", slide_number: h.page, file_id: h.file.id, page: h.page, hash: h.file.content_hash, ...(outside ? { outside_topic: true } : {}) });
           },
         });
         filters.set(id, f);
