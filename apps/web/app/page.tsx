@@ -97,8 +97,8 @@ export default async function Landing() {
         )}
 
         {/* Figures beside a student's video (owner, 20 Nov 2026); set in stats-section.tsx. */}
-        {/* PAU sign-ups and courses: not in the general version (they'd claim the wrong audience). */}
-        {!general && <StatsSection />}
+        {/* Figures beside students' videos; the general version drops "PAU" (owner, 10 Dec 2026). */}
+        <StatsSection general={general} />
 
         {/* Why not a general chatbot? Kept to the one point that matters. */}
         <section id="why" className="mx-auto max-w-5xl scroll-mt-20 px-5 py-20">
