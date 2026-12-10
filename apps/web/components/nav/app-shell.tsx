@@ -225,7 +225,7 @@ export function AppShell({
     if (!hoverMenu) return;
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
     // A short pause both ways: passing the pointer by doesn't flash it open, and a slip off doesn't snap it shut.
-    hoverTimer.current = setTimeout(() => setHovering(on), on ? 120 : 280);
+    hoverTimer.current = setTimeout(() => setHovering(on), on ? 60 : 280);
   };
   // Native listeners on the sidebar's own element: the course menu is a portal from the page, and React's
   // enter/leave events follow the component tree, so moving onto the menu would count as leaving the sidebar.
@@ -430,10 +430,18 @@ export function AppShell({
         {/* The course panel, beside the page when open. A study set's course (new version, /sets/…; owner's
             StudyFetch reference, 10 Dec 2026): no title row (the course's own menu starts with its name and
             cover) and a rounded top corner against the rail. */}
-        {shown && (
-          <div className={setPanel ? "h-full bg-pau-900" : "h-full"}>
+        {/* Hover mode keeps the panel built while hidden (off to the side, not clickable), so the pointer only
+            slides it into view: building it on each hover took about a second on a course page. */}
+        {(shown || (hoverMenu && hasPanel)) && (
           <div
-            className={`relative flex h-full flex-col border-r border-white/10 bg-navy pb-4 pt-[18px] text-white ${setPanel ? "rounded-tl-[24px]" : ""} ${floating ? "slide-in-left shadow-2xl" : ""}`}
+            className={`${setPanel ? "h-full bg-pau-900" : "h-full"} ${
+              hoverMenu && !open ? `absolute left-16 top-0 transition-[transform,opacity] duration-150 ease-out ${shown ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-4 opacity-0"}` : ""
+            }`}
+            aria-hidden={!shown || undefined}
+            inert={!shown || undefined}
+          >
+          <div
+            className={`relative flex h-full flex-col border-r border-white/10 bg-navy pb-4 pt-[18px] text-white ${setPanel ? "rounded-tl-[24px]" : ""} ${floating ? "shadow-2xl" : ""}`}
             style={{ width: panelW }}
           >
             {!setPanel && (
