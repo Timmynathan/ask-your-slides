@@ -4,7 +4,7 @@
 // "How can I help you learn?" and a question box tied to a course (its tab picks the course), Quick actions for
 // that course, then My courses as cards like the live course cards (courses named at sign-up are there from the
 // first second; one with no slides yet says "Add slides"), and a small Continue row.
-import { ArrowUp, CalendarDays, ChevronDown, FilePlus2, FileText, Flame, Layers, ListChecks, MessageCircle, Plus, type LucideIcon } from "lucide-react";
+import { ArrowUp, CalendarDays, ChevronDown, FilePlus2, FileText, Flame, Layers, ListChecks, MessageCircle, Pencil, Plus, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -39,7 +39,9 @@ export function SetsHome({ sets, activities, partner: initialPartner, user, toda
   const [partner, setPartner] = useState(initialPartner);
   const [pickingPartner, setPickingPartner] = useState(false);
   // The course the box and Quick actions are about: the most recently studied one with slides, else the first.
-  const [setId, setSetId] = useState<string | null>((sets.find((s) => s.files > 0) ?? sets[0])?.id ?? null);
+  const [setId, setSetId] = useState<string | null>((sets.find((s) => s.files > 0) ?? sets.find((s) => !s.placeholder) ?? sets[0])?.id ?? null);
+  // An example course being renamed to a real one (then its upload window opens).
+  const [renaming, setRenaming] = useState<HomeSet | null>(null);
   const [picking, setPicking] = useState(false);
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState("");
@@ -59,7 +61,8 @@ export function SetsHome({ sets, activities, partner: initialPartner, user, toda
   }, [picking]);
 
   // A course with no slides yet goes to its upload window first.
-  const open = (query: string) => (current ? router.push(`/sets/${current.id}${current.files > 0 ? query : "?add=1"}`) : setAdding(true));
+  const open = (query: string) =>
+    !current ? setAdding(true) : current.placeholder ? setRenaming(current) : router.push(`/sets/${current.id}${current.files > 0 ? query : "?add=1"}`);
   const ask = () => {
     const q = text.trim();
     if (q) open(`?ask=${encodeURIComponent(q)}`);
@@ -69,7 +72,7 @@ export function SetsHome({ sets, activities, partner: initialPartner, user, toda
     { label: ["Make", "notes"], icon: FileText, tint: TINTS[1], onClick: () => open("?view=notes") },
     { label: ["Create", "flashcards"], icon: Layers, tint: TINTS[2], onClick: () => open("?view=flashcards") },
     { label: ["Take", "a quiz"], icon: ListChecks, tint: TINTS[3], onClick: () => open("?view=quiz") },
-    { label: ["Add", "slides"], icon: FilePlus2, tint: TINTS[4], onClick: () => (current ? router.push(`/sets/${current.id}?add=1`) : setAdding(true)) },
+    { label: ["Add", "slides"], icon: FilePlus2, tint: TINTS[4], onClick: () => (!current ? setAdding(true) : current.placeholder ? setRenaming(current) : router.push(`/sets/${current.id}?add=1`)) },
     { label: ["Add a", "course"], icon: Plus, tint: TINTS[5], onClick: () => setAdding(true) },
   ];
 
@@ -162,7 +165,7 @@ export function SetsHome({ sets, activities, partner: initialPartner, user, toda
                   }}
                   rows={2}
                   maxLength={4000}
-                  placeholder={!current ? "Add a course, then ask anything about its slides" : current.files > 0 ? PROMPTS[hint] : `Add slides to ${current.title} first, then ask anything`}
+                  placeholder={!current ? "Add a course, then ask anything about its slides" : current.placeholder ? "Rename an example course below to yours, add its slides, then ask anything" : current.files > 0 ? PROMPTS[hint] : `Add slides to ${current.title} first, then ask anything`}
                   aria-label="Your question"
                   className="w-full resize-none bg-transparent px-1 text-[15.5px] text-ink outline-none [field-sizing:content] placeholder:text-muted"
                 />
@@ -170,7 +173,7 @@ export function SetsHome({ sets, activities, partner: initialPartner, user, toda
                   <button type="button" onClick={tiles[4].onClick} aria-label="Add slides" title="Add slides to this course" className="grid h-9 w-9 place-items-center rounded-full text-ink/70 transition hover:bg-sunken hover:text-ink">
                     <Plus size={19} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
                   </button>
-                  <span className="truncate text-[12.5px] text-muted">{current ? `Answers come from your slides in ${current.title}` : ""}</span>
+                  <span className="truncate text-[12.5px] text-muted">{current && !current.placeholder ? `Answers come from your slides in ${current.title}` : ""}</span>
                   <button type="submit" disabled={!text.trim()} aria-label="Ask" className="ml-auto grid h-9 w-9 place-items-center rounded-full bg-brand text-brand-ink transition active:scale-90 disabled:opacity-40">
                     <ArrowUp size={18} absoluteStrokeWidth strokeWidth={1.75} aria-hidden />
                   </button>
@@ -221,7 +224,29 @@ export function SetsHome({ sets, activities, partner: initialPartner, user, toda
             </div>
           )}
           <ul className="grid grid-cols-2 gap-3 xl:grid-cols-3" aria-label="Courses">
-            {sets.map((s) => (
+            {sets.map((s) =>
+              s.placeholder ? (
+                // An example course from sign-up: greyed out, with a pencil to make it the student's real course.
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    onClick={() => setRenaming(s)}
+                    aria-label={`Example course ${s.title}: rename it to one of your courses`}
+                    className="group flex h-full min-h-[150px] w-full flex-col rounded-[22px] border-2 border-dashed border-line-strong bg-sunken/60 p-4 text-left transition hover:border-brand sm:min-h-[170px] sm:p-5"
+                  >
+                    <span className="flex items-start justify-between">
+                      <CourseIcon title={s.title} size={26} className="mt-0.5 opacity-40" />
+                      <span className="grid h-9 w-9 place-items-center rounded-full bg-card text-ink shadow-sm ring-1 ring-line transition group-hover:bg-brand group-hover:text-brand-ink">
+                        <Pencil size={15} aria-hidden />
+                      </span>
+                    </span>
+                    <span className="mt-auto">
+                      <span className="line-clamp-2 text-[15px] leading-snug text-ink/45 sm:text-[17px]">{s.title}</span>
+                      <span className="mt-1 block text-[12.5px] text-muted sm:text-[13px]">Example · tap to rename to your course</span>
+                    </span>
+                  </button>
+                </li>
+              ) : (
               <li key={s.id} className="group relative flex min-h-[150px] flex-col rounded-[22px] bg-navy p-4 text-white transition hover:bg-navy-hover hover:shadow-lg has-[a:active]:scale-[0.985] sm:min-h-[170px] sm:p-5">
                 <Link href={s.files > 0 ? `/sets/${s.id}` : `/sets/${s.id}?add=1`} className="absolute inset-0 z-0 rounded-[22px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" aria-label={s.files > 0 ? `Open ${s.title}` : `Add slides to ${s.title}`} />
                 <CourseIcon title={s.title} size={26} className="mt-0.5" light />
@@ -240,7 +265,8 @@ export function SetsHome({ sets, activities, partner: initialPartner, user, toda
                   )}
                 </div>
               </li>
-            ))}
+              ),
+            )}
             {sets.length === 0 && (
               <li>
                 <button type="button" onClick={() => setAdding(true)} className="flex min-h-[150px] w-full flex-col items-center justify-center rounded-[22px] border-2 border-dashed border-line-strong bg-card p-4 text-center transition hover:border-brand sm:min-h-[170px]">
@@ -277,6 +303,57 @@ export function SetsHome({ sets, activities, partner: initialPartner, user, toda
           </section>
         )}
       </main>
+      {renaming && <RenameExample course={renaming} onClose={() => setRenaming(null)} onDone={(id) => router.push(`/sets/${id}?add=1`)} />}
+    </div>
+  );
+}
+
+/** Rename an example course to a real one; then its upload window opens. */
+function RenameExample({ course, onClose, onDone }: { course: HomeSet; onClose(): void; onDone(id: string): void }) {
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    setBusy(true);
+    const r = await fetch(`/api/study-sets/${course.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }) }).catch(() => null);
+    if (!r?.ok) {
+      setBusy(false);
+      return setError((await r?.json().catch(() => null))?.error ?? "Couldn't save. Try again.");
+    }
+    onDone(course.id);
+  }
+  return (
+    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/40 px-3 pt-24" onClick={onClose}>
+      <form role="dialog" aria-modal="true" aria-label="Name your course" onSubmit={save} onClick={(e) => e.stopPropagation()} className="pop-in w-full max-w-md rounded-[24px] bg-page p-6 shadow-2xl ring-1 ring-line">
+        <h2 className="font-heading text-[22px] text-ink">Which course is this?</h2>
+        <p className="mt-1 text-[14px] text-muted">
+          Replace the example <span className="text-ink">{course.title}</span> with one of your courses. Then add its slides.
+        </p>
+        <input
+          autoFocus
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          maxLength={120}
+          placeholder="e.g. CSC 401: Compiler Construction"
+          aria-label="Course name"
+          className="mt-4 w-full rounded-2xl border border-line-strong bg-card px-4 py-3 text-[15px] text-ink outline-none focus:border-brand focus:ring-4 focus:ring-pau-200"
+        />
+        {error && (
+          <p className="mt-2 text-[13.5px] text-rose-700 dark:text-rose-300" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="mt-5 flex gap-2">
+          <button type="button" onClick={onClose} className="rounded-full px-4 py-2.5 text-[14.5px] text-muted hover:bg-sunken hover:text-ink">
+            Cancel
+          </button>
+          <button type="submit" disabled={busy || !title.trim()} className="flex-1 rounded-full bg-brand px-4 py-2.5 text-[14.5px] font-medium text-brand-ink hover:opacity-90 disabled:opacity-50">
+            {busy ? "Saving…" : "Save and add slides"}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

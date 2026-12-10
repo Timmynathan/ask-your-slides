@@ -13,6 +13,8 @@ export interface HomeSet {
   school: string | null;
   files: number;
   topics: number;
+  /** An example course from sign-up, to rename to a real one. */
+  placeholder: boolean;
   updated: string;
   /** "Studied 2 hours ago", "Created yesterday". */
   when: string;
@@ -54,7 +56,7 @@ const clip = (s: string, n: number) => {
 
 export async function loadHome(supabase: SupabaseClient, db: Db, now = Date.now()): Promise<{ sets: HomeSet[]; materials: HomeMaterial[]; activities: HomeActivity[] }> {
   const [{ data: setRows }, { data: fileRows }, { data: outRows }, { data: chatRows }] = await Promise.all([
-    supabase.from("study_sets").select("id, title, school, created_at, study_files(count), study_topics(count)").order("created_at", { ascending: false }),
+    supabase.from("study_sets").select("id, title, school, created_at, placeholder, study_files(count), study_topics(count)").order("created_at", { ascending: false }),
     supabase.from("study_files").select("id, set_id, title, kind, content_hash, status, created_at").eq("status", "ready").order("created_at", { ascending: false }).limit(12),
     supabase.from("study_outputs").select("id, set_id, kind, content, updated_at").eq("status", "ready").order("updated_at", { ascending: false }).limit(12),
     supabase.from("study_chats").select("id, set_id, title, updated_at").neq("title", "New chat").order("updated_at", { ascending: false }).limit(8),
@@ -68,13 +70,14 @@ export async function loadHome(supabase: SupabaseClient, db: Db, now = Date.now(
   for (const o of outRows ?? []) touch(o.set_id, o.updated_at);
   for (const c of chatRows ?? []) touch(c.set_id, c.updated_at);
 
-  const sets: HomeSet[] = ((setRows ?? []) as { id: string; title: string; school: string | null; created_at: string; study_files: { count: number }[]; study_topics: { count: number }[] }[])
+  const sets: HomeSet[] = ((setRows ?? []) as { id: string; title: string; school: string | null; created_at: string; placeholder: boolean | null; study_files: { count: number }[]; study_topics: { count: number }[] }[])
     .map((s) => ({
       id: s.id,
       title: s.title,
       school: s.school,
       files: s.study_files?.[0]?.count ?? 0,
       topics: s.study_topics?.[0]?.count ?? 0,
+      placeholder: !!s.placeholder,
       updated: lastAt.get(s.id) ?? s.created_at,
       when: lastAt.has(s.id) ? `Studied ${ago(lastAt.get(s.id)!, now)}` : `Created ${ago(s.created_at, now)}`,
       cover: 0,

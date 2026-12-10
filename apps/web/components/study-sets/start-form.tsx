@@ -8,9 +8,6 @@ import { useState } from "react";
 import { Logo } from "@/components/brand/logo";
 import { Mascot } from "@/components/mascot/mascot";
 import { PARTNERS, PARTNER_IDS, type PartnerId } from "@/lib/partners";
-import { createStudySet } from "./api";
-
-const MAX_START_COURSES = 6;
 
 const field =
   "w-full rounded-2xl border border-line-strong bg-card px-5 py-3.5 text-[16px] text-ink outline-none placeholder:text-muted/60 focus:border-brand focus:ring-4 focus:ring-pau-200";
@@ -19,15 +16,9 @@ export function StartForm({ initialName }: { initialName: string }) {
   const router = useRouter();
   const [name, setName] = useState(initialName);
   const [school, setSchool] = useState("");
-  // The courses they take this semester (owner, 10 Dec 2026: the dashboard is full from the first second).
-  const [courses, setCourses] = useState<string[]>([]);
-  const [course, setCourse] = useState("");
-  const all = [...courses, ...(course.trim() ? [course.trim()] : [])].slice(0, MAX_START_COURSES);
-  const addTyped = () => {
-    const t = course.trim().replace(/\s+/g, " ");
-    if (t && !courses.some((c) => c.toLowerCase() === t.toLowerCase()) && courses.length < MAX_START_COURSES) setCourses((l) => [...l, t]);
-    setCourse("");
-  };
+  // What they study and their level (owner, 10 Dec 2026): the dashboard starts with three example courses from it.
+  const [programme, setProgramme] = useState("");
+  const [level, setLevel] = useState<number | "">("");
   const [step, setStep] = useState<"about" | "partner">("about");
   const [partner, setPartner] = useState<PartnerId | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,13 +33,15 @@ export function StartForm({ initialName }: { initialName: string }) {
     if (!partner) return setError("Pick a study partner.");
     setBusy(true);
     setError(null);
-    // The first course carries the name and partner; the rest follow. All land on the dashboard as folders.
-    const r = await createStudySet({ title: all[0], school, display_name: name, study_partner: partner });
-    if ("error" in r) {
+    const r = await fetch("/api/study-sets/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ display_name: name, school, programme, level: Number(level), study_partner: partner }),
+    }).catch(() => null);
+    if (!r?.ok) {
       setBusy(false);
-      return setError(r.error);
+      return setError((await r?.json().catch(() => null))?.error ?? "Couldn't save. Check your connection and try again.");
     }
-    for (const title of all.slice(1)) await createStudySet({ title, school });
     router.replace("/dashboard");
     router.refresh();
   }
@@ -90,7 +83,7 @@ export function StartForm({ initialName }: { initialName: string }) {
           ) : (
           <>
           <h1 className="text-center font-heading text-3xl font-semibold tracking-tight text-ink sm:text-4xl">What are you studying?</h1>
-          <p className="mt-2 text-center text-muted">Each course gets its own folder. Add its slides and notes next, then ask questions about them.</p>
+          <p className="mt-2 text-center text-muted">We&apos;ll set up your dashboard. You&apos;ll add your courses and their slides next.</p>
           <div className="mt-8 space-y-3">
             <label className="block">
               <span className="mb-1.5 block text-[14px] font-medium text-ink">Your first name</span>
@@ -101,35 +94,19 @@ export function StartForm({ initialName }: { initialName: string }) {
               <input value={school} onChange={(e) => setSchool(e.target.value)} maxLength={120} autoComplete="organization" placeholder="e.g. University of Lagos" className={field} />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-[14px] font-medium text-ink">Your courses this semester</span>
-              {courses.length > 0 && (
-                <span className="mb-2 flex flex-wrap gap-1.5">
-                  {courses.map((c) => (
-                    <span key={c} className="inline-flex items-center gap-1 rounded-full bg-sunken py-1 pl-3 pr-1.5 text-[14px] text-ink">
-                      {c}
-                      <button type="button" onClick={() => setCourses((l) => l.filter((x) => x !== c))} aria-label={`Remove ${c}`} className="grid h-5 w-5 place-items-center rounded-full text-muted hover:bg-black/10 hover:text-ink">
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                </span>
-              )}
-              <input
-                value={course}
-                onChange={(e) => setCourse(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === ",") {
-                    e.preventDefault();
-                    addTyped();
-                  }
-                }}
-                onBlur={addTyped}
-                maxLength={120}
-                disabled={courses.length >= MAX_START_COURSES}
-                placeholder={courses.length ? "Add another (press Enter)" : "e.g. CHM 101, then press Enter"}
-                className={field}
-              />
-              <span className="mt-1.5 block text-[12.5px] text-muted">Up to {MAX_START_COURSES}. You can add more later.</span>
+              <span className="mb-1.5 block text-[14px] font-medium text-ink">What do you study?</span>
+              <input value={programme} onChange={(e) => setProgramme(e.target.value)} maxLength={120} required placeholder="Your degree programme, as on your timetable" className={field} />
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-[14px] font-medium text-ink">Level</span>
+              <select value={level} onChange={(e) => setLevel(e.target.value ? Number(e.target.value) : "")} required className={field}>
+                <option value="">Choose your level</option>
+                {[100, 200, 300, 400, 500, 600, 700].map((l) => (
+                  <option key={l} value={l}>
+                    {l} level
+                  </option>
+                ))}
+              </select>
             </label>
           </div>
           </>
@@ -147,10 +124,10 @@ export function StartForm({ initialName }: { initialName: string }) {
             )}
             <button
               type="submit"
-              disabled={busy || all.length === 0 || (step === "partner" && !partner)}
+              disabled={busy || !programme.trim() || !level || (step === "partner" && !partner)}
               className="flex-1 rounded-full bg-brand px-4 py-3.5 text-base font-medium text-brand-ink hover:opacity-90 disabled:opacity-60"
             >
-              {busy ? "Creating…" : step === "about" ? "Continue" : partner ? `Start with ${PARTNERS[partner].name}` : "Pick a partner"}
+              {busy ? "Setting up…" : step === "about" ? "Continue" : partner ? `Start with ${PARTNERS[partner].name}` : "Pick a partner"}
             </button>
           </div>
         </form>

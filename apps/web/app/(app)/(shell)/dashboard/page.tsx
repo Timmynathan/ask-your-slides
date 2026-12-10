@@ -29,7 +29,12 @@ const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", t
 async function Loaded() {
   const { supabase, user } = await requireUser();
   // New version (flag study_sets): accounts outside PAU see their own courses here (owner, 10 Dec 2026).
-  if (await openAccountHome(user)) return <OpenHome supabase={supabase} user={user} />;
+  if (await openAccountHome(user)) {
+    // Not set up yet (what they study, their level, their partner): the first-run screen first.
+    const { data: me } = await supabase.from("profiles").select("onboarded").eq("id", user.id).single();
+    if (!me?.onboarded) redirect("/start");
+    return <OpenHome supabase={supabase} user={user} />;
+  }
   const [{ data: allCourses }, { data: profile, error: profileError }, { data: chats }, { data: enrolments }, { data: removals }] = await Promise.all([
     supabase.from("courses").select("id, code, code_confirmed, programme, level, title, department, sort_order, elective, premium, materials(kind)").order("sort_order"),
     supabase.from("profiles").select("display_name, onboarded, study_partner, programme, level").eq("id", user.id).single(),
