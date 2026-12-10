@@ -18,7 +18,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { ASK_ANYTHING_ON } from "@/lib/ask-feature";
 import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, History, House, Menu, MessageCircle, PanelLeft, PencilLine, UserPlus, X, type LucideIcon } from "lucide-react";
+import { BookOpen, Folder, History, House, Menu, MessageCircle, PanelLeft, PencilLine, UserPlus, X, type LucideIcon } from "lucide-react";
 import { LogoMark } from "@/components/brand/logo";
 import { AccountMenu } from "@/components/ui/account-menu";
 import { HoverLink } from "@/components/ui/hover-link";
@@ -358,8 +358,10 @@ export function AppShell({
               </span>
               <span className={`${railLabel} font-heading text-[16px] text-white`}>Ask Your Slides</span>
             </Link>
-            <RailButton label="Dashboard" href={home} active={page === "dashboard"} icon={House} />
+            <RailButton label={home === "/sets" ? "Home" : "Dashboard"} href={home} active={page === "dashboard"} icon={House} />
             {studySets && home !== "/sets" && <RailButton label="Study sets" href="/sets" active={page === "sets"} icon={BookOpen} />}
+            {/* My courses (owner, 10 Dec 2026: the folder, as on StudyFetch): every course; also lit inside one. */}
+            {home === "/sets" && <RailButton label="My courses" href="/sets/all" active={page === "sets"} icon={Folder} />}
             {/* Ask anything (owner, 22 Nov 2026): a question opens in the right course's chat. */}
             {ASK_ANYTHING_ON && <RailButton label="Ask anything" href="/chat" active={page === "chat"} icon={MessageCircle} />}
             <RecentChats recent={recent} open={chatsOpen} setOpen={setChatsOpen} />
@@ -435,12 +437,18 @@ export function AppShell({
             <nav className="mt-12 flex flex-col gap-0.5 px-2" aria-label="Pages">
               <Link href={home} aria-current={page === "dashboard" ? "page" : undefined} className={`${rowCls} ${page === "dashboard" ? "bg-white/12 text-white" : ""}`}>
                 <House size={18} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
-                Dashboard
+                {home === "/sets" ? "Home" : "Dashboard"}
               </Link>
               {studySets && home !== "/sets" && (
                 <Link href="/sets" aria-current={page === "sets" ? "page" : undefined} className={`${rowCls} ${page === "sets" ? "bg-white/12 text-white" : ""}`}>
                   <BookOpen size={18} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
                   Study sets
+                </Link>
+              )}
+              {home === "/sets" && (
+                <Link href="/sets/all" aria-current={page === "sets" ? "page" : undefined} className={`${rowCls} ${page === "sets" ? "bg-white/12 text-white" : ""}`}>
+                  <Folder size={18} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
+                  My courses
                 </Link>
               )}
               {ASK_ANYTHING_ON && (

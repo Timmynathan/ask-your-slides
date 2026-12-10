@@ -15,6 +15,8 @@ export interface HomeSet {
   updated: string;
   /** "Studied 2 hours ago", "Created yesterday". */
   when: string;
+  /** Its place by creation (0 = the first course): picks its cover colour, the same on every page. */
+  cover: number;
 }
 export interface HomeMaterial {
   id: string;
@@ -73,8 +75,12 @@ export async function loadHome(supabase: SupabaseClient, db: Db, now = Date.now(
       files: s.study_files?.[0]?.count ?? 0,
       updated: lastAt.get(s.id) ?? s.created_at,
       when: lastAt.has(s.id) ? `Studied ${ago(lastAt.get(s.id)!, now)}` : `Created ${ago(s.created_at, now)}`,
+      cover: 0,
     }))
     .sort((a, b) => b.updated.localeCompare(a.updated));
+  // Cover colour by creation order (the rows come newest first), as on the course page's switcher.
+  const created = ((setRows ?? []) as { id: string }[]).map((r) => r.id).reverse();
+  for (const set of sets) set.cover = created.indexOf(set.id);
 
   // Material cards: the first page of each file, as a preview.
   const files = (fileRows ?? []) as { id: string; set_id: string; title: string; kind: string; content_hash: string }[];

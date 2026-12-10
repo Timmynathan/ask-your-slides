@@ -119,13 +119,13 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
                   aria-expanded={picking}
                   className="flex items-center gap-2 rounded-t-2xl bg-sunken px-4 pb-2.5 pt-2.5 text-[14.5px] font-medium text-ink"
                 >
-                  <span className={`h-4 w-3 rounded-[3px] ${COVERS[Math.max(0, sets.findIndex((s) => s.id === setId)) % COVERS.length]}`} aria-hidden />
+                  <span className={`h-4 w-3 rounded-[3px] ${COVERS[(current?.cover ?? 0) % COVERS.length]}`} aria-hidden />
                   {current ? current.title : "New course"}
                   {sets.length > 0 && <ChevronDown size={15} className="text-muted" aria-hidden />}
                 </button>
                 {picking && (
                   <ul className="absolute left-0 top-full z-30 mt-1 max-h-72 w-72 overflow-y-auto rounded-2xl bg-card p-1.5 shadow-xl ring-1 ring-line">
-                    {sets.map((s, i) => (
+                    {sets.map((s) => (
                       <li key={s.id}>
                         <button
                           type="button"
@@ -135,7 +135,7 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
                           }}
                           className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[14px] ${s.id === setId ? "bg-sunken font-medium" : "hover:bg-sunken"}`}
                         >
-                          <span className={`h-4 w-3 shrink-0 rounded-[3px] ${COVERS[i % COVERS.length]}`} aria-hidden />
+                          <span className={`h-4 w-3 shrink-0 rounded-[3px] ${COVERS[s.cover % COVERS.length]}`} aria-hidden />
                           <span className="truncate">{s.title}</span>
                         </button>
                       </li>
@@ -229,10 +229,10 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
               <p className="mt-2.5 text-[14.5px] font-medium text-ink">Blank course</p>
               <p className="text-[13px] text-muted">Start from scratch</p>
             </li>
-            {sets.map((s, i) => (
+            {sets.map((s) => (
               <li key={s.id} className="w-40 shrink-0">
                 <Link href={`/sets/${s.id}`} className="group block">
-                  <span className={`relative block h-52 rounded-2xl ${COVERS[i % COVERS.length]} shadow-sm transition group-hover:-translate-y-0.5 group-hover:shadow-md`}>
+                  <span className={`relative block h-52 rounded-2xl ${COVERS[s.cover % COVERS.length]} shadow-sm transition group-hover:-translate-y-0.5 group-hover:shadow-md`}>
                     <span className="absolute inset-y-3 right-0 w-2 rounded-l-md bg-white/70" aria-hidden />
                     <BookOpen size={20} absoluteStrokeWidth strokeWidth={1.5} className="absolute left-3 top-3 text-black/45" aria-hidden />
                   </span>
