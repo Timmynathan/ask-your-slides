@@ -33,6 +33,8 @@ const NARRATION_MAX = 240;
 export interface StudyCitation extends CitationInfo {
   file_id: string;
   page: number;
+  /** The file's content hash: the page still opens if the file is deleted and added again. */
+  hash?: string;
 }
 
 export interface StudyTurn {
@@ -169,7 +171,7 @@ export function runStudyTurn(turn: StudyTurn) {
           onInvalid: (k) => errors.push({ code: "citation_invalid", detail: k }),
           onCited: (k) => {
             const h = retrieved.get(k)!;
-            cited.set(k, { slide_key: k, material_title: h.file.title, material_kind: "notes", slide_number: h.page, file_id: h.file.id, page: h.page });
+            cited.set(k, { slide_key: k, material_title: h.file.title, material_kind: "notes", slide_number: h.page, file_id: h.file.id, page: h.page, hash: h.file.content_hash });
           },
         });
         filters.set(id, f);

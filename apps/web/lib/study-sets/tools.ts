@@ -37,6 +37,7 @@ export interface ToolCitation {
   slide_number: number;
   file_id: string;
   page: number;
+  hash: string;
 }
 
 // ── Output shapes (what the model returns; also what is stored, after the page check) ─────────────────────
@@ -143,7 +144,7 @@ export function checkPages<T extends Notes | Flashcards | Quiz>(kind: ToolKind, 
   }
   const citations = [...used].map((k) => {
     const p = byKey.get(k)!;
-    return { slide_key: k, material_title: p.file.title, material_kind: "notes" as const, slide_number: p.page, file_id: p.file.id, page: p.page };
+    return { slide_key: k, material_title: p.file.title, material_kind: "notes" as const, slide_number: p.page, file_id: p.file.id, page: p.page, hash: p.file.content_hash };
   });
   return { content, citations };
 }

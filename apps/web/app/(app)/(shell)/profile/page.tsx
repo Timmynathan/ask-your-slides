@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth/session";
 import { isPartnerId } from "@/lib/partners";
 import { programmeChoices } from "@/lib/programmes";
 import { shellData } from "@/lib/nav/shell-data";
+import { openAccountHome } from "@/lib/study-sets/server";
 
 export const metadata: Metadata = { title: "Your profile · Ask Your Slides" };
 
@@ -20,6 +21,18 @@ async function Loaded() {
     shellData(supabase, user),
   ]);
   if (error) throw new Error(`Couldn't load your profile: ${error.message}`);
+  // New version (flag study_sets): accounts outside PAU have no programme; name, email and partner only.
+  if (profile?.onboarded && (await openAccountHome(user))) {
+    return (
+      <ProfileForm
+        email={user.email ?? ""}
+        choices={[]}
+        shell={shell}
+        withProgramme={false}
+        initial={{ name: profile.display_name ?? "", programme: "", level: null, partner: isPartnerId(profile.study_partner) ? profile.study_partner : "ada" }}
+      />
+    );
+  }
   if (!profile?.onboarded || !isPartnerId(profile.study_partner) || !profile.programme) redirect("/welcome");
   return (
     <ProfileForm

@@ -5,7 +5,7 @@ import { programmeChoices, sidebarTitle } from "@/lib/programmes";
 import { myCourses } from "@/lib/study/my-courses";
 import { GIFTS_ON, REFERRALS_ON } from "@/lib/plans/config";
 import { adminClient } from "@/lib/supabase/admin";
-import { studySetsOn } from "@/lib/study-sets/server";
+import { openAccountHome, studySetsOn } from "@/lib/study-sets/server";
 
 // What the sidebar needs on pages that aren't the dashboard (Plans and pricing, Settings, Your profile:
 // owner, 21 Nov 2026): the programme title, the student's courses (for Upload) and their latest chats.
@@ -46,7 +46,8 @@ export async function shellData(supabase: SupabaseClient, user: { id: string; em
         return { id: ch.id, title: ch.title || "New chat", href: withChat(c.href, ch.id), course: c.shownCode ?? c.title, at: ch.updated_at };
       }),
     user: { email: user.email ?? "", displayName: profile?.display_name ?? null },
-    canInvite: paid,
+    // Invite friends (Finals offers) is for PAU accounts only; study sets accounts don't get it.
+    canInvite: paid && !(sets && (await openAccountHome(user))),
     studySets: sets,
   };
 }

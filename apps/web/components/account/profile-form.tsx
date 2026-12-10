@@ -15,11 +15,14 @@ export function ProfileForm({
   choices,
   initial,
   shell,
+  withProgramme = true,
 }: {
   email: string;
   shell: ShellData;
   choices: ProgrammeChoice[];
   initial: { name: string; programme: string; level: number | null; partner: PartnerId };
+  /** Off for accounts outside PAU (new version: study sets): no PAU programme to pick. */
+  withProgramme?: boolean;
 }) {
   const router = useRouter();
   const [name, setName] = useState(initial.name);
@@ -31,12 +34,13 @@ export function ProfileForm({
   const changed =
     name.trim() !== initial.name || studying.programme !== initial.programme || studying.level !== initial.level || partner !== initial.partner;
 
+  const programmeOk = !withProgramme || (!!studying.programme && !!studying.level);
   async function save() {
-    if (!changed || busy || !studying.programme || !studying.level) return;
+    if (!changed || busy || !programmeOk) return;
     setBusy(true);
     setNote(null);
     const body: Record<string, unknown> = { display_name: name.trim() || null, study_partner: partner };
-    if (studying.programme !== initial.programme || studying.level !== initial.level) Object.assign(body, { programme: studying.programme, level: studying.level });
+    if (withProgramme && (studying.programme !== initial.programme || studying.level !== initial.level)) Object.assign(body, { programme: studying.programme, level: studying.level });
     try {
       const res = await fetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "Couldn't save. Try again.");
@@ -62,6 +66,7 @@ export function ProfileForm({
           <p className={label}>Email</p>
           <p className="mt-1.5 rounded-xl bg-sunken px-4 py-3 text-[15px] text-muted">{email}</p>
         </div>
+        {withProgramme && (
         <div>
           <p className={label}>What you study</p>
           <div className="mt-1.5">
@@ -69,6 +74,7 @@ export function ProfileForm({
           </div>
           <p className="mt-1.5 text-[13px] text-muted">Changing this changes the courses on My courses.</p>
         </div>
+        )}
         <div>
           <p className={label}>Study partner</p>
           <div role="radiogroup" aria-label="Study partner" className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -93,7 +99,7 @@ export function ProfileForm({
         <button
           type="button"
           onClick={save}
-          disabled={!changed || busy || !studying.programme || !studying.level}
+          disabled={!changed || busy || !programmeOk}
           className="rounded-full bg-brand px-6 py-3 text-[15px] font-medium text-brand-ink transition hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
         >
           {busy ? "Saving…" : "Save changes"}

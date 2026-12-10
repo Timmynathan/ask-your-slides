@@ -44,7 +44,14 @@ async function startReading(id: string) {
   if (!r?.ok) throw new Error("Uploaded, but reading didn't start. Press Try again.");
 }
 
-export function SetFiles({ setId, initialFiles }: { setId: string; initialFiles: StudyFile[] }) {
+export function SetFiles({ setId, initialFiles, onFiles, pickSignal = 0 }: {
+  setId: string;
+  initialFiles: StudyFile[];
+  /** The files after each refresh (the workspace's sidebar lists them). */
+  onFiles?(files: StudyFile[]): void;
+  /** Bumped by "Add files" in the sidebar: opens the file picker. */
+  pickSignal?: number;
+}) {
   const [files, setFiles] = useState(initialFiles);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,13 +63,18 @@ export function SetFiles({ setId, initialFiles }: { setId: string; initialFiles:
     const b = await r?.json().catch(() => null);
     if (!r?.ok || !Array.isArray(b?.files)) return;
     const next = b.files as StudyFile[];
+    onFiles?.(next);
     // A file just became ready: refresh the page so the chat below can use it.
     setFiles((prev) => {
       const readyBefore = new Set(prev.filter((f) => f.status === "ready").map((f) => f.id));
       if (next.some((f) => f.status === "ready" && !readyBefore.has(f.id))) setTimeout(() => router.refresh(), 0);
       return next;
     });
-  }, [setId, router]);
+  }, [setId, router, onFiles]);
+  // "Add files" in the sidebar.
+  useEffect(() => {
+    if (pickSignal) input.current?.click();
+  }, [pickSignal]);
 
   // While a file is uploading or being read, check again every few seconds.
   // The clock for "stuck" (kept in state: render stays pure), ticking every 30 s.
@@ -134,7 +146,7 @@ export function SetFiles({ setId, initialFiles }: { setId: string; initialFiles:
   }
 
   return (
-    <section className="mt-8">
+    <section>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[18px] font-medium text-ink">Your files</h2>
         <button

@@ -13,6 +13,9 @@ import { planState } from "@/lib/plans/entitlement";
 import { planOffer } from "@/lib/plans/offer";
 import { latestRequest, paymentsOpen } from "@/lib/plans/manual-pay";
 import { adminClient } from "@/lib/supabase/admin";
+import { PageFrame } from "@/components/account/page-frame";
+import { freePlanLine } from "@/lib/study-sets/plan-text";
+import { openAccountHome } from "@/lib/study-sets/server";
 
 export const metadata: Metadata = { title: "Plans · Ask Your Slides" };
 
@@ -24,6 +27,20 @@ const action = "inline-flex w-full items-center justify-center rounded-full px-6
 async function Loaded() {
   const { supabase, user } = await requireUser();
   const { data: profile } = await supabase.from("profiles").select("onboarded, programme, display_name").eq("id", user.id).single();
+  // New version (flag study_sets): accounts outside PAU are on Free; Finals (PAU's exam plan) isn't offered.
+  if (profile?.onboarded && (await openAccountHome(user))) {
+    return (
+      <PageFrame title="Your plan">
+        <div className="mt-6 rounded-[22px] bg-card p-6 ring-1 ring-line">
+          <p className="text-[13px] font-medium uppercase tracking-wide text-muted">Free</p>
+          <p className="mt-2 text-[15.5px] leading-relaxed text-ink">{freePlanLine()}</p>
+          <Link href="/sets" className="mt-5 inline-flex rounded-full bg-brand px-5 py-2.5 text-[14.5px] font-medium text-brand-ink hover:opacity-90">
+            Go to my study sets
+          </Link>
+        </div>
+      </PageFrame>
+    );
+  }
   if (!profile?.onboarded || !profile.programme) redirect(`/welcome?next=${encodeURIComponent("/pricing")}`);
 
   const now = new Date();

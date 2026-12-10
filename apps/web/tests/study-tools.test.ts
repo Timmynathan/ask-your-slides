@@ -16,7 +16,7 @@ describe("page references", () => {
     const notes: Notes = { title: "MongoDB", sections: [{ heading: "BSON", points: [{ text: "Binary JSON", pages: ["F1-2", "F7-1"] }] }] };
     const { content, citations } = checkPages("notes", notes, pages);
     expect(content.sections[0].points[0].pages).toEqual(["F1-2"]);
-    expect(citations).toEqual([{ slide_key: "F1-2", material_title: "Lecture 5", material_kind: "notes", slide_number: 2, file_id: "f1", page: 2 }]);
+    expect(citations).toEqual([{ slide_key: "F1-2", material_title: "Lecture 5", material_kind: "notes", slide_number: 2, file_id: "f1", page: 2, hash: "h" }]);
     expect(notesMarkdown(content)).toBe("## MongoDB\n\n### BSON\n- Binary JSON [[s:F1-2]]");
   });
 

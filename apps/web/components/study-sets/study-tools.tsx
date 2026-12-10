@@ -7,7 +7,7 @@ import { Check, ChevronLeft, ChevronRight, FileText, Layers, ListChecks, Loader2
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Answer } from "@/components/study/answer";
-import { PageViewer, type Citation } from "./study-chat";
+import type { Citation } from "./study-chat";
 
 type Kind = "notes" | "flashcards" | "quiz";
 type Card = { front: string; back: string; pages: string[] };
@@ -29,21 +29,42 @@ const TOOLS: { kind: Kind; label: string; make: string; making: string; icon: ty
 const POLL_MS = 3000;
 const WAIT_MAX_MS = 2 * 60_000;
 
-export function StudyTools({ setId, ready, initial, expectWelcome = false }: { setId: string; ready: boolean; initial: ToolOutput[]; expectWelcome?: boolean }) {
+export function StudyTools({
+  setId,
+  ready,
+  initial,
+  expectWelcome = false,
+  only,
+  onCite,
+  onOutputs,
+}: {
+  setId: string;
+  ready: boolean;
+  initial: ToolOutput[];
+  expectWelcome?: boolean;
+  /** Show just this tool, open (the study set workspace: picked from the sidebar). */
+  only?: Kind;
+  /** A page reference was tapped: open it beside (the workspace's page viewer). */
+  onCite(c: Citation): void;
+  /** The latest outputs, after each refresh (the sidebar shows which are being made). */
+  onOutputs?(outputs: ToolOutput[]): void;
+}) {
   const router = useRouter();
   const [outputs, setOutputs] = useState(initial);
   // First file just read (welcome pack on its way): the notes open by themselves when they arrive.
-  const [open, setOpen] = useState<Kind | null>(() => (expectWelcome && initial.some((o) => o.kind === "notes") ? "notes" : null));
+  const [open, setOpen] = useState<Kind | null>(() => only ?? (expectWelcome && initial.some((o) => o.kind === "notes") ? "notes" : null));
   const [waiting, setWaiting] = useState(expectWelcome);
   const [error, setError] = useState<string | null>(null);
-  const [viewing, setViewing] = useState<Citation | null>(null);
   const of = (k: Kind) => outputs.find((o) => o.kind === k) ?? null;
 
   const refresh = useCallback(async () => {
     const r = await fetch(`/api/study-sets/${setId}/tools`, { cache: "no-store" }).catch(() => null);
     const b = await r?.json().catch(() => null);
-    if (r?.ok && Array.isArray(b?.outputs)) setOutputs(b.outputs);
-  }, [setId]);
+    if (r?.ok && Array.isArray(b?.outputs)) {
+      setOutputs(b.outputs);
+      onOutputs?.(b.outputs);
+    }
+  }, [setId, onOutputs]);
   const working = outputs.some((o) => o.status === "generating");
   useEffect(() => {
     if (!working && !waiting) return;
@@ -82,18 +103,18 @@ export function StudyTools({ setId, ready, initial, expectWelcome = false }: { s
   const current = open ? of(open) : null;
   const cite = (key: string) => {
     const c = current?.content?.citations?.find((x) => x.slide_key === key);
-    if (c) setViewing(c);
+    if (c) onCite(c);
   };
 
   return (
-    <section className="mt-10">
-      <h2 className="text-[18px] font-medium text-ink">Study tools</h2>
+    <section className={only ? "" : "mt-10"}>
+      {!only && <h2 className="text-[18px] font-medium text-ink">Study tools</h2>}
       {waiting && !packDone && (
         <p className="mt-2 flex items-center gap-2 text-[14px] text-muted">
           <Loader2 size={15} className="animate-spin" aria-hidden /> Your file is ready. Making your notes and a 5-question quiz…
         </p>
       )}
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className={only ? "hidden" : "mt-4 grid gap-3 sm:grid-cols-3"}>
         {TOOLS.map((t) => {
           const o = of(t.kind);
           const Icon = t.icon;
@@ -124,6 +145,15 @@ export function StudyTools({ setId, ready, initial, expectWelcome = false }: { s
         </p>
       )}
 
+      {only && !current && (
+        <div className="mt-4 rounded-2xl border border-dashed border-line-strong bg-card px-6 py-10 text-center">
+          <p className="text-[16px] font-medium text-ink">{TOOLS.find((t) => t.kind === only)!.label} from your files</p>
+          <p className="mx-auto mt-1 max-w-sm text-[14px] text-muted">{ready ? "Made from every file in this set, each point linked to its page." : "Add a file first: these are made from your files."}</p>
+          <button type="button" disabled={!ready} onClick={() => make(only)} className="mt-5 rounded-full bg-brand px-5 py-2.5 text-[14.5px] font-medium text-brand-ink hover:opacity-90 disabled:opacity-50">
+            {TOOLS.find((t) => t.kind === only)!.make}
+          </button>
+        </div>
+      )}
       {open && current && (
         <div className="mt-4 rounded-2xl bg-card p-4 ring-1 ring-line sm:p-5">
           {current.status === "generating" ? (
@@ -148,7 +178,6 @@ export function StudyTools({ setId, ready, initial, expectWelcome = false }: { s
           )}
         </div>
       )}
-      {viewing && <PageViewer citation={viewing} onClose={() => setViewing(null)} />}
     </section>
   );
 }
