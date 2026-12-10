@@ -150,6 +150,23 @@ export async function readOffice(bytes: Uint8Array, kind: OfficeKind): Promise<{
   });
 }
 
+export type ReadKind = "pdf" | "docx" | "pptx" | "photos";
+export const READ_MODEL_ID = READ_MODEL;
+
+/** Every page of the files as text ("=== Page N ===" sections), and what reading cost. Photos: all in one
+ *  call; PDFs and Word/PowerPoint: one file, read in parts. Shared by uploads and study sets. */
+export async function readFiles(kind: ReadKind | string, files: { bytes: Uint8Array; type: string }[]): Promise<{ text: string; cost: number }> {
+  if (kind === "pdf") return readPdf(files[0].bytes);
+  if (kind === "docx" || kind === "pptx") return readOffice(files[0].bytes, kind);
+  const { text, usage } = await generateText({
+    model: anthropic(READ_MODEL),
+    messages: [{ role: "user", content: [...files.map((f) => ({ type: "image" as const, image: f.bytes, mediaType: f.type })), { type: "text" as const, text: READ_PAGES_PROMPT }] }],
+    maxOutputTokens: 16_000,
+    providerOptions: { anthropic: { thinking: { type: "disabled" } } },
+  });
+  return { text, cost: costOf(usage) };
+}
+
 export async function readUpload(db: Db, uploadId: string): Promise<void> {
   const { data: up } = await db.from("user_uploads").select("id, user_id, course_id, title, kind, files").eq("id", uploadId).single();
   if (!up) return;
@@ -162,19 +179,7 @@ export async function readUpload(db: Db, uploadId: string): Promise<void> {
         return { bytes: new Uint8Array(await data.arrayBuffer()), type: data.type || "image/jpeg" };
       }),
     );
-    let read: { text: string; cost: number };
-    if (up.kind === "pdf") read = await readPdf(files[0].bytes);
-    else if (up.kind === "docx" || up.kind === "pptx") read = await readOffice(files[0].bytes, up.kind);
-    else {
-      const { text, usage } = await generateText({
-        model: anthropic(READ_MODEL),
-        messages: [{ role: "user", content: [...files.map((f) => ({ type: "image" as const, image: f.bytes, mediaType: f.type })), { type: "text" as const, text: READ_PAGES_PROMPT }] }],
-        maxOutputTokens: 16_000,
-        providerOptions: { anthropic: { thinking: { type: "disabled" } } },
-      });
-      read = { text, cost: costOf(usage) };
-    }
-    const { text, cost } = read;
+    const { text, cost } = await readFiles(up.kind, files);
 
     const pages = splitPages(text);
     const pieces = pages.flatMap((p) => chunks(p.text).map((c) => ({ page: p.page, text: c })));

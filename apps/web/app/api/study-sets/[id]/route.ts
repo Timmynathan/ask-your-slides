@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { UPLOADS_BUCKET } from "@/lib/study-sets/files";
 import { studySetsOn } from "@/lib/study-sets/server";
+import { adminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 // DELETE /api/study-sets/:id: the student deletes one of their own sets (RLS: only their own).
@@ -11,8 +13,12 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   if (!(await studySetsOn(auth.user.id)) || !z.uuid().safeParse(id).success) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  // The set's stored files go too (their rows go by cascade). Missing table before the files migration: none.
+  const { data: files } = await supabase.from("study_files").select("paths").eq("set_id", id);
   const { data, error } = await supabase.from("study_sets").delete().eq("id", id).select("id");
   if (error) return NextResponse.json({ error: "Couldn't delete. Try again." }, { status: 500 });
   if (!data?.length) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  const paths = ((files ?? []) as { paths: string[] }[]).flatMap((f) => f.paths);
+  if (paths.length) await adminClient().storage.from(UPLOADS_BUCKET).remove(paths).catch(() => null);
   return NextResponse.json({ ok: true });
 }

@@ -7,12 +7,13 @@ import { PageFrame } from "@/components/account/page-frame";
 import { ContentSkeleton } from "@/components/nav/content-skeleton";
 import { DeleteStudySet } from "@/components/study-sets/delete-set";
 import { requireUser } from "@/lib/auth/session";
-import { studySetsOn, type StudySet } from "@/lib/study-sets/server";
+import { SetFiles } from "@/components/study-sets/set-files";
+import { STUDY_FILE_COLUMNS, studySetsOn, studyUploadsOn, type StudyFile, type StudySet } from "@/lib/study-sets/server";
 
 export const metadata: Metadata = { title: "Study set · Ask Your Slides" };
 
-// One study set (new version, 10 Dec 2026; flag study_sets). Files, the tutor chat and the study tools
-// arrive here in the next steps; for now it shows the set and what comes next.
+// One study set (new version, 10 Dec 2026; flag study_sets): its files (flag study_uploads) and, in the
+// next steps, the tutor chat and the study tools.
 async function Loaded({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase, user } = await requireUser();
@@ -20,6 +21,8 @@ async function Loaded({ params }: { params: Promise<{ id: string }> }) {
   const { data } = await supabase.from("study_sets").select("id, title, school, created_at").eq("id", id).maybeSingle();
   if (!data) notFound();
   const set = data as StudySet;
+  const uploads = await studyUploadsOn(user.id);
+  const { data: files } = uploads ? await supabase.from("study_files").select(STUDY_FILE_COLUMNS).eq("set_id", id).order("created_at") : { data: null };
   return (
     <PageFrame title={set.title}>
       <p className="mt-1 text-[15px] text-muted">
@@ -28,13 +31,17 @@ async function Loaded({ params }: { params: Promise<{ id: string }> }) {
           All study sets
         </Link>
       </p>
-      <section className="mt-8 rounded-2xl border border-dashed border-line-strong bg-card px-6 py-10 text-center">
-        <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-sunken text-ink/70">
-          <FileUp size={22} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
-        </span>
-        <h2 className="mt-4 text-[18px] font-medium text-ink">Add your files</h2>
-        <p className="mx-auto mt-1 max-w-sm text-[14.5px] text-muted">Slides, PDFs, Word documents and photos of your notes. Uploading is coming in the next update.</p>
-      </section>
+      {uploads ? (
+        <SetFiles setId={set.id} initialFiles={(files ?? []) as StudyFile[]} />
+      ) : (
+        <section className="mt-8 rounded-2xl border border-dashed border-line-strong bg-card px-6 py-10 text-center">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-sunken text-ink/70">
+            <FileUp size={22} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
+          </span>
+          <h2 className="mt-4 text-[18px] font-medium text-ink">Add your files</h2>
+          <p className="mx-auto mt-1 max-w-sm text-[14.5px] text-muted">Slides, PDFs, Word documents and photos of your notes. Uploading is coming in the next update.</p>
+        </section>
+      )}
       <div className="mt-10 border-t border-line pt-6">
         <DeleteStudySet id={set.id} title={set.title} />
       </div>

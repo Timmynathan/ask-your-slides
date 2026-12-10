@@ -19,3 +19,19 @@ export async function openAccountHome(user: { id: string; email?: string | null 
   if (!isOpenAccount(user.email)) return null;
   return (await studySetsOn(user.id)) ? "/start" : null;
 }
+
+export const studyUploadsOn = (userId: string) => isOn("study_uploads", userId);
+
+export interface StudyFile {
+  id: string;
+  title: string;
+  kind: "pdf" | "docx" | "pptx" | "photos";
+  status: "uploading" | "reading" | "ready" | "failed";
+  error: string | null;
+  pages: number | null;
+  reused: boolean;
+  reading_started_at: string | null;
+  created_at: string;
+}
+
+export const STUDY_FILE_COLUMNS = "id, title, kind, status, error, pages, reused, reading_started_at, created_at";
