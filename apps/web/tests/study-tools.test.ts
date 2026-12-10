@@ -86,6 +86,6 @@ describe("first experience", () => {
     expect(expectingWelcome({ ready: false, tools: 0, welcomeStartedAt: null })).toBe(false);
   });
   it("states the Free plan from the config", () => {
-    expect(freePlanLine()).toBe("Free plan: 1 study set, 2 files and 10 questions a day (20 on your first day). Notes, flashcards and quizzes count as a question each.");
+    expect(freePlanLine()).toBe("Free plan: 1 course, 2 files and 10 questions a day (20 on your first day). Notes, flashcards and quizzes count as a question each.");
   });
 });

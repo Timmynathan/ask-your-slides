@@ -1,14 +1,13 @@
 "use client";
 
-// A study set's files (new version, 10 Dec 2026; flag study_uploads). Add one PDF, Word or PowerPoint file,
+// A course's materials (new version, 10 Dec 2026; flag study_uploads). Add one PDF, Word or PowerPoint file,
 // or photos (handwritten notes too); each is read in the background and its status updates here.
 // Same browser checks as the live uploads (lib/uploads/documents.ts): too long or old .doc says so at once.
 import { AlertCircle, Check, FileText, Image as ImageIcon, Loader2, RotateCw, Trash2, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { StudyFile } from "@/lib/study-sets/server";
-import { checkDocument, docTitle, UPLOAD_ACCEPT, withDocType } from "@/lib/uploads/documents";
-import { shrinkImage } from "@/lib/ui/shrink-image";
+import { startReading } from "./upload-client";
 
 const POLL_MS = 3000;
 /** Uploading or reading for longer than this: cut off (closed tab, server stopped). Offer Try again. */
@@ -21,41 +20,18 @@ function stuck(f: StudyFile, now: number): boolean {
   return false;
 }
 
-async function addFiles(setId: string, title: string, blobs: Blob[]): Promise<string> {
-  const res = await fetch(`/api/study-sets/${setId}/files`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title, files: blobs.map((b) => ({ type: b.type || "image/jpeg", size: b.size })) }),
-  }).catch(() => null);
-  const body = await res?.json().catch(() => ({}));
-  if (!res?.ok) throw new Error(body?.error ?? "Couldn't start the upload. Check your connection and try again.");
-  await Promise.all(
-    (body.uploads as string[]).map(async (url, i) => {
-      const put = await fetch(url, { method: "PUT", headers: { "Content-Type": blobs[i].type || "image/jpeg", "x-upsert": "false" }, body: blobs[i] }).catch(() => null);
-      if (!put?.ok) throw new Error("The file didn't upload. Check your connection and try again.");
-    }),
-  );
-  await startReading(body.id);
-  return body.id as string;
-}
-
-async function startReading(id: string) {
-  const r = await fetch(`/api/study-files/${id}/read`, { method: "POST" }).catch(() => null);
-  if (!r?.ok) throw new Error("Uploaded, but reading didn't start. Press Try again.");
-}
-
-export function SetFiles({ setId, initialFiles, onFiles, pickSignal = 0 }: {
+export function SetFiles({ setId, initialFiles, onFiles, onAdd, refreshSignal = 0 }: {
   setId: string;
   initialFiles: StudyFile[];
   /** The files after each refresh (the workspace's sidebar lists them). */
   onFiles?(files: StudyFile[]): void;
-  /** Bumped by "Add files" in the sidebar: opens the file picker. */
-  pickSignal?: number;
+  /** Opens the Add materials window. */
+  onAdd(): void;
+  /** Bumped after the Add materials window uploads something: load the list again. */
+  refreshSignal?: number;
 }) {
   const [files, setFiles] = useState(initialFiles);
-  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const input = useRef<HTMLInputElement>(null);
 
   const router = useRouter();
   const refresh = useCallback(async () => {
@@ -71,10 +47,12 @@ export function SetFiles({ setId, initialFiles, onFiles, pickSignal = 0 }: {
       return next;
     });
   }, [setId, router, onFiles]);
-  // "Add files" in the sidebar.
+  // Something was added in the Add materials window.
   useEffect(() => {
-    if (pickSignal) input.current?.click();
-  }, [pickSignal]);
+    if (!refreshSignal) return;
+    const t = setTimeout(refresh, 0);
+    return () => clearTimeout(t);
+  }, [refreshSignal, refresh]);
 
   // While a file is uploading or being read, check again every few seconds.
   // The clock for "stuck" (kept in state: render stays pure), ticking every 30 s.
@@ -94,39 +72,6 @@ export function SetFiles({ setId, initialFiles, onFiles, pickSignal = 0 }: {
     const t = setInterval(refresh, POLL_MS);
     return () => clearInterval(t);
   }, [working, refresh]);
-
-  async function onPick(list: FileList | null) {
-    const picked = Array.from(list ?? []);
-    if (input.current) input.current.value = "";
-    if (!picked.length) return;
-    setError(null);
-    const photos = picked.filter((f) => f.type.startsWith("image/"));
-    const docs = picked.filter((f) => !f.type.startsWith("image/"));
-    if (docs.length > 1 || (docs.length && photos.length)) return setError("Add one file at a time, or photos together.");
-    try {
-      if (docs.length) {
-        const file = docs[0];
-        setBusy("Checking the file…");
-        const problem = await checkDocument(file);
-        if (problem) return setError(problem);
-        setBusy("Uploading…");
-        await addFiles(setId, docTitle(file.name), [withDocType(file)]);
-      } else {
-        setBusy("Preparing photos…");
-        const blobs = await Promise.all(photos.map((p) => shrinkImage(p)));
-        setBusy("Uploading…");
-        const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(new Date());
-        await addFiles(setId, `${photos.length === 1 ? "Photo" : `${photos.length} photos`}, ${day}`, blobs);
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't upload. Try again.");
-    } finally {
-      setBusy(null);
-      await refresh();
-      // A new file: the page shows the sample set while it's read.
-      router.refresh();
-    }
-  }
 
   async function retry(id: string) {
     setError(null);
@@ -148,17 +93,15 @@ export function SetFiles({ setId, initialFiles, onFiles, pickSignal = 0 }: {
   return (
     <section>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[18px] font-medium text-ink">Your files</h2>
+        <h2 className="text-[18px] font-medium text-ink">Materials</h2>
         <button
           type="button"
-          onClick={() => input.current?.click()}
-          disabled={!!busy}
-          className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-[14px] font-medium text-brand-ink transition hover:opacity-90 disabled:opacity-60"
+          onClick={onAdd}
+          className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-[14px] font-medium text-brand-ink transition hover:opacity-90"
         >
-          {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Upload size={16} absoluteStrokeWidth strokeWidth={1.75} aria-hidden />}
-          {busy ?? "Add files"}
+          <Upload size={16} absoluteStrokeWidth strokeWidth={1.75} aria-hidden />
+          Add materials
         </button>
-        <input ref={input} type="file" accept={UPLOAD_ACCEPT} multiple hidden onChange={(e) => onPick(e.target.files)} />
       </div>
       {error && (
         <p className="mt-3 rounded-xl bg-rose-50 px-4 py-2.5 text-[14px] text-rose-800 dark:bg-rose-950/40 dark:text-rose-200" role="alert">
@@ -169,8 +112,7 @@ export function SetFiles({ setId, initialFiles, onFiles, pickSignal = 0 }: {
       {files.length === 0 ? (
         <button
           type="button"
-          onClick={() => input.current?.click()}
-          disabled={!!busy}
+          onClick={onAdd}
           className="mt-4 block w-full rounded-2xl border border-dashed border-line-strong bg-card px-6 py-10 text-center transition hover:border-brand"
         >
           <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-sunken text-ink/70">

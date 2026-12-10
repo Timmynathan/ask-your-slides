@@ -37,7 +37,7 @@ export function DeleteStudySet({ id, title }: { id: string; title: string }) {
         </div>
       ) : (
         <button type="button" onClick={() => setConfirming(true)} className="text-[14px] text-muted underline-offset-2 hover:text-rose-700 hover:underline">
-          Delete this study set
+          Delete this course
         </button>
       )}
       {error && (

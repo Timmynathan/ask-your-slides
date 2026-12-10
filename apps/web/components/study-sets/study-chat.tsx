@@ -265,7 +265,7 @@ export function StudyChat({
             )}
           </div>
           <p className="mt-1.5 text-center text-[12px] text-muted">
-            {left !== null ? (left === 0 ? "No questions left today. " : `${left} question${left === 1 ? "" : "s"} left today. `) : ""}Answers come from your files: check the page they point to.
+            {left !== null ? (left === 0 ? "No questions left today. " : `${left} question${left === 1 ? "" : "s"} left today. `) : ""}Answers come from your materials: check the page they point to.
           </p>
         </form>
       </div>

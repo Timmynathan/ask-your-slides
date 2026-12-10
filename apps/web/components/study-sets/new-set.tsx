@@ -1,6 +1,6 @@
 "use client";
 
-// "New study set" on /sets (new version, 10 Dec 2026). When the plan's limit is reached it says so instead.
+// "New course" on /sets (new version, 10 Dec 2026). When the plan's limit is reached it says so instead.
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -22,7 +22,7 @@ export function NewStudySet({ blocked, startOpen = false }: { blocked: string | 
     return (
       <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2.5 text-[14.5px] font-medium text-brand-ink transition hover:opacity-90">
         <Plus size={17} absoluteStrokeWidth strokeWidth={1.75} aria-hidden />
-        New study set
+        New course
       </button>
     );
   }
@@ -42,7 +42,7 @@ export function NewStudySet({ blocked, startOpen = false }: { blocked: string | 
 
   return (
     <form onSubmit={submit} className="rounded-2xl bg-card p-4 ring-1 ring-line">
-      <p className="text-[15px] font-medium text-ink">New study set</p>
+      <p className="text-[15px] font-medium text-ink">New course</p>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
         <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required autoFocus placeholder="Course, e.g. Organic Chemistry" aria-label="Course" className={field} />
         <input value={school} onChange={(e) => setSchool(e.target.value)} maxLength={120} placeholder="School (optional)" aria-label="School" className={field} />

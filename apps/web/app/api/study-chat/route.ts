@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   if (!chat) return NextResponse.json({ error: "Chat not found." }, { status: 404 });
   const set = chat.study_sets as unknown as { title: string; school: string | null };
   const files = await readyFiles(supabase, chat.set_id);
-  if (!files.length) return NextResponse.json({ error: "Add a file to this study set first. Questions are answered from your files." }, { status: 409 });
+  if (!files.length) return NextResponse.json({ error: "Add materials to this course first. Questions are answered from them." }, { status: 409 });
 
   const db = adminClient();
   const gate = await admitChatTurn(db, { userId: auth.user.id, courseId: null, premium: false, message, kind: "study" });

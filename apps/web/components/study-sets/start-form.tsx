@@ -78,7 +78,7 @@ export function StartForm({ initialName }: { initialName: string }) {
           ) : (
           <>
           <h1 className="text-center font-heading text-3xl font-semibold tracking-tight text-ink sm:text-4xl">What are you studying?</h1>
-          <p className="mt-2 text-center text-muted">We&apos;ll make a study set for it. Add your slides and notes next, then ask questions about them.</p>
+          <p className="mt-2 text-center text-muted">We&apos;ll set up the course. Add your slides and notes next, then ask questions about them.</p>
           <div className="mt-8 space-y-3">
             <label className="block">
               <span className="mb-1.5 block text-[14px] font-medium text-ink">Your first name</span>

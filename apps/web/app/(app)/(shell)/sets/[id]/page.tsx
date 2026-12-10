@@ -12,7 +12,7 @@ import { STALE_READING_MS } from "@/lib/study-sets/files";
 import { STUDY_FILE_COLUMNS, studyChatOn, studySetsOn, studyToolsOn, studyUploadsOn, type StudyFile } from "@/lib/study-sets/server";
 import { expectingWelcome, firstFileReading, latestTools } from "@/lib/study-sets/tool-status";
 
-export const metadata: Metadata = { title: "Study set · Ask Your Slides" };
+export const metadata: Metadata = { title: "Course · Ask Your Slides" };
 
 // One study set (new version, 10 Dec 2026; flag study_sets), laid out like a course on the live site
 // (components/study-sets/workspace.tsx): the set's menu in the sidebar, the chat (flag study_chat), study
@@ -23,12 +23,14 @@ async function Loaded({ params, searchParams }: { params: Promise<{ id: string }
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const { supabase, user } = await requireUser();
   if (!(await studySetsOn(user.id)) || !/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [{ data: set }, uploads, chatOn, toolsOn, { data: me }] = await Promise.all([
+  const [{ data: set }, uploads, chatOn, toolsOn, { data: me }, { data: courseRows }] = await Promise.all([
     supabase.from("study_sets").select("id, title, school, welcome_started_at, suggestions").eq("id", id).maybeSingle(),
     studyUploadsOn(user.id),
     studyChatOn(user.id),
     studyToolsOn(user.id),
     supabase.from("profiles").select("display_name, study_partner").eq("id", user.id).single(),
+    // The student's courses (oldest first, so each keeps its cover colour), for the switcher and Add materials.
+    supabase.from("study_sets").select("id, title").order("created_at"),
   ]);
   if (!set) notFound();
 
@@ -58,6 +60,7 @@ async function Loaded({ params, searchParams }: { params: Promise<{ id: string }
     <SetWorkspace
       set={{ id: set.id, title: set.title, school: set.school, suggestions: (set.suggestions as string[] | null) ?? [] }}
       files={files}
+      courses={(courseRows ?? []) as { id: string; title: string }[]}
       outputs={outputs}
       chats={chats}
       initialChat={initialChat}

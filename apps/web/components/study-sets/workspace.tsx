@@ -5,7 +5,8 @@
 // the chat and its earlier chats, the study tools and the files; the middle is the full-height chat (or the
 // chosen tool, or the files); a cited page opens full height on the right. Phones: the panel is a drawer and
 // the page a bottom sheet.
-import { BookOpen, FilePlus2, FileText, Image as ImageIcon, Layers, ListChecks, Loader2, Menu, MessageCircle, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, FileText, House, Image as ImageIcon, Layers, ListChecks, Loader2, Menu, MessageCircle, Plus, type LucideIcon } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ShellNavMini, useShellCourse } from "@/components/nav/app-shell";
@@ -17,6 +18,7 @@ import { SampleSet } from "./sample-set";
 import { SetFiles } from "./set-files";
 import { PageSide, StudyChat, type Citation, type StoredMessage } from "./study-chat";
 import { StudyTools, type ToolOutput } from "./study-tools";
+import { AddMaterials, type CourseOption } from "./add-materials";
 
 type View = "chat" | "files" | "notes" | "flashcards" | "quiz";
 export interface SetChat {
@@ -37,7 +39,9 @@ export interface SetWorkspaceProps {
   expectWelcome: boolean;
   /** The first file is still being read: the sample set shows with the files. */
   sample: boolean;
-  /** From the link (the home page): the part to open, a question to send, a file to show, the file picker. */
+  /** The student's courses, for the switcher and the Add materials window. */
+  courses: CourseOption[];
+  /** From the link (the home page): the part to open, a question to send, a file to show, Add materials. */
   start?: { view: View | null; ask: string | null; fileId: string | null; add: boolean };
 }
 
@@ -69,7 +73,11 @@ export function SetWorkspace(props: SetWorkspaceProps) {
   const [partner, setPartner] = useState(props.partner);
   const [page, setPage] = useState<Citation | null>(null);
   const [drawer, setDrawer] = useState(false);
-  const [pick, setPick] = useState(start?.add ? 1 : 0);
+  // The Add materials window (+ Upload, or "Add materials" on the home page).
+  const [adding, setAdding] = useState(!!start?.add && features.uploads);
+  const [filesRev, setFilesRev] = useState(0);
+  const [practiceOpen, setPracticeOpen] = useState(true);
+  const [switching, setSwitching] = useState(false);
   // Opened from the home page: drop the link's settings from the address, so a refresh doesn't repeat them.
   // history.replaceState, not router.replace: a new address would reload the page and lose the chosen view.
   useEffect(() => {
@@ -124,84 +132,131 @@ export function SetWorkspace(props: SetWorkspaceProps) {
   const making = (k: string) => outputs.some((o) => o.kind === k && o.status === "generating");
 
   const row = (active: boolean) =>
-    `flex w-full items-start gap-2.5 rounded-2xl px-3 py-2.5 text-left text-[12px] leading-snug transition-colors ${active ? "bg-white font-medium text-[#0e1664]" : "text-white/85 hover:bg-white/10 hover:text-white"}`;
+    `flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] leading-snug transition-colors ${active ? "bg-white font-medium text-[#0e1664]" : "text-white/85 hover:bg-white/10 hover:text-white"}`;
+  const COVERS = ["bg-[#f5a46c]", "bg-[#8fb8f0]", "bg-[#9ad3a6]", "bg-[#c6a7f0]", "bg-[#f2cf63]", "bg-[#f19fb5]", "bg-[#7fcfd3]"];
+  const coverOf = (id: string) => COVERS[Math.max(0, props.courses.findIndex((c) => c.id === id)) % COVERS.length];
+  const tag = (f: StudyFile) => (f.kind === "pdf" ? "PDF" : f.kind === "pptx" ? "PPT" : f.kind === "docx" ? "DOC" : null);
 
+  // The course's menu (owner's StudyFetch reference, 10 Dec 2026): the course switcher, Overview, Chat (and its
+  // earlier chats), Practice and activities, + Upload, then the materials.
   const menu = (
-    <nav className="flex h-full flex-col overflow-y-auto px-2 pb-3" aria-label={set.title}>
-      {features.chat && (
-        <>
-          <p className="px-3 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wide text-white/45">Chat</p>
-          <ul className="space-y-0.5">
-            <li>
-              <button type="button" onClick={newChat} aria-current={view === "chat" && !chat.id ? "location" : undefined} className={row(view === "chat" && !chat.id)}>
-                <MessageCircle size={14} absoluteStrokeWidth strokeWidth={1.5} className="mt-px shrink-0" aria-hidden />
-                <span className="line-clamp-2 min-w-0">Ask about your files</span>
-              </button>
-            </li>
-            {chats.slice(0, 30).map((c) => (
+    <nav className="flex h-full flex-col overflow-y-auto px-2 pb-3 pt-1" aria-label={set.title}>
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setSwitching((s) => !s)}
+          aria-expanded={switching}
+          className="flex w-full items-center gap-2.5 rounded-xl bg-white/10 px-3 py-2.5 text-left text-[13.5px] font-medium text-white transition hover:bg-white/15"
+        >
+          <span className={`h-[18px] w-3.5 shrink-0 rounded-[3px] ${coverOf(set.id)}`} aria-hidden />
+          <span className="line-clamp-1 min-w-0 flex-1">{set.title}</span>
+          <ArrowLeftRight size={14} absoluteStrokeWidth strokeWidth={1.6} className="shrink-0 text-white/70" aria-hidden />
+        </button>
+        {switching && (
+          <ul className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-xl bg-card p-1.5 text-ink shadow-xl ring-1 ring-line">
+            {props.courses.map((c) => (
               <li key={c.id}>
-                <button type="button" onClick={() => openChat(c.id)} aria-current={view === "chat" && chat.id === c.id ? "location" : undefined} className={`${row(view === "chat" && chat.id === c.id)} pl-7`}>
-                  <span className="line-clamp-1 min-w-0">{c.title}</span>
-                </button>
+                <Link href={`/sets/${c.id}`} className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] ${c.id === set.id ? "bg-sunken font-medium" : "hover:bg-sunken"}`}>
+                  <span className={`h-4 w-3 shrink-0 rounded-[3px] ${coverOf(c.id)}`} aria-hidden />
+                  <span className="truncate">{c.title}</span>
+                </Link>
               </li>
             ))}
+            <li>
+              <Link href="/sets" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] text-muted hover:bg-sunken hover:text-ink">
+                <House size={14} aria-hidden /> All courses
+              </Link>
+            </li>
           </ul>
-        </>
-      )}
+        )}
+      </div>
 
-      {features.tools && (
-        <>
-          <p className="px-3 pb-1 pt-4 text-[11px] font-medium uppercase tracking-wide text-white/45">Study tools</p>
-          <ul className="space-y-0.5">
-            {TOOL_ROWS.map(({ view: v, label, icon: Icon }) => (
-              <li key={v}>
-                <button type="button" onClick={() => go(v)} aria-current={view === v ? "location" : undefined} className={row(view === v)}>
-                  {making(v) ? <Loader2 size={14} className="mt-px shrink-0 animate-spin" aria-hidden /> : <Icon size={14} absoluteStrokeWidth strokeWidth={1.5} className="mt-px shrink-0" aria-hidden />}
-                  <span className="min-w-0">{label}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-
-      <p className="px-3 pb-1 pt-4 text-[11px] font-medium uppercase tracking-wide text-white/45">Your files</p>
-      <ul className="space-y-0.5">
+      <ul className="mt-3 space-y-0.5">
         <li>
           <button type="button" onClick={() => go("files")} aria-current={view === "files" ? "location" : undefined} className={row(view === "files")}>
-            <BookOpen size={14} absoluteStrokeWidth strokeWidth={1.5} className="mt-px shrink-0" aria-hidden />
-            <span className="min-w-0">
-              {files.length ? `${files.length} file${files.length === 1 ? "" : "s"}` : "No files yet"}
-            </span>
+            <House size={15} absoluteStrokeWidth strokeWidth={1.5} className="shrink-0" aria-hidden /> Overview
           </button>
         </li>
-        {files.map((f) => (
-          <li key={f.id}>
-            <button type="button" onClick={() => (f.status === "ready" ? openFile(f) : go("files"))} className={`${row(false)} pl-7`} title={f.title}>
-              {f.status === "uploading" || f.status === "reading" ? (
-                <Loader2 size={13} className="mt-px shrink-0 animate-spin" aria-hidden />
-              ) : f.kind === "photos" ? (
-                <ImageIcon size={13} absoluteStrokeWidth strokeWidth={1.5} className="mt-px shrink-0" aria-hidden />
-              ) : (
-                <FileText size={13} absoluteStrokeWidth strokeWidth={1.5} className="mt-px shrink-0" aria-hidden />
-              )}
-              <span className="line-clamp-1 min-w-0">{f.title}</span>
+        {features.chat && (
+          <li>
+            <button type="button" onClick={newChat} aria-current={view === "chat" && !chat.id ? "location" : undefined} className={row(view === "chat" && !chat.id)}>
+              <MessageCircle size={15} absoluteStrokeWidth strokeWidth={1.5} className="shrink-0" aria-hidden /> Chat
             </button>
+            {view === "chat" && chats.length > 0 && (
+              <ul className="mb-1 mt-0.5 space-y-0.5 pl-6">
+                {chats.slice(0, 12).map((c) => (
+                  <li key={c.id}>
+                    <button type="button" onClick={() => openChat(c.id)} aria-current={chat.id === c.id ? "location" : undefined} className={`${row(chat.id === c.id)} py-1.5 text-[12.5px]`}>
+                      <span className="line-clamp-1 min-w-0">{c.title}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </li>
-        ))}
+        )}
+        {features.tools && (
+          <li>
+            <button type="button" onClick={() => setPracticeOpen((o) => !o)} aria-expanded={practiceOpen} className={row(false)}>
+              <ListChecks size={15} absoluteStrokeWidth strokeWidth={1.5} className="shrink-0" aria-hidden />
+              <span className="flex-1">Practice and activities</span>
+              <ChevronDown size={14} className={`shrink-0 transition-transform ${practiceOpen ? "rotate-180" : ""}`} aria-hidden />
+            </button>
+            {practiceOpen && (
+              <ul className="mt-0.5 space-y-0.5 pl-6">
+                {TOOL_ROWS.map(({ view: v, label, icon: Icon }) => (
+                  <li key={v}>
+                    <button type="button" onClick={() => go(v)} aria-current={view === v ? "location" : undefined} className={`${row(view === v)} py-1.5`}>
+                      {making(v) ? <Loader2 size={14} className="shrink-0 animate-spin" aria-hidden /> : <Icon size={14} absoluteStrokeWidth strokeWidth={1.5} className="shrink-0" aria-hidden />}
+                      {label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        )}
       </ul>
+
       {features.uploads && (
         <button
           type="button"
           onClick={() => {
-            go("files");
-            setPick((n) => n + 1);
+            setDrawer(false);
+            setAdding(true);
           }}
-          className="mx-1 mt-4 flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-2 text-[12.5px] font-medium text-white transition hover:bg-white/15"
+          className="mx-1 mt-4 flex h-10 items-center justify-center gap-2 rounded-full bg-white/12 text-[13.5px] font-medium text-white transition hover:bg-white/20"
         >
-          <FilePlus2 size={14} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
-          Add files
+          <Plus size={16} absoluteStrokeWidth strokeWidth={1.75} aria-hidden /> Upload
         </button>
+      )}
+
+      <div className="mx-3 mb-1.5 mt-5 flex items-center justify-between text-[11px] font-medium uppercase tracking-wide text-white/45">
+        <span>Materials</span>
+        <button type="button" onClick={() => go("files")} className="normal-case tracking-normal text-white/70 hover:text-white">
+          View all
+        </button>
+      </div>
+      {files.length === 0 ? (
+        <p className="px-3 text-[12.5px] text-white/55">Nothing yet. Upload your slides or notes.</p>
+      ) : (
+        <ul className="space-y-0.5">
+          {files.map((f) => (
+            <li key={f.id}>
+              <button type="button" onClick={() => (f.status === "ready" ? openFile(f) : go("files"))} className={row(false)} title={f.title}>
+                {f.status === "uploading" || f.status === "reading" ? (
+                  <Loader2 size={14} className="shrink-0 animate-spin" aria-hidden />
+                ) : tag(f) ? (
+                  <span className="shrink-0 rounded-[3px] border border-white/40 px-[3px] text-[9px] font-semibold leading-[13px]">{tag(f)}</span>
+                ) : (
+                  <ImageIcon size={14} absoluteStrokeWidth strokeWidth={1.5} className="shrink-0" aria-hidden />
+                )}
+                <span className="line-clamp-1 min-w-0">{f.title}</span>
+                {(f.status === "uploading" || f.status === "reading") && <span className="ml-auto shrink-0 text-[11px] text-white/55">Reading…</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </nav>
   );
@@ -267,7 +322,7 @@ export function SetWorkspace(props: SetWorkspaceProps) {
                     <StudyTools key={toolView} setId={set.id} ready={ready} initial={outputs} only={toolView} expectWelcome={props.expectWelcome} onCite={setPage} onOutputs={setOutputs} />
                   ) : (
                     <>
-                      {features.uploads && <SetFiles setId={set.id} initialFiles={files} onFiles={setFiles} pickSignal={pick} />}
+                      {features.uploads && <SetFiles setId={set.id} initialFiles={files} onFiles={setFiles} onAdd={() => setAdding(true)} refreshSignal={filesRev} />}
                       {props.sample && features.tools && <SampleSet />}
                       <div className="mt-12 border-t border-line pt-6">
                         <DeleteStudySet id={set.id} title={set.title} />
@@ -281,6 +336,22 @@ export function SetWorkspace(props: SetWorkspaceProps) {
         </main>
       </div>
 
+      {adding && (
+        <AddMaterials
+          courses={props.courses}
+          courseId={set.id}
+          onClose={() => setAdding(false)}
+          onAdded={(id) => {
+            if (id !== set.id) return;
+            setFilesRev((n) => n + 1);
+            // The menu's materials list: load it again now (SetFiles keeps it current while one is read).
+            void fetch(`/api/study-sets/${set.id}/files`, { cache: "no-store" })
+              .then((r) => (r.ok ? r.json() : null))
+              .then((b) => b?.files && setFiles(b.files))
+              .catch(() => {});
+          }}
+        />
+      )}
       {page && <PageSide key={page.file_id} citation={page} onClose={() => setPage(null)} onNavigate={setPage} />}
     </div>
   );

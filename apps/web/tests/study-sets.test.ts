@@ -11,7 +11,7 @@ describe("study set limits", () => {
 
   it("allows a set below the limit and explains when it's reached", () => {
     expect(limitProblem("free", 0)).toBeNull();
-    expect(limitProblem("free", 1)).toMatch(/Free plan includes 1 study set/);
+    expect(limitProblem("free", 1)).toMatch(/Free plan includes 1 course/);
     expect(limitProblem("finals", 1)).toBeNull();
     expect(limitProblem("finals", FINALS_STUDY_SETS)).toMatch(/Delete one/);
   });

@@ -28,11 +28,11 @@ export async function POST(request: Request) {
   if (!(await studySetsOn(auth.user.id))) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
   const parsed = Body.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Give your study set a name." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: "Give your course a name." }, { status: 400 });
   const title = cleanText(parsed.data.title);
   const school = cleanText(parsed.data.school);
   const name = cleanText(parsed.data.display_name);
-  if (!title) return NextResponse.json({ error: "Give your study set a name." }, { status: 400 });
+  if (!title) return NextResponse.json({ error: "Give your course a name." }, { status: 400 });
   if (title.length > TITLE_MAX) return NextResponse.json({ error: `Keep the name under ${TITLE_MAX} characters.` }, { status: 400 });
   if (school && school.length > SCHOOL_MAX) return NextResponse.json({ error: `Keep the school under ${SCHOOL_MAX} characters.` }, { status: 400 });
   if (name && name.length > 60) return NextResponse.json({ error: "Keep your name under 60 characters." }, { status: 400 });

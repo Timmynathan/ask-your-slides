@@ -73,8 +73,8 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
     { label: ["Make", "notes"], icon: FileText, tint: TINTS[1], onClick: () => open("?view=notes") },
     { label: ["Create", "flashcards"], icon: Layers, tint: TINTS[2], onClick: () => open("?view=flashcards") },
     { label: ["Take", "a quiz"], icon: ListChecks, tint: TINTS[3], onClick: () => open("?view=quiz") },
-    { label: ["Add", "files"], icon: FilePlus2, tint: TINTS[4], onClick: () => open("?view=files&add=1") },
-    { label: ["New", "study set"], icon: Plus, tint: TINTS[5], onClick: () => setAdding(true) },
+    { label: ["Add", "materials"], icon: FilePlus2, tint: TINTS[4], onClick: () => open("?add=1") },
+    { label: ["New", "course"], icon: Plus, tint: TINTS[5], onClick: () => setAdding(true) },
   ];
 
   return (
@@ -120,7 +120,7 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
                   className="flex items-center gap-2 rounded-t-2xl bg-sunken px-4 pb-2.5 pt-2.5 text-[14.5px] font-medium text-ink"
                 >
                   <span className={`h-4 w-3 rounded-[3px] ${COVERS[Math.max(0, sets.findIndex((s) => s.id === setId)) % COVERS.length]}`} aria-hidden />
-                  {current ? current.title : "New study set"}
+                  {current ? current.title : "New course"}
                   {sets.length > 0 && <ChevronDown size={15} className="text-muted" aria-hidden />}
                 </button>
                 {picking && (
@@ -142,7 +142,7 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
                     ))}
                     <li>
                       <button type="button" onClick={() => { setPicking(false); setAdding(true); }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[14px] text-muted hover:bg-sunken hover:text-ink">
-                        <Plus size={15} aria-hidden /> New study set
+                        <Plus size={15} aria-hidden /> New course
                       </button>
                     </li>
                   </ul>
@@ -168,15 +168,15 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
                   }}
                   rows={2}
                   maxLength={4000}
-                  placeholder={current ? PROMPTS[hint] : "Create a study set, then ask anything about your files"}
+                  placeholder={current ? PROMPTS[hint] : "Create a course, then ask anything about your materials"}
                   aria-label="Your question"
                   className="w-full resize-none bg-transparent px-1 text-[15.5px] text-ink outline-none [field-sizing:content] placeholder:text-muted"
                 />
                 <div className="mt-1 flex items-center gap-2">
-                  <button type="button" onClick={() => open("?view=files&add=1")} aria-label="Add files" title="Add files to this set" className="grid h-9 w-9 place-items-center rounded-full text-ink/70 transition hover:bg-sunken hover:text-ink">
+                  <button type="button" onClick={() => open("?add=1")} aria-label="Add materials" title="Add materials to this course" className="grid h-9 w-9 place-items-center rounded-full text-ink/70 transition hover:bg-sunken hover:text-ink">
                     <Plus size={19} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
                   </button>
-                  <span className="truncate text-[12.5px] text-muted">{current ? `Answers come from your files in ${current.title}` : ""}</span>
+                  <span className="truncate text-[12.5px] text-muted">{current ? `Answers come from your materials in ${current.title}` : ""}</span>
                   <button type="submit" disabled={!text.trim()} aria-label="Ask" className="ml-auto grid h-9 w-9 place-items-center rounded-full bg-brand text-brand-ink transition active:scale-90 disabled:opacity-40">
                     <ArrowUp size={18} absoluteStrokeWidth strokeWidth={1.75} aria-hidden />
                   </button>
@@ -185,8 +185,9 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
             </form>
           </div>
 
-          {/* What the app can do, one tap each. */}
-          <ul className="mt-10 grid w-full grid-cols-2 gap-3 sm:grid-cols-3">
+          {/* Quick actions (owner, 10 Dec 2026, as on StudyFetch): what the app can do, one tap each. */}
+          <h2 className="mt-10 w-full font-heading text-[24px] text-ink">Quick actions</h2>
+          <ul className="mt-3 grid w-full grid-cols-2 gap-3 sm:grid-cols-3">
             {tiles.map((t) => (
               <li key={t.label.join(" ")}>
                 <button type="button" onClick={t.onClick} className="flex w-full items-center gap-3 rounded-2xl bg-card p-2.5 text-left ring-1 ring-line transition hover:ring-line-strong active:scale-[0.98]">
@@ -213,19 +214,19 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
         {/* Recent study sets: a blank set first, then the sets, most recently studied first. */}
         <section className="mt-16">
           <div className="flex items-center justify-between">
-            <h2 className="font-heading text-[26px] text-ink">Recent study sets</h2>
+            <h2 className="font-heading text-[26px] text-ink">Recent courses</h2>
             <button type="button" onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 rounded-full bg-sunken px-4 py-2 text-[14px] text-ink transition hover:bg-black/10 dark:hover:bg-white/10">
               <Plus size={16} aria-hidden /> New
             </button>
           </div>
           <ul className="mt-5 flex gap-5 overflow-x-auto pb-2">
             <li className="w-40 shrink-0">
-              <button type="button" onClick={() => setAdding(true)} className="grid h-52 w-full place-items-center rounded-2xl bg-sunken transition hover:bg-black/10 dark:hover:bg-white/10" aria-label="New study set">
+              <button type="button" onClick={() => setAdding(true)} className="grid h-52 w-full place-items-center rounded-2xl bg-sunken transition hover:bg-black/10 dark:hover:bg-white/10" aria-label="New course">
                 <span className="grid h-12 w-12 place-items-center rounded-full bg-card shadow-sm">
                   <Plus size={20} aria-hidden />
                 </span>
               </button>
-              <p className="mt-2.5 text-[14.5px] font-medium text-ink">Blank set</p>
+              <p className="mt-2.5 text-[14.5px] font-medium text-ink">Blank course</p>
               <p className="text-[13px] text-muted">Start from scratch</p>
             </li>
             {sets.map((s, i) => (
