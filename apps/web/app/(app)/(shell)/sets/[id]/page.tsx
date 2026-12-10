@@ -10,7 +10,9 @@ import { requireUser } from "@/lib/auth/session";
 import { SetFiles } from "@/components/study-sets/set-files";
 import { StudyChat, type StoredMessage } from "@/components/study-sets/study-chat";
 import { StudyTools, type ToolOutput } from "@/components/study-sets/study-tools";
-import { latestTools } from "@/lib/study-sets/tool-status";
+import { expectingWelcome, firstFileReading, latestTools } from "@/lib/study-sets/tool-status";
+import { STALE_READING_MS } from "@/lib/study-sets/files";
+import { SampleSet } from "@/components/study-sets/sample-set";
 import { STUDY_FILE_COLUMNS, studyChatOn, studySetsOn, studyToolsOn, studyUploadsOn, type StudyFile, type StudySet } from "@/lib/study-sets/server";
 
 export const metadata: Metadata = { title: "Study set · Ask Your Slides" };
@@ -21,9 +23,9 @@ async function Loaded({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase, user } = await requireUser();
   if (!(await studySetsOn(user.id)) || !/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { data } = await supabase.from("study_sets").select("id, title, school, created_at").eq("id", id).maybeSingle();
+  const { data } = await supabase.from("study_sets").select("id, title, school, created_at, welcome_started_at, suggestions").eq("id", id).maybeSingle();
   if (!data) notFound();
-  const set = data as StudySet;
+  const set = data as StudySet & { welcome_started_at: string | null; suggestions: string[] | null };
   const [uploads, chatOn, toolsOn] = await Promise.all([studyUploadsOn(user.id), studyChatOn(user.id), studyToolsOn(user.id)]);
   const { data: files } = uploads ? await supabase.from("study_files").select(STUDY_FILE_COLUMNS).eq("set_id", id).order("created_at") : { data: null };
   // The tutor chat (flag study_chat): the latest chat of this set and its messages.
@@ -62,8 +64,9 @@ async function Loaded({ params }: { params: Promise<{ id: string }> }) {
           <p className="mx-auto mt-1 max-w-sm text-[14.5px] text-muted">Slides, PDFs, Word documents and photos of your notes. Uploading is coming in the next update.</p>
         </section>
       )}
-      {toolsOn && uploads && <StudyTools setId={set.id} ready={ready} initial={outputs} />}
-      {chatOn && uploads && <StudyChat key={chat?.id ?? "new"} setId={set.id} setTitle={set.title} initialChatId={chat?.id ?? null} initialMessages={chat?.messages ?? []} ready={ready} />}
+      {toolsOn && uploads && firstFileReading((files ?? []) as StudyFile[], STALE_READING_MS) && <SampleSet />}
+      {toolsOn && uploads && <StudyTools key={ready ? "ready" : "waiting"} setId={set.id} ready={ready} initial={outputs} expectWelcome={expectingWelcome({ ready, tools: outputs.length, welcomeStartedAt: set.welcome_started_at })} />}
+      {chatOn && uploads && <StudyChat key={chat?.id ?? "new"} setId={set.id} setTitle={set.title} initialChatId={chat?.id ?? null} initialMessages={chat?.messages ?? []} ready={ready} suggestions={set.suggestions ?? []} />}
       <div className="mt-10 border-t border-line pt-6">
         <DeleteStudySet id={set.id} title={set.title} />
       </div>

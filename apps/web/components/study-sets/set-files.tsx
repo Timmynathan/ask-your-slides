@@ -110,7 +110,9 @@ export function SetFiles({ setId, initialFiles }: { setId: string; initialFiles:
       setError(e instanceof Error ? e.message : "Couldn't upload. Try again.");
     } finally {
       setBusy(null);
-      refresh();
+      await refresh();
+      // A new file: the page shows the sample set while it's read.
+      router.refresh();
     }
   }
 

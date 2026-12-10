@@ -79,7 +79,7 @@ const COMMON = `You make study material for a student from their own course file
 const ASK: Record<ToolKind, string> = {
   notes: `Write revision notes covering every main idea of these files, in the order they are taught: a short title, then sections with a heading each (one per topic or lecture part) and short points (one idea per point, in your own words, keeping the files' terms, definitions, formulas and list items). Aim for notes a student could revise from in 10 minutes.`,
   flashcards: `Make 12 flashcards on the most important ideas, spread across all the files: a short question or term on the front, a clear answer on the back (one or two sentences, or a short list). Mix definitions, "why" and "how" questions, comparisons and steps.`,
-  quiz: `Make an 8-question multiple-choice quiz, spread across all the files. Each question has 4 options, exactly one correct; the wrong options are plausible (common mix-ups), not silly. Vary the correct option's position. Include questions that test understanding and application, not only recall. Give a one or two sentence explanation of why the answer is right.`,
+  quiz: `Make an {N}-question multiple-choice quiz, spread across all the files. Each question has 4 options, exactly one correct; the wrong options are plausible (common mix-ups), not silly. Vary the correct option's position. Include questions that test understanding and application, not only recall. Give a one or two sentence explanation of why the answer is right.`,
 };
 
 /** Every ready page of the files, trimmed evenly so the total stays under MAX_SOURCE_CHARS. */
@@ -158,7 +158,8 @@ export function notesMarkdown(n: Notes): string {
 
 const SCHEMAS = { notes: NotesSchema, flashcards: FlashcardsSchema, quiz: QuizSchema } as const;
 
-export async function makeStudyTool(db: Db, outputId: string, kind: ToolKind, set: { title: string }, files: SetFile[]): Promise<void> {
+/** quizQuestions: the quiz's length (8; the first-file welcome pack asks for 5). */
+export async function makeStudyTool(db: Db, outputId: string, kind: ToolKind, set: { title: string }, files: SetFile[], opts: { quizQuestions?: number } = {}): Promise<void> {
   try {
     const pages = await sourcePages(db, files);
     if (!pages.length) throw new Error("No text in these files yet.");
@@ -166,12 +167,13 @@ export async function makeStudyTool(db: Db, outputId: string, kind: ToolKind, se
     const { output, usage } = await generateText({
       model: anthropic(CHAT_MODEL),
       system: COMMON,
-      messages: [{ role: "user", content: `Course: ${set.title}\n\n${source}\n\n${ASK[kind]}` }],
+      messages: [{ role: "user", content: `Course: ${set.title}\n\n${source}\n\n${ASK[kind].replace("{N}", String(opts.quizQuestions ?? 8))}` }],
       output: Output.object({ schema: SCHEMAS[kind] as z.ZodType<Notes | Flashcards | Quiz> }),
       maxOutputTokens: kind === "notes" ? 8000 : 5000,
       providerOptions: { anthropic: { thinking: { type: "disabled" } } },
     });
     const { content, citations } = checkPages(kind, output, pages);
+    if (kind === "quiz" && opts.quizQuestions) (content as Quiz).questions = (content as Quiz).questions.slice(0, opts.quizQuestions);
     const cost = ((usage.inputTokens ?? 0) * USD_PER_MTOK.input + (usage.outputTokens ?? 0) * USD_PER_MTOK.output) / 1e6;
     await db
       .from("study_outputs")

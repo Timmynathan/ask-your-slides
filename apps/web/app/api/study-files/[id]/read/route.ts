@@ -3,6 +3,7 @@ import { z } from "zod";
 import { canStartReading } from "@/lib/study-sets/file-rules";
 import { readStudyFile, STALE_READING_MS } from "@/lib/study-sets/files";
 import { studyUploadsOn } from "@/lib/study-sets/server";
+import { maybeWelcomePack } from "@/lib/study-sets/welcome";
 import { adminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -27,6 +28,10 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   if (file.reading_started_at) claim = claim.eq("reading_started_at", file.reading_started_at);
   const { data: claimed } = await claim.select("id");
   if (!claimed?.length) return NextResponse.json({ ok: true, status: "reading" });
-  after(() => readStudyFile(db, id));
+  after(async () => {
+    await readStudyFile(db, id);
+    // The set's first ready file: notes, a 5-question quiz and 3 suggested questions, once (welcome.ts).
+    await maybeWelcomePack(db, id);
+  });
   return NextResponse.json({ ok: true, status: "reading" }, { status: 202 });
 }

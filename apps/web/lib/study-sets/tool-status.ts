@@ -14,3 +14,21 @@ export function latestTools<T extends { kind: string; status: string; error: str
   const now = Date.now();
   return kinds.map((k) => rows.find((o) => o.kind === k)).filter((o): o is T => !!o).map((o) => shownTool(o, now));
 }
+
+/** How long after the first file is ready the page waits for the welcome pack (notes, quiz, suggestions). */
+export const WELCOME_WAIT_MS = 3 * 60_000;
+
+/** Is the welcome pack still on its way? Ready files, fewer than 2 tools so far, and either not started
+ *  yet (it starts right after the read) or started in the last WELCOME_WAIT_MS. */
+export function expectingWelcome(opts: { ready: boolean; tools: number; welcomeStartedAt: string | null }): boolean {
+  if (!opts.ready || opts.tools >= 2) return false;
+  if (!opts.welcomeStartedAt) return true;
+  return Date.now() - new Date(opts.welcomeStartedAt).getTime() < WELCOME_WAIT_MS;
+}
+
+/** The first file is still being read: nothing ready yet, one uploading or reading (not cut off). */
+export function firstFileReading(files: { status: string; created_at: string; reading_started_at: string | null }[], staleMs: number): boolean {
+  const now = Date.now();
+  if (files.some((f) => f.status === "ready")) return false;
+  return files.some((f) => (f.status === "uploading" || f.status === "reading") && now - new Date(f.reading_started_at ?? f.created_at).getTime() < staleMs);
+}

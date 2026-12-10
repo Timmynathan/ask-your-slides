@@ -4,6 +4,7 @@
 // quiz from the set's files, one click each (server: app/api/study-sets/[id]/tools). Each is made in the
 // background; this polls while one is being made. Page references open the same viewer as the chat.
 import { Check, ChevronLeft, ChevronRight, FileText, Layers, ListChecks, Loader2, RotateCw, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Answer } from "@/components/study/answer";
 import { PageViewer, type Citation } from "./study-chat";
@@ -26,10 +27,14 @@ const TOOLS: { kind: Kind; label: string; make: string; making: string; icon: ty
   { kind: "quiz", label: "Quiz", make: "Make a quiz", making: "Writing your quiz…", icon: ListChecks },
 ];
 const POLL_MS = 3000;
+const WAIT_MAX_MS = 2 * 60_000;
 
-export function StudyTools({ setId, ready, initial }: { setId: string; ready: boolean; initial: ToolOutput[] }) {
+export function StudyTools({ setId, ready, initial, expectWelcome = false }: { setId: string; ready: boolean; initial: ToolOutput[]; expectWelcome?: boolean }) {
+  const router = useRouter();
   const [outputs, setOutputs] = useState(initial);
-  const [open, setOpen] = useState<Kind | null>(null);
+  // First file just read (welcome pack on its way): the notes open by themselves when they arrive.
+  const [open, setOpen] = useState<Kind | null>(() => (expectWelcome && initial.some((o) => o.kind === "notes") ? "notes" : null));
+  const [waiting, setWaiting] = useState(expectWelcome);
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<Citation | null>(null);
   const of = (k: Kind) => outputs.find((o) => o.kind === k) ?? null;
@@ -41,10 +46,28 @@ export function StudyTools({ setId, ready, initial }: { setId: string; ready: bo
   }, [setId]);
   const working = outputs.some((o) => o.status === "generating");
   useEffect(() => {
-    if (!working) return;
+    if (!working && !waiting) return;
     const t = setInterval(refresh, POLL_MS);
     return () => clearInterval(t);
-  }, [working, refresh]);
+  }, [working, waiting, refresh]);
+  // The welcome pack: stop waiting once notes and quiz are done (or after WAIT_MAX_MS), open the notes, and
+  // refresh the page once so the chat gets its suggested questions.
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setTimeout(() => setWaiting(false), WAIT_MAX_MS);
+    return () => clearTimeout(t);
+  }, [waiting]);
+  const notesReady = outputs.some((o) => o.kind === "notes" && o.status === "ready");
+  const packDone = outputs.filter((o) => o.status !== "generating").length >= 2;
+  useEffect(() => {
+    if (!waiting || !packDone) return;
+    const t = setTimeout(() => {
+      setWaiting(false);
+      if (notesReady) setOpen((o) => o ?? "notes");
+      router.refresh();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [waiting, packDone, notesReady, router]);
 
   async function make(kind: Kind) {
     setError(null);
@@ -65,6 +88,11 @@ export function StudyTools({ setId, ready, initial }: { setId: string; ready: bo
   return (
     <section className="mt-10">
       <h2 className="text-[18px] font-medium text-ink">Study tools</h2>
+      {waiting && !packDone && (
+        <p className="mt-2 flex items-center gap-2 text-[14px] text-muted">
+          <Loader2 size={15} className="animate-spin" aria-hidden /> Your file is ready. Making your notes and a 5-question quiz…
+        </p>
+      )}
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         {TOOLS.map((t) => {
           const o = of(t.kind);
@@ -140,7 +168,7 @@ function PageChips({ keys, citations, onCite }: { keys: string[]; citations: Cit
   );
 }
 
-function Flashcards({ cards, citations, onCite }: { cards: Card[]; citations: Citation[]; onCite(key: string): void }) {
+export function Flashcards({ cards, citations, onCite }: { cards: Card[]; citations: Citation[]; onCite(key: string): void }) {
   const [i, setI] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const card = cards[i];
@@ -178,7 +206,7 @@ function Flashcards({ cards, citations, onCite }: { cards: Card[]; citations: Ci
   );
 }
 
-function QuizView({ questions, citations, onCite }: { questions: Question[]; citations: Citation[]; onCite(key: string): void }) {
+export function QuizView({ questions, citations, onCite }: { questions: Question[]; citations: Citation[]; onCite(key: string): void }) {
   const [picked, setPicked] = useState<(number | null)[]>(() => questions.map(() => null));
   const answered = picked.filter((p) => p !== null).length;
   const score = picked.filter((p, i) => p === questions[i].answer).length;

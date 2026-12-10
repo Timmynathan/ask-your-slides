@@ -66,3 +66,26 @@ describe("shuffleOptions", () => {
     expect(positions.size).toBeGreaterThan(2);
   });
 });
+
+import { expectingWelcome, firstFileReading } from "@/lib/study-sets/tool-status";
+import { freePlanLine } from "@/lib/study-sets/plan-text";
+describe("first experience", () => {
+  const now = new Date().toISOString();
+  const old = new Date(Date.now() - 60 * 60_000).toISOString();
+  it("shows the sample only while the first file is being read", () => {
+    expect(firstFileReading([{ status: "reading", created_at: now, reading_started_at: now }], 600_000)).toBe(true);
+    expect(firstFileReading([{ status: "reading", created_at: old, reading_started_at: old }], 600_000)).toBe(false);
+    expect(firstFileReading([{ status: "reading", created_at: now, reading_started_at: now }, { status: "ready", created_at: old, reading_started_at: old }], 600_000)).toBe(false);
+    expect(firstFileReading([], 600_000)).toBe(false);
+  });
+  it("waits for the welcome pack only just after the first file is ready", () => {
+    expect(expectingWelcome({ ready: true, tools: 0, welcomeStartedAt: null })).toBe(true);
+    expect(expectingWelcome({ ready: true, tools: 1, welcomeStartedAt: now })).toBe(true);
+    expect(expectingWelcome({ ready: true, tools: 2, welcomeStartedAt: now })).toBe(false);
+    expect(expectingWelcome({ ready: true, tools: 0, welcomeStartedAt: old })).toBe(false);
+    expect(expectingWelcome({ ready: false, tools: 0, welcomeStartedAt: null })).toBe(false);
+  });
+  it("states the Free plan from the config", () => {
+    expect(freePlanLine()).toBe("Free plan: 1 study set, 2 files and 10 questions a day (20 on your first day). Notes, flashcards and quizzes count as a question each.");
+  });
+});

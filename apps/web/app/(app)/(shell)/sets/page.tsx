@@ -9,6 +9,7 @@ import { NewStudySet } from "@/components/study-sets/new-set";
 import { requireUser } from "@/lib/auth/session";
 import { planState } from "@/lib/plans/entitlement";
 import { limitProblem } from "@/lib/study-sets/rules";
+import { freePlanLine } from "@/lib/study-sets/plan-text";
 import { studySetsOn, type StudySet } from "@/lib/study-sets/server";
 import { adminClient } from "@/lib/supabase/admin";
 
@@ -30,6 +31,7 @@ async function Loaded() {
   return (
     <PageFrame title="Study sets">
       <p className="mt-1 text-[15px] text-muted">One set per course: add your slides and notes, then ask questions, make notes, flashcards and quizzes from them.</p>
+      {state.plan === "free" && <p className="mt-2 text-[13.5px] text-muted">{freePlanLine()}</p>}
       <div className="mt-6">
         <NewStudySet blocked={blocked} startOpen={sets.length === 0} />
       </div>
