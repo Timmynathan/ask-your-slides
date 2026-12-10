@@ -118,10 +118,8 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
             active="dashboard"
             features={features}
             onSwitch={(id) => setSetId(id)}
-            onOverview={() => router.push(`/sets/${current.id}?view=files`)}
             onScope={(t) => router.push(`/sets/${current.id}?view=chat${t ? `&topic=${t}` : ""}`)}
             onTopicMaterials={(t) => router.push(`/sets/${current.id}?view=files&topic=${t}`)}
-            onTool={(v) => router.push(`/sets/${current.id}?view=${v}`)}
             onUpload={() => setUploading(true)}
           />,
           shell.slot,

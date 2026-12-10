@@ -171,12 +171,9 @@ export function SetWorkspace(props: SetWorkspaceProps) {
       active={view}
       activeChatId={view === "chat" ? chat.id : null}
       features={features}
-      making={making}
       onSwitch={(id) => router.push(`/sets/${id}`)}
-      onOverview={() => go("files", null)}
       onScope={openScope}
       onTopicMaterials={(id) => go("files", id)}
-      onTool={(v) => go(v)}
       onOpenChat={openChat}
       onUpload={() => {
         setDrawer(false);
@@ -293,6 +290,22 @@ export function SetWorkspace(props: SetWorkspaceProps) {
                       {set.school ? `${set.school} · ` : ""}
                       {topics.length} topic{topics.length === 1 ? "" : "s"}
                     </p>
+                    {/* For the whole course: a chat across every topic, and notes, flashcards and a quiz from everything. */}
+                    {ready && (
+                      <div className="mt-5 flex flex-wrap gap-2">
+                        {features.chat && (
+                          <button type="button" onClick={() => openScope(null)} className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-[14px] font-medium text-brand-ink hover:opacity-90">
+                            <MessageCircle size={16} aria-hidden /> Chat about the whole course
+                          </button>
+                        )}
+                        {features.tools &&
+                          TOOL_ROWS.map(({ view: v, label, icon: Icon }) => (
+                            <button key={v} type="button" onClick={() => go(v, null)} className="inline-flex items-center gap-2 rounded-full bg-sunken px-4 py-2 text-[14px] text-ink hover:bg-pau-100">
+                              {making(v) ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Icon size={16} aria-hidden />} {label}
+                            </button>
+                          ))}
+                      </div>
+                    )}
                     {topics.length > 0 && (
                       <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         {topics.map((t) => {
