@@ -5,8 +5,8 @@
 // the chat and its earlier chats, the study tools and the files; the middle is the full-height chat (or the
 // chosen tool, or the files); a cited page opens full height on the right. Phones: the panel is a drawer and
 // the page a bottom sheet.
-import { ChevronRight, FileText, Folder, House, Image as ImageIcon, Layers, ListChecks, Loader2, Menu, MessageCircle, NotebookText, Plus, type LucideIcon } from "lucide-react";
-import Link from "next/link";
+import { FileText, Layers, ListChecks, Loader2, Menu, type LucideIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ShellNavMini, useShellCourse } from "@/components/nav/app-shell";
@@ -19,6 +19,7 @@ import { SetFiles } from "./set-files";
 import { PageSide, StudyChat, type Citation, type StoredMessage } from "./study-chat";
 import { StudyTools, type ToolOutput } from "./study-tools";
 import { AddMaterials, type CourseOption } from "./add-materials";
+import { CourseMenu } from "./course-menu";
 
 type View = "chat" | "files" | "notes" | "flashcards" | "quiz";
 export interface SetChat {
@@ -76,8 +77,6 @@ export function SetWorkspace(props: SetWorkspaceProps) {
   // The Add materials window (+ Upload, or "Add materials" on the home page).
   const [adding, setAdding] = useState(!!start?.add && features.uploads);
   const [filesRev, setFilesRev] = useState(0);
-  const [practiceOpen, setPracticeOpen] = useState(true);
-  const [switching, setSwitching] = useState(false);
   // Opened from the home page: drop the link's settings from the address, so a refresh doesn't repeat them.
   // history.replaceState, not router.replace: a new address would reload the page and lose the chosen view.
   useEffect(() => {
@@ -131,136 +130,28 @@ export function SetWorkspace(props: SetWorkspaceProps) {
   };
   const making = (k: string) => outputs.some((o) => o.kind === k && o.status === "generating");
 
-  const row = (active: boolean) =>
-    `flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] leading-snug transition-colors ${active ? "bg-white/12 text-white" : "text-white/80 hover:bg-white/8 hover:text-white"}`;
-  const COVERS = ["bg-[#f5a46c]", "bg-[#8fb8f0]", "bg-[#9ad3a6]", "bg-[#c6a7f0]", "bg-[#f2cf63]", "bg-[#f19fb5]", "bg-[#7fcfd3]"];
-  const coverOf = (id: string) => COVERS[Math.max(0, props.courses.findIndex((c) => c.id === id)) % COVERS.length];
-  const tag = (f: StudyFile) => (f.kind === "pdf" ? "PDF" : f.kind === "pptx" ? "PowerPoint" : f.kind === "docx" ? "Word" : null);
-  const icon = { size: 18, absoluteStrokeWidth: true, strokeWidth: 1.5, className: "shrink-0", "aria-hidden": true } as const;
-
-  // The course's menu (owner's StudyFetch reference, 10 Dec 2026): the course switcher, Overview, Chat (and its
-  // earlier chats), Practice and activities, + Upload, then the materials.
+  // The course's menu in the sidebar panel (components/study-sets/course-menu.tsx; the home page shows it too).
+  const router = useRouter();
   const menu = (
-    <nav className="flex h-full flex-col overflow-y-auto px-2 pb-3" aria-label={set.title}>
-      {/* The course's name and cover: the panel's header (the shell's open/close button sits at its right). */}
-      <div className="relative pr-11">
-        <button
-          type="button"
-          onClick={() => setSwitching((s) => !s)}
-          aria-expanded={switching}
-          title="Switch course"
-          className="flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-[16px] font-medium text-white transition hover:bg-white/8"
-        >
-          <span className={`h-6 w-[18px] shrink-0 rounded-[4px] shadow-sm ${coverOf(set.id)}`} aria-hidden />
-          <span className="line-clamp-1 min-w-0 flex-1">{set.title}</span>
-        </button>
-        {switching && (
-          <ul className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-xl bg-card p-1.5 text-ink shadow-xl ring-1 ring-line">
-            {props.courses.map((c) => (
-              <li key={c.id}>
-                <Link href={`/sets/${c.id}`} className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] ${c.id === set.id ? "bg-sunken font-medium" : "hover:bg-sunken"}`}>
-                  <span className={`h-4 w-3 shrink-0 rounded-[3px] ${coverOf(c.id)}`} aria-hidden />
-                  <span className="truncate">{c.title}</span>
-                </Link>
-              </li>
-            ))}
-            <li>
-              <Link href="/sets/all" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] text-muted hover:bg-sunken hover:text-ink">
-                <Folder size={14} aria-hidden /> All courses
-              </Link>
-            </li>
-          </ul>
-        )}
-      </div>
-
-      <ul className="mt-5 space-y-0.5">
-        <li>
-          <button type="button" onClick={() => go("files")} aria-current={view === "files" ? "location" : undefined} className={row(view === "files")}>
-            <House {...icon} /> Overview
-          </button>
-        </li>
-        {features.chat && (
-          <li>
-            <button type="button" onClick={newChat} aria-current={view === "chat" && !chat.id ? "location" : undefined} className={row(view === "chat" && !chat.id)}>
-              <MessageCircle {...icon} /> Chat
-            </button>
-            {view === "chat" && chats.length > 0 && (
-              <ul className="mb-1 mt-0.5 space-y-0.5 pl-8">
-                {chats.slice(0, 12).map((c) => (
-                  <li key={c.id}>
-                    <button type="button" onClick={() => openChat(c.id)} aria-current={chat.id === c.id ? "location" : undefined} className={`${row(chat.id === c.id)} py-1.5 text-[13.5px]`}>
-                      <span className="line-clamp-1 min-w-0">{c.title}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        )}
-        {features.tools && (
-          <li>
-            <button type="button" onClick={() => setPracticeOpen((o) => !o)} aria-expanded={practiceOpen} className={row(false)}>
-              <ListChecks {...icon} />
-              <span className="flex-1">Practice &amp; activities</span>
-              <ChevronRight size={16} className={`shrink-0 text-white/60 transition-transform ${practiceOpen ? "rotate-90" : ""}`} aria-hidden />
-            </button>
-            {practiceOpen && (
-              <ul className="mt-0.5 space-y-0.5 pl-8">
-                {TOOL_ROWS.map(({ view: v, label, icon: Icon }) => (
-                  <li key={v}>
-                    <button type="button" onClick={() => go(v)} aria-current={view === v ? "location" : undefined} className={`${row(view === v)} py-2 text-[14px]`}>
-                      {making(v) ? <Loader2 size={16} className="shrink-0 animate-spin" aria-hidden /> : <Icon size={16} absoluteStrokeWidth strokeWidth={1.5} className="shrink-0" aria-hidden />}
-                      {label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        )}
-      </ul>
-
-      {features.uploads && (
-        <button
-          type="button"
-          onClick={() => {
-            setDrawer(false);
-            setAdding(true);
-          }}
-          className="mx-1 mt-4 flex h-10 items-center justify-center gap-2 rounded-full bg-white/12 text-[14.5px] font-medium text-white transition hover:bg-white/20"
-        >
-          <Plus size={17} absoluteStrokeWidth strokeWidth={1.75} aria-hidden /> Upload
-        </button>
-      )}
-
-      <div className="mx-3 mb-1 mt-6 flex items-baseline justify-between">
-        <span className="text-[15px] text-white/65">Materials</span>
-        <button type="button" onClick={() => go("files")} className="text-[13px] text-white/55 hover:text-white">
-          View all
-        </button>
-      </div>
-      {files.length === 0 ? (
-        <p className="px-3 text-[13.5px] text-white/50">Nothing yet. Upload your slides or notes.</p>
-      ) : (
-        <ul className="space-y-0.5">
-          {files.map((f) => (
-            <li key={f.id}>
-              <button type="button" onClick={() => (f.status === "ready" ? openFile(f) : go("files"))} className={row(false)} title={`${tag(f) ?? "Photos"}: ${f.title}`}>
-                {f.status === "uploading" || f.status === "reading" ? (
-                  <Loader2 size={18} className="shrink-0 animate-spin" aria-hidden />
-                ) : f.kind === "photos" ? (
-                  <ImageIcon {...icon} />
-                ) : (
-                  <NotebookText {...icon} />
-                )}
-                <span className="line-clamp-1 min-w-0">{f.title}</span>
-                {(f.status === "uploading" || f.status === "reading") && <span className="ml-auto shrink-0 text-[12px] text-white/50">Reading…</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </nav>
+    <CourseMenu
+      course={{ id: set.id, title: set.title }}
+      courses={props.courses}
+      files={files}
+      chats={chats}
+      active={view}
+      activeChatId={chat.id}
+      features={features}
+      making={making}
+      onSwitch={(id) => router.push(`/sets/${id}`)}
+      onView={(v) => go(v)}
+      onNewChat={newChat}
+      onOpenChat={openChat}
+      onUpload={() => {
+        setDrawer(false);
+        setAdding(true);
+      }}
+      onFile={(f) => (f.status === "ready" ? openFile(f) : go("files"))}
+    />
   );
 
   const toolView = view === "notes" || view === "flashcards" || view === "quiz" ? view : null;

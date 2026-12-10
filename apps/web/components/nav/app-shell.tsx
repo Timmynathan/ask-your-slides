@@ -228,9 +228,11 @@ export function AppShell({
   // Only on a course's own page: leaving for the dashboard drops the panel at once, rather than when
   // the course page has finished unmounting (owner, 22 Nov 2026: it stayed wide until the page loaded).
   // A course, or a study set (new version: /sets/…, which doesn't exist on the live site).
-  const inCourse = !!courseMenu || (!!openCourse && (pathname.startsWith("/study") || pathname.startsWith("/sets/")));
+  // A course, a study set's course (new version: /sets/…), or the courses home of an account outside PAU (its
+  // menu shows the course picked there; none of these exist on the live site).
+  const inCourse = !!courseMenu || (!!openCourse && (pathname.startsWith("/study") || pathname.startsWith("/sets/") || (openAccount && pathname.startsWith("/dashboard"))));
   const hasPanel = inCourse && !railOnly;
-  const setPanel = pathname.startsWith("/sets/");
+  const setPanel = pathname.startsWith("/sets/") || (openAccount && pathname.startsWith("/dashboard"));
   const panelTitle = courseMenu?.title ?? openCourse?.title ?? "";
   const [feedback, setFeedback] = useState(false);
   // While studying, Invite friends opens over the chat instead of leaving it (owner, 7 Dec 2026).

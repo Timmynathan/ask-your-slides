@@ -7,7 +7,12 @@
 import { ArrowUp, BookOpen, CalendarDays, ChevronDown, FilePlus2, FileText, Flame, Image as ImageIcon, Layers, ListChecks, MessageCircle, Plus, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useShellCourse } from "@/components/nav/app-shell";
+import type { StudyFile } from "@/lib/study-sets/server";
+import { AddMaterials } from "./add-materials";
+import { CourseMenu } from "./course-menu";
 import { Mascot } from "@/components/mascot/mascot";
 import { PartnerSwitch } from "@/components/study/partner-switch";
 import { ShellMenuButton } from "@/components/nav/app-shell";
@@ -22,7 +27,7 @@ const COVERS = ["bg-[#f5a46c]", "bg-[#8fb8f0]", "bg-[#9ad3a6]", "bg-[#c6a7f0]", 
 const TINTS = ["bg-[#e7f0ff]", "bg-[#e8f6ec]", "bg-[#fdeee2]", "bg-[#f1eaff]", "bg-[#fff4cf]", "bg-[#e3f5f6]"];
 const PROMPTS = ["Explain the hardest idea in my notes", "Quiz me on this set", "What should I revise first?", "Summarise my latest file"];
 
-export function SetsHome({ sets, materials, activities, partner: initialPartner, user, today, streak, blocked, planLine }: {
+export function SetsHome({ sets, materials, activities, partner: initialPartner, user, today, streak, blocked, planLine, courses, features }: {
   sets: HomeSet[];
   materials: HomeMaterial[];
   activities: HomeActivity[];
@@ -33,6 +38,9 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
   streak: number;
   blocked: string | null;
   planLine: string | null;
+  /** Every course, oldest first (cover colours), for the sidebar menu and Add materials. */
+  courses: { id: string; title: string }[];
+  features: { uploads: boolean; tools: boolean; chat: boolean };
 }) {
   const router = useRouter();
   const [partner, setPartner] = useState(initialPartner);
@@ -44,6 +52,27 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
   const [hint, setHint] = useState(0);
   const pickRef = useRef<HTMLDivElement>(null);
   const current = sets.find((s) => s.id === setId) ?? null;
+
+  // The sidebar's course menu (as inside a course), for the course picked in the question box.
+  const shell = useShellCourse();
+  const setShellCourse = shell?.setCourse;
+  useEffect(() => {
+    if (!current) return;
+    setShellCourse?.({ id: current.id, title: current.title });
+    return () => setShellCourse?.(null);
+  }, [setShellCourse, current]);
+  const [menuFiles, setMenuFiles] = useState<{ id: string | null; files: StudyFile[] }>({ id: null, files: [] });
+  const [uploading, setUploading] = useState(false);
+  const loadFiles = useCallback(async (id: string) => {
+    const r = await fetch(`/api/study-sets/${id}/files`, { cache: "no-store" }).catch(() => null);
+    const b = await r?.json().catch(() => null);
+    if (r?.ok && Array.isArray(b?.files)) setMenuFiles({ id, files: b.files });
+  }, []);
+  useEffect(() => {
+    if (!current || !features.uploads) return;
+    const t = setTimeout(() => void loadFiles(current.id), 0);
+    return () => clearTimeout(t);
+  }, [current, features.uploads, loadFiles]);
 
   // The box's suggestion changes every few seconds, like a nudge.
   useEffect(() => {
@@ -69,12 +98,32 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
     { label: ["Make", "notes"], icon: FileText, tint: TINTS[1], onClick: () => open("?view=notes") },
     { label: ["Create", "flashcards"], icon: Layers, tint: TINTS[2], onClick: () => open("?view=flashcards") },
     { label: ["Take", "a quiz"], icon: ListChecks, tint: TINTS[3], onClick: () => open("?view=quiz") },
-    { label: ["Add", "materials"], icon: FilePlus2, tint: TINTS[4], onClick: () => open("?add=1") },
+    { label: ["Add", "materials"], icon: FilePlus2, tint: TINTS[4], onClick: () => (current ? setUploading(true) : setAdding(true)) },
     { label: ["New", "course"], icon: Plus, tint: TINTS[5], onClick: () => setAdding(true) },
   ];
 
   return (
     <div className="min-h-dvh bg-page">
+      {shell?.slot &&
+        current &&
+        createPortal(
+          <CourseMenu
+            course={{ id: current.id, title: current.title }}
+            courses={courses}
+            files={menuFiles.id === current.id ? menuFiles.files : []}
+            active="dashboard"
+            features={features}
+            onSwitch={(id) => setSetId(id)}
+            onView={(v) => router.push(`/sets/${current.id}?view=${v}`)}
+            onNewChat={() => router.push(`/sets/${current.id}?view=chat`)}
+            onUpload={() => setUploading(true)}
+            onFile={(f) => router.push(`/sets/${current.id}${f.status === "ready" ? `?file=${f.id}` : "?view=files"}`)}
+          />,
+          shell.slot,
+        )}
+      {uploading && current && (
+        <AddMaterials courses={courses} courseId={current.id} onClose={() => setUploading(false)} onAdded={(id) => id === current.id && void loadFiles(id)} />
+      )}
       <header className="sticky top-0 z-20 flex h-16 items-center gap-2 bg-page/90 px-3 backdrop-blur sm:px-6">
         <ShellMenuButton className="-ml-1.5" />
         <span className="flex items-center gap-2.5 rounded-2xl bg-sunken px-3 py-1.5">
@@ -168,7 +217,7 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
                   className="w-full resize-none bg-transparent px-1 text-[15.5px] text-ink outline-none [field-sizing:content] placeholder:text-muted"
                 />
                 <div className="mt-1 flex items-center gap-2">
-                  <button type="button" onClick={() => open("?add=1")} aria-label="Add materials" title="Add materials to this course" className="grid h-9 w-9 place-items-center rounded-full text-ink/70 transition hover:bg-sunken hover:text-ink">
+                  <button type="button" onClick={() => (current ? setUploading(true) : setAdding(true))} aria-label="Add materials" title="Add materials to this course" className="grid h-9 w-9 place-items-center rounded-full text-ink/70 transition hover:bg-sunken hover:text-ink">
                     <Plus size={19} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
                   </button>
                   <span className="truncate text-[12.5px] text-muted">{current ? `Answers come from your materials in ${current.title}` : ""}</span>
