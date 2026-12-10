@@ -168,6 +168,7 @@ export function AppShell({
   canInvite = false,
   studySets = false,
   home = "/dashboard",
+  openAccount = false,
   onChangePartner,
   children,
 }: {
@@ -192,6 +193,8 @@ export function AppShell({
   studySets?: boolean;
   /** Where "Dashboard" goes (the study sets home for accounts outside PAU). */
   home?: string;
+  /** An account outside PAU (new version): Home and My courses in the rail. */
+  openAccount?: boolean;
   onChangePartner?(): void;
   children: ReactNode;
 }) {
@@ -359,10 +362,10 @@ export function AppShell({
               </span>
               <span className={`${railLabel} font-heading text-[16px] text-white`}>Ask Your Slides</span>
             </Link>
-            <RailButton label={home === "/sets" ? "Home" : "Dashboard"} href={home} active={page === "dashboard"} icon={House} />
-            {studySets && home !== "/sets" && <RailButton label="Study sets" href="/sets" active={page === "sets"} icon={BookOpen} />}
+            <RailButton label={openAccount ? "Home" : "Dashboard"} href={home} active={page === "dashboard"} icon={House} />
+            {studySets && !openAccount && <RailButton label="Study sets" href="/sets" active={page === "sets"} icon={BookOpen} />}
             {/* My courses (owner, 10 Dec 2026: the folder, as on StudyFetch): every course; also lit inside one. */}
-            {home === "/sets" && <RailButton label="My courses" href="/sets/all" active={page === "sets"} icon={Folder} />}
+            {openAccount && <RailButton label="My courses" href="/sets/all" active={page === "sets"} icon={Folder} />}
             {/* Ask anything (owner, 22 Nov 2026): a question opens in the right course's chat. */}
             {ASK_ANYTHING_ON && <RailButton label="Ask anything" href="/chat" active={page === "chat"} icon={MessageCircle} />}
             <RecentChats recent={recent} open={chatsOpen} setOpen={setChatsOpen} />
@@ -444,15 +447,15 @@ export function AppShell({
             <nav className="mt-12 flex flex-col gap-0.5 px-2" aria-label="Pages">
               <Link href={home} aria-current={page === "dashboard" ? "page" : undefined} className={`${rowCls} ${page === "dashboard" ? "bg-white/12 text-white" : ""}`}>
                 <House size={18} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
-                {home === "/sets" ? "Home" : "Dashboard"}
+                {openAccount ? "Home" : "Dashboard"}
               </Link>
-              {studySets && home !== "/sets" && (
+              {studySets && !openAccount && (
                 <Link href="/sets" aria-current={page === "sets" ? "page" : undefined} className={`${rowCls} ${page === "sets" ? "bg-white/12 text-white" : ""}`}>
                   <BookOpen size={18} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
                   Study sets
                 </Link>
               )}
-              {home === "/sets" && (
+              {openAccount && (
                 <Link href="/sets/all" aria-current={page === "sets" ? "page" : undefined} className={`${rowCls} ${page === "sets" ? "bg-white/12 text-white" : ""}`}>
                   <Folder size={18} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
                   My courses

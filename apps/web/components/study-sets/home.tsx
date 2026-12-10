@@ -8,8 +8,6 @@ import { ArrowUp, BookOpen, CalendarDays, ChevronDown, FilePlus2, FileText, Flam
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { EncourageCard } from "@/components/dashboard/encourage-card";
-import { StreakCard } from "@/components/dashboard/side-cards";
 import { Mascot } from "@/components/mascot/mascot";
 import { PartnerSwitch } from "@/components/study/partner-switch";
 import { ShellMenuButton } from "@/components/nav/app-shell";
@@ -24,7 +22,7 @@ const COVERS = ["bg-[#f5a46c]", "bg-[#8fb8f0]", "bg-[#9ad3a6]", "bg-[#c6a7f0]", 
 const TINTS = ["bg-[#e7f0ff]", "bg-[#e8f6ec]", "bg-[#fdeee2]", "bg-[#f1eaff]", "bg-[#fff4cf]", "bg-[#e3f5f6]"];
 const PROMPTS = ["Explain the hardest idea in my notes", "Quiz me on this set", "What should I revise first?", "Summarise my latest file"];
 
-export function SetsHome({ sets, materials, activities, partner: initialPartner, user, today, streak, studiedToday, blocked, planLine }: {
+export function SetsHome({ sets, materials, activities, partner: initialPartner, user, today, streak, blocked, planLine }: {
   sets: HomeSet[];
   materials: HomeMaterial[];
   activities: HomeActivity[];
@@ -33,8 +31,6 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
   /** "Thu, Dec 10", in Lagos time (from the server, so both render the same). */
   today: string;
   streak: number;
-  /** A question was asked today (the streak card says so). */
-  studiedToday: boolean;
   blocked: string | null;
   planLine: string | null;
 }) {
@@ -100,8 +96,7 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
         </div>
       </header>
 
-      {/* Two columns from 768 px, like the live dashboard: the home on the left, the side cards on the right. */}
-      <div className="mx-auto grid max-w-[1400px] gap-8 px-4 pb-20 sm:px-6 md:grid-cols-[minmax(0,1fr)_220px] md:gap-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="mx-auto max-w-[1120px] px-4 pb-20 sm:px-6">
       <main className="min-w-0">
         {/* The partner and the question. */}
         <section className="flex flex-col items-center pt-10 sm:pt-16">
@@ -295,12 +290,6 @@ export function SetsHome({ sets, materials, activities, partner: initialPartner,
 
         {planLine && <p className="mt-14 text-center text-[13px] text-muted">{planLine}</p>}
       </main>
-      {/* The live dashboard's side cards (components/dashboard): Today's boost and the streak. Exams and
-          Upgrade to Finals are PAU's (exam dates, the Finals plan), so not here. */}
-      <aside className="grid content-start gap-4 pt-4 sm:grid-cols-2 md:grid-cols-1 md:pt-6 md:max-lg:gap-3 md:max-lg:[&>*]:p-4" aria-label="Your progress">
-        <EncourageCard name={user.displayName} examsInDays={Infinity} onFinals={false} />
-        <StreakCard days={streak} today={studiedToday} />
-      </aside>
       </div>
     </div>
   );

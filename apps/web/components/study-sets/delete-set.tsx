@@ -19,7 +19,7 @@ export function DeleteStudySet({ id, title }: { id: string; title: string }) {
       setBusy(false);
       return setError(err);
     }
-    router.replace("/sets");
+    router.replace("/dashboard");
     router.refresh();
   }
 

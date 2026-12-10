@@ -19,6 +19,7 @@ import { finalsPrice, lagosDay, limitsFor } from "@/lib/plans/limits";
 import { currentStreak } from "@/lib/study/streak";
 import { adminClient } from "@/lib/supabase/admin";
 import { openAccountHome } from "@/lib/study-sets/server";
+import { OpenHome } from "@/components/study-sets/open-home";
 
 export const metadata: Metadata = { title: "My courses · Ask Your Slides" };
 
@@ -27,8 +28,8 @@ const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", t
 
 async function Loaded() {
   const { supabase, user } = await requireUser();
-  // New version (flag study_sets): accounts outside PAU have study sets, not PAU courses.
-  if (await openAccountHome(user)) redirect("/sets");
+  // New version (flag study_sets): accounts outside PAU see their own courses here (owner, 10 Dec 2026).
+  if (await openAccountHome(user)) return <OpenHome supabase={supabase} user={user} />;
   const [{ data: allCourses }, { data: profile, error: profileError }, { data: chats }, { data: enrolments }, { data: removals }] = await Promise.all([
     supabase.from("courses").select("id, code, code_confirmed, programme, level, title, department, sort_order, elective, premium, materials(kind)").order("sort_order"),
     supabase.from("profiles").select("display_name, onboarded, study_partner, programme, level").eq("id", user.id).single(),

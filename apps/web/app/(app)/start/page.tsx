@@ -16,7 +16,7 @@ async function Loaded() {
     supabase.from("profiles").select("display_name").eq("id", user.id).single(),
     supabase.from("study_sets").select("id", { count: "exact", head: true }),
   ]);
-  if ((count ?? 0) > 0) redirect("/sets");
+  if ((count ?? 0) > 0) redirect("/dashboard");
   const fromGoogle = (user.user_metadata?.full_name as string | undefined) ?? (user.user_metadata?.name as string | undefined);
   return <StartForm initialName={profile?.display_name ?? fromGoogle?.split(/\s+/)[0] ?? ""} />;
 }

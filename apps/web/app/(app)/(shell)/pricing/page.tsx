@@ -34,8 +34,8 @@ async function Loaded() {
         <div className="mt-6 rounded-[22px] bg-card p-6 ring-1 ring-line">
           <p className="text-[13px] font-medium uppercase tracking-wide text-muted">Free</p>
           <p className="mt-2 text-[15.5px] leading-relaxed text-ink">{freePlanLine()}</p>
-          <Link href="/sets" className="mt-5 inline-flex rounded-full bg-brand px-5 py-2.5 text-[14.5px] font-medium text-brand-ink hover:opacity-90">
-            Go to my study sets
+          <Link href="/dashboard" className="mt-5 inline-flex rounded-full bg-brand px-5 py-2.5 text-[14.5px] font-medium text-brand-ink hover:opacity-90">
+            Go to my courses
           </Link>
         </div>
       </PageFrame>
