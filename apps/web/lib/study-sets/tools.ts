@@ -40,35 +40,35 @@ export interface ToolCitation {
 }
 
 // ── Output shapes (what the model returns; also what is stored, after the page check) ─────────────────────
-const Pages = z.array(z.string()).max(4).describe('Keys of the pages this comes from, e.g. ["F1-12"]');
+const Pages = z.array(z.string()).max(12).describe('Keys of the pages this comes from, e.g. ["F1-12"]');
 export const NotesSchema = z.object({
-  title: z.string().max(120),
+  title: z.string().max(300),
   sections: z
     .array(
       z.object({
-        heading: z.string().max(120),
-        points: z.array(z.object({ text: z.string().max(600), pages: Pages })).min(1).max(12),
+        heading: z.string().max(300),
+        points: z.array(z.object({ text: z.string().max(2000), pages: Pages })).min(1).max(40),
       }),
     )
     .min(1)
-    .max(14),
+    .max(40),
 });
 export const FlashcardsSchema = z.object({
-  cards: z.array(z.object({ front: z.string().max(300), back: z.string().max(600), pages: Pages })).min(4).max(20),
+  cards: z.array(z.object({ front: z.string().max(1000), back: z.string().max(2000), pages: Pages })).min(1).max(40),
 });
 export const QuizSchema = z.object({
   questions: z
     .array(
       z.object({
-        question: z.string().max(500),
-        options: z.array(z.string().max(250)).length(4),
-        answer: z.number().int().min(0).max(3).describe("Index (0-3) of the correct option"),
-        explanation: z.string().max(600),
+        question: z.string().max(1500),
+        options: z.array(z.string().max(800)).describe("Exactly 4 options"),
+        answer: z.number().int().describe("Index (0-3) of the correct option"),
+        explanation: z.string().max(2000),
         pages: Pages,
       }),
     )
-    .min(3)
-    .max(10),
+    .min(1)
+    .max(30),
 });
 export type Notes = z.infer<typeof NotesSchema>;
 export type Flashcards = z.infer<typeof FlashcardsSchema>;
@@ -97,18 +97,31 @@ export async function sourcePages(db: Db, files: SetFile[]): Promise<SourcePage[
   return pages.map((p) => ({ ...p, text: p.text.length > each ? `${p.text.slice(0, each)}…` : p.text }));
 }
 
+export const MAX_CARDS = 20;
+export const MAX_QUESTIONS = 10;
+
+/** The options in a random order (models put the right answer in the same place most of the time). */
+export function shuffleOptions<Q extends { options: string[]; answer: number }>(q: Q, random: () => number = Math.random): Q {
+  const order = q.options.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return { ...q, options: order.map((i) => q.options[i]), answer: order.indexOf(q.answer) };
+}
+
 /** Only keys of pages the model was given; duplicates removed. */
 export function keepKnown(keys: string[], known: Set<string>): string[] {
   return [...new Set(keys.map((k) => k.trim().toUpperCase()).filter((k) => known.has(k)))];
 }
 
 /** The model's output with unknown page keys removed, and the cited pages for the viewer. */
-export function checkPages<T extends Notes | Flashcards | Quiz>(kind: ToolKind, out: T, pages: SourcePage[]): { content: T; citations: ToolCitation[] } {
+export function checkPages<T extends Notes | Flashcards | Quiz>(kind: ToolKind, out: T, pages: SourcePage[], random: () => number = Math.random): { content: T; citations: ToolCitation[] } {
   const byKey = new Map(pages.map((p) => [p.key, p]));
   const known = new Set(byKey.keys());
   const used = new Set<string>();
   const fix = (keys: string[]) => {
-    const k = keepKnown(keys, known);
+    const k = keepKnown(keys, known).slice(0, 4);
     k.forEach((x) => used.add(x));
     return k;
   };
@@ -118,10 +131,15 @@ export function checkPages<T extends Notes | Flashcards | Quiz>(kind: ToolKind, 
     content = { ...n, sections: n.sections.map((s) => ({ ...s, points: s.points.map((p) => ({ ...p, pages: fix(p.pages) })) })) } as T;
   } else if (kind === "flashcards") {
     const f = out as Flashcards;
-    content = { cards: f.cards.map((c) => ({ ...c, pages: fix(c.pages) })) } as T;
+    content = { cards: f.cards.slice(0, MAX_CARDS).map((c) => ({ ...c, pages: fix(c.pages) })) } as T;
   } else {
     const q = out as Quiz;
-    content = { questions: q.questions.filter((x) => x.options.length === 4 && x.answer >= 0 && x.answer <= 3).map((x) => ({ ...x, pages: fix(x.pages) })) } as T;
+    content = {
+      questions: q.questions
+        .filter((x) => x.options.length === 4 && Number.isInteger(x.answer) && x.answer >= 0 && x.answer <= 3)
+        .slice(0, MAX_QUESTIONS)
+        .map((x) => ({ ...shuffleOptions(x, random), pages: fix(x.pages) })),
+    } as T;
   }
   const citations = [...used].map((k) => {
     const p = byKey.get(k)!;

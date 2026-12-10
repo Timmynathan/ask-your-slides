@@ -49,3 +49,20 @@ describe("cut-off tools", () => {
     expect(latestTools(rows).map((r) => r.id)).toEqual(["c", "b"]);
   });
 });
+
+import { shuffleOptions } from "@/lib/study-sets/tools";
+describe("shuffleOptions", () => {
+  it("moves the options and keeps the answer pointing at the same text", () => {
+    const q = { options: ["right", "w1", "w2", "w3"], answer: 0 };
+    const positions = new Set<number>();
+    for (let seed = 1; seed < 40; seed++) {
+      let x = seed;
+      const rand = () => ((x = (x * 9301 + 49297) % 233280) / 233280);
+      const s = shuffleOptions(q, rand);
+      expect(s.options[s.answer]).toBe("right");
+      expect([...s.options].sort()).toEqual([...q.options].sort());
+      positions.add(s.answer);
+    }
+    expect(positions.size).toBeGreaterThan(2);
+  });
+});
