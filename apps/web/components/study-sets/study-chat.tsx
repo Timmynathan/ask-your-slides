@@ -52,6 +52,7 @@ export function StudyChat({
   studentName = null,
   onCite,
   onChatStarted,
+  autoAsk = null,
 }: {
   setId: string;
   setTitle: string;
@@ -69,6 +70,8 @@ export function StudyChat({
   onCite(c: Citation): void;
   /** The first question of a new chat: the chat now exists (for the sidebar's list). */
   onChatStarted?(chat: { id: string; title: string }): void;
+  /** A question typed on the home page: sent once when the chat opens. */
+  autoAsk?: string | null;
 }) {
   const [chatId, setChatId] = useState(initialChatId);
   const [input, setInput] = useState("");
@@ -136,6 +139,16 @@ export function StudyChat({
     setInput("");
     sendMessage({ text: q }, { body: { chat_id: id } });
   }
+
+  // The home page's question: sent once, as soon as the chat is on screen.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!autoAsk || asked.current || !ready) return;
+    asked.current = true;
+    // Not cancelled when the link's question is cleared from the address a moment later.
+    setTimeout(() => void ask(autoAsk), 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
+  }, [autoAsk, ready]);
 
   return (
     <div className="group/chat flex min-h-0 flex-1 flex-col">

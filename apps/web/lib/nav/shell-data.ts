@@ -21,6 +21,8 @@ export interface ShellData {
   canInvite: boolean;
   /** "Study sets" shows in the menu (new version, flag study_sets; always false on the live site). */
   studySets: boolean;
+  /** Where "Dashboard" goes: /dashboard, or /sets (the study sets home) for accounts outside PAU. */
+  home: string;
 }
 
 const RECENT_MAX = 60;
@@ -36,6 +38,7 @@ export async function shellData(supabase: SupabaseClient, user: { id: string; em
     studySetsOn(user.id),
   ]);
   const byId = new Map(courses.map((c) => [c.id, c]));
+  const openHome = sets && !!(await openAccountHome(user));
   return {
     title: sidebarTitle(choices, profile?.programme),
     courses: courses.map((c) => ({ id: c.id, title: c.title, href: c.href })),
@@ -47,8 +50,9 @@ export async function shellData(supabase: SupabaseClient, user: { id: string; em
       }),
     user: { email: user.email ?? "", displayName: profile?.display_name ?? null },
     // Invite friends (Finals offers) is for PAU accounts only; study sets accounts don't get it.
-    canInvite: paid && !(sets && (await openAccountHome(user))),
+    canInvite: paid && !openHome,
     studySets: sets,
+    home: openHome ? "/sets" : "/dashboard",
   };
 }
 

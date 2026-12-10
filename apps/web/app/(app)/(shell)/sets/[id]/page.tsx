@@ -17,8 +17,10 @@ export const metadata: Metadata = { title: "Study set · Ask Your Slides" };
 // One study set (new version, 10 Dec 2026; flag study_sets), laid out like a course on the live site
 // (components/study-sets/workspace.tsx): the set's menu in the sidebar, the chat (flag study_chat), study
 // tools (flag study_tools) and files (flag study_uploads). Everything is loaded here in one go.
-async function Loaded({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+type Search = { view?: string; chat?: string; file?: string; ask?: string; add?: string };
+
+async function Loaded({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
   const { supabase, user } = await requireUser();
   if (!(await studySetsOn(user.id)) || !/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [{ data: set }, uploads, chatOn, toolsOn, { data: me }] = await Promise.all([
@@ -40,11 +42,15 @@ async function Loaded({ params }: { params: Promise<{ id: string }> }) {
   // Chats that were started (a new chat keeps "New chat" until its first question).
   const chats = ((chatRows ?? []) as { id: string; title: string }[]).filter((c) => c.title !== "New chat");
   // The latest chat opens with its messages, as a course page reopens the student's chat.
+  // A chat asked for by the link (Recent activities), else the latest; a question from the home box starts a new one.
+  const opened = sp.ask ? null : (chats.find((c) => c.id === sp.chat) ?? chats[0] ?? null);
   let initialChat: { id: string; messages: StoredMessage[] } | null = null;
-  if (chats[0]) {
-    const { data: rows } = await supabase.from("study_messages").select("id, role, content, citations").eq("chat_id", chats[0].id).order("created_at");
-    initialChat = { id: chats[0].id, messages: (rows ?? []) as StoredMessage[] };
+  if (opened) {
+    const { data: rows } = await supabase.from("study_messages").select("id, role, content, citations").eq("chat_id", opened.id).order("created_at");
+    initialChat = { id: opened.id, messages: (rows ?? []) as StoredMessage[] };
   }
+  const VIEWS = ["chat", "files", "notes", "flashcards", "quiz"] as const;
+  const view = sp.ask || sp.chat ? "chat" : (VIEWS.find((v) => v === sp.view) ?? null);
   const ready = files.some((f) => f.status === "ready");
   const partner: PartnerId = isPartnerId(me?.study_partner) ? me.study_partner : "ada";
 
@@ -61,11 +67,12 @@ async function Loaded({ params }: { params: Promise<{ id: string }> }) {
       features={{ uploads, tools: toolsOn, chat: chatOn }}
       expectWelcome={toolsOn && expectingWelcome({ ready, tools: outputs.length, welcomeStartedAt: set.welcome_started_at })}
       sample={firstFileReading(files, STALE_READING_MS)}
+      start={{ view, ask: sp.ask?.slice(0, 4000) ?? null, fileId: files.find((f) => f.id === sp.file && f.status === "ready")?.id ?? null, add: sp.add === "1" }}
     />
   );
 }
 
-export default function StudySetPage(props: { params: Promise<{ id: string }> }) {
+export default function StudySetPage(props: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
   return (
     <Suspense fallback={<CourseSkeleton />}>
       <Loaded {...props} />

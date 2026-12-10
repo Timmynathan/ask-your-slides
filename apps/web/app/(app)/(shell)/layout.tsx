@@ -14,7 +14,7 @@ async function Shell({ children }: { children: ReactNode }) {
   const { supabase, user } = await requireUser();
   const shell = await shellData(supabase, user);
   return (
-    <AppShell title={shell.title} courses={shell.courses} recent={shell.recent} user={shell.user} canInvite={shell.canInvite} studySets={shell.studySets}>
+    <AppShell title={shell.title} courses={shell.courses} recent={shell.recent} user={shell.user} canInvite={shell.canInvite} studySets={shell.studySets} home={shell.home}>
       <DeviceBeacon />
       <FinalsWatcher />
       {children}

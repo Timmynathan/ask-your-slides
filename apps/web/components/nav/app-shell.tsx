@@ -167,6 +167,7 @@ export function AppShell({
   user,
   canInvite = false,
   studySets = false,
+  home = "/dashboard",
   onChangePartner,
   children,
 }: {
@@ -189,12 +190,14 @@ export function AppShell({
   canInvite?: boolean;
   /** "Study sets" in the menu (new version, flag study_sets). */
   studySets?: boolean;
+  /** Where "Dashboard" goes (the study sets home for accounts outside PAU). */
+  home?: string;
   onChangePartner?(): void;
   children: ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const page: ShellPage = pageProp ?? (pathname.startsWith("/chat") ? "chat" : pathname.startsWith("/dashboard") ? "dashboard" : pathname.startsWith("/sets") ? "sets" : "account");
+  const page: ShellPage = pageProp ?? (pathname.startsWith("/chat") ? "chat" : pathname.startsWith("/dashboard") || pathname === home ? "dashboard" : pathname.startsWith("/sets") ? "sets" : "account");
   const [uploading, setUploading] = useState(false);
   const [openCourse, setCourse] = useState<{ id: string; title: string } | null>(null);
   const [pinned, setPinned] = useState(true);
@@ -355,8 +358,8 @@ export function AppShell({
               </span>
               <span className={`${railLabel} font-heading text-[16px] text-white`}>Ask Your Slides</span>
             </Link>
-            <RailButton label="Dashboard" href="/dashboard" active={page === "dashboard"} icon={House} />
-            {studySets && <RailButton label="Study sets" href="/sets" active={page === "sets"} icon={BookOpen} />}
+            <RailButton label="Dashboard" href={home} active={page === "dashboard"} icon={House} />
+            {studySets && home !== "/sets" && <RailButton label="Study sets" href="/sets" active={page === "sets"} icon={BookOpen} />}
             {/* Ask anything (owner, 22 Nov 2026): a question opens in the right course's chat. */}
             {ASK_ANYTHING_ON && <RailButton label="Ask anything" href="/chat" active={page === "chat"} icon={MessageCircle} />}
             <RecentChats recent={recent} open={chatsOpen} setOpen={setChatsOpen} />
@@ -430,11 +433,11 @@ export function AppShell({
               <X size={19} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
             </button>
             <nav className="mt-12 flex flex-col gap-0.5 px-2" aria-label="Pages">
-              <Link href="/dashboard" aria-current={page === "dashboard" ? "page" : undefined} className={`${rowCls} ${page === "dashboard" ? "bg-white/12 text-white" : ""}`}>
+              <Link href={home} aria-current={page === "dashboard" ? "page" : undefined} className={`${rowCls} ${page === "dashboard" ? "bg-white/12 text-white" : ""}`}>
                 <House size={18} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
                 Dashboard
               </Link>
-              {studySets && (
+              {studySets && home !== "/sets" && (
                 <Link href="/sets" aria-current={page === "sets" ? "page" : undefined} className={`${rowCls} ${page === "sets" ? "bg-white/12 text-white" : ""}`}>
                   <BookOpen size={18} absoluteStrokeWidth strokeWidth={1.5} aria-hidden />
                   Study sets

@@ -37,6 +37,8 @@ export interface SetWorkspaceProps {
   expectWelcome: boolean;
   /** The first file is still being read: the sample set shows with the files. */
   sample: boolean;
+  /** From the link (the home page): the part to open, a question to send, a file to show, the file picker. */
+  start?: { view: View | null; ask: string | null; fileId: string | null; add: boolean };
 }
 
 const TOOL_ROWS: { view: "notes" | "flashcards" | "quiz"; label: string; icon: LucideIcon }[] = [
@@ -53,12 +55,32 @@ export function SetWorkspace(props: SetWorkspaceProps) {
   const ready = files.some((f) => f.status === "ready");
   // Where the student lands: the files until one is ready; the notes when the welcome pack is on its way;
   // otherwise the chat.
-  const [view, setView] = useState<View>(() => (!ready || !features.chat ? "files" : props.expectWelcome && features.tools ? "notes" : "chat"));
+  const start = props.start;
+  const [view, setView] = useState<View>(() =>
+    start?.view && (start.view === "files" || (start.view === "chat" ? features.chat : features.tools))
+      ? start.view
+      : !ready || !features.chat
+        ? "files"
+        : props.expectWelcome && features.tools
+          ? "notes"
+          : "chat",
+  );
   const [chat, setChat] = useState<{ id: string | null; messages: StoredMessage[]; n: number }>({ id: props.initialChat?.id ?? null, messages: props.initialChat?.messages ?? [], n: 0 });
   const [partner, setPartner] = useState(props.partner);
   const [page, setPage] = useState<Citation | null>(null);
   const [drawer, setDrawer] = useState(false);
-  const [pick, setPick] = useState(0);
+  const [pick, setPick] = useState(start?.add ? 1 : 0);
+  // Opened from the home page: drop the link's settings from the address, so a refresh doesn't repeat them.
+  // history.replaceState, not router.replace: a new address would reload the page and lose the chosen view.
+  useEffect(() => {
+    if (start && (start.view || start.ask || start.fileId || start.add)) window.history.replaceState(null, "", `/sets/${set.id}`);
+  }, [start, set.id]);
+  useEffect(() => {
+    const f = start?.fileId ? props.files.find((x) => x.id === start.fileId) : null;
+    if (!f) return;
+    // Not cancelled when the link is cleared from the address a moment later.
+    setTimeout(() => setPage({ slide_key: `F-${f.id.slice(0, 8)}-1`, material_title: f.title, material_kind: "notes", slide_number: 1, file_id: f.id, page: 1 }), 0);
+  }, [start?.fileId, props.files]);
   const [loadingChat, setLoadingChat] = useState(false);
 
   // The shared sidebar: this set is "the open course", and its panel holds the set's menu.
@@ -231,6 +253,7 @@ export function SetWorkspace(props: SetWorkspaceProps) {
                   studentName={props.studentName}
                   onCite={setPage}
                   onChatStarted={onChatStarted}
+                  autoAsk={chat.n === 0 ? (start?.ask ?? null) : null}
                 />
               </div>
             )
