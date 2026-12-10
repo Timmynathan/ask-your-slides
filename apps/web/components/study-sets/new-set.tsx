@@ -36,7 +36,8 @@ export function NewStudySet({ blocked, startOpen = false }: { blocked: string | 
       setBusy(false);
       return setError(r.error);
     }
-    router.push(`/sets/${r.id}`);
+    // Straight into the upload window: a course starts with its materials.
+    router.push(`/sets/${r.id}?add=1`);
     router.refresh();
   }
 
