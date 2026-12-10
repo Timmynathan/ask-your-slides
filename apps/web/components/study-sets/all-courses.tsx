@@ -10,7 +10,7 @@ import { NewStudySet } from "./new-set";
 
 const COVERS = ["bg-[#f5a46c]", "bg-[#8fb8f0]", "bg-[#9ad3a6]", "bg-[#c6a7f0]", "bg-[#f2cf63]", "bg-[#f19fb5]", "bg-[#7fcfd3]"];
 
-export function AllCourses({ courses, blocked, planLine }: { courses: HomeSet[]; blocked: string | null; planLine: string | null }) {
+export function AllCourses({ courses, blocked }: { courses: HomeSet[]; blocked: string | null }) {
   const [adding, setAdding] = useState(courses.length === 0);
   return (
     <PageFrame title="My courses">
@@ -46,7 +46,6 @@ export function AllCourses({ courses, blocked, planLine }: { courses: HomeSet[];
           </li>
         ))}
       </ul>
-      {planLine && <p className="mt-10 text-[13px] text-muted">{planLine}</p>}
     </PageFrame>
   );
 }

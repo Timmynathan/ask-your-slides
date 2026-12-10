@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { openAccountHome } from "@/lib/study-sets/server";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
 import { FinalsWatcher } from "@/components/plans/finals-watcher";
@@ -25,7 +26,9 @@ const action = "inline-flex w-full items-center justify-center rounded-full px-6
 async function Loaded() {
   const { supabase, user } = await requireUser();
   const { data: profile } = await supabase.from("profiles").select("onboarded, programme").eq("id", user.id).single();
-  if (!profile?.onboarded || !profile.programme) redirect(`/welcome?next=${encodeURIComponent("/pay")}`);
+  // Accounts outside PAU (new version) have no programme: set up is enough (owner, 10 Dec 2026: Upgrade for everyone).
+  const openAccount = !!profile?.onboarded && !profile.programme && !!(await openAccountHome(user));
+  if (!openAccount && (!profile?.onboarded || !profile.programme)) redirect(`/welcome?next=${encodeURIComponent("/pay")}`);
 
   const db = adminClient();
   const now = new Date();

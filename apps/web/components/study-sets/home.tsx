@@ -14,13 +14,14 @@ import { ShellMenuButton } from "@/components/nav/app-shell";
 import { PartnerSwitch } from "@/components/study/partner-switch";
 import { AccountMenu } from "@/components/ui/account-menu";
 import { ThemeButton } from "@/components/ui/theme-button";
+import { UpgradeButton } from "@/components/plans/upgrade-dialog";
 import type { PartnerId } from "@/lib/partners";
 import type { HomeActivity, HomeSet } from "@/lib/study-sets/home";
 import { NewStudySet } from "./new-set";
 
 const PROMPTS = ["Explain the hardest idea in my notes", "Quiz me on this course", "What should I revise first?", "Summarise my latest lecture"];
 
-export function SetsHome({ sets, activities, partner: initialPartner, user, today, streak, blocked, planLine }: {
+export function SetsHome({ sets, activities, partner: initialPartner, user, today, streak, blocked, onPaidPlan }: {
   sets: HomeSet[];
   activities: HomeActivity[];
   partner: PartnerId;
@@ -29,7 +30,8 @@ export function SetsHome({ sets, activities, partner: initialPartner, user, toda
   today: string;
   streak: number;
   blocked: string | null;
-  planLine: string | null;
+  /** On Finals (no Upgrade button). */
+  onPaidPlan: boolean;
 }) {
   const router = useRouter();
   const [partner, setPartner] = useState(initialPartner);
@@ -74,6 +76,15 @@ export function SetsHome({ sets, activities, partner: initialPartner, user, toda
             <Flame size={16} absoluteStrokeWidth strokeWidth={1.7} className={streak > 0 ? "text-orange-500" : ""} aria-hidden /> {streak}
             <span className="hidden sm:inline"> {streak === 1 ? "day" : "days"}</span>
           </span>
+          {/* Upgrade, as on the live dashboard (owner, 10 Dec 2026): Free students only. */}
+          {!onPaidPlan && (
+            <UpgradeButton className="inline-flex h-10 items-center gap-1.5 rounded-full bg-aqua px-3 text-[14px] font-semibold text-brand shadow-sm ring-1 ring-aqua-ring transition hover:bg-aqua-hover active:scale-95 dark:text-white sm:px-3.5">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z" />
+              </svg>
+              Upgrade
+            </UpgradeButton>
+          )}
           <ThemeButton account={user.id} />
           <PartnerSwitch partner={partner} onChanged={setPartner} open={pickingPartner} onOpenChange={setPickingPartner} account={user.id} />
           <div className="md:hidden">
@@ -220,7 +231,6 @@ export function SetsHome({ sets, activities, partner: initialPartner, user, toda
           </section>
         )}
 
-        {planLine && <p className="mt-12 text-[13px] text-muted">{planLine}</p>}
       </main>
     </div>
   );

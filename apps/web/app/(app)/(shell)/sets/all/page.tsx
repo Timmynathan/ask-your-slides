@@ -6,7 +6,6 @@ import { AllCourses } from "@/components/study-sets/all-courses";
 import { requireUser } from "@/lib/auth/session";
 import { planState } from "@/lib/plans/entitlement";
 import { loadHome } from "@/lib/study-sets/home";
-import { freePlanLine } from "@/lib/study-sets/plan-text";
 import { limitProblem } from "@/lib/study-sets/rules";
 import { studySetsOn } from "@/lib/study-sets/server";
 import { adminClient } from "@/lib/supabase/admin";
@@ -20,7 +19,7 @@ async function Loaded() {
   if (!(await studySetsOn(user.id))) notFound();
   const db = adminClient();
   const [home, state] = await Promise.all([loadHome(supabase, db), planState(db, user.id, new Date())]);
-  return <AllCourses courses={home.sets} blocked={limitProblem(state.plan, home.sets.length)} planLine={state.plan === "free" ? freePlanLine() : null} />;
+  return <AllCourses courses={home.sets} blocked={limitProblem(state.plan, home.sets.length)} />;
 }
 
 export default function MyCoursesPage() {

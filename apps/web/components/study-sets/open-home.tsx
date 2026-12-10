@@ -4,7 +4,6 @@ import { SetsHome } from "@/components/study-sets/home";
 import { isPartnerId } from "@/lib/partners";
 import { planState } from "@/lib/plans/entitlement";
 import { homeDay, loadHome } from "@/lib/study-sets/home";
-import { freePlanLine } from "@/lib/study-sets/plan-text";
 import { limitProblem } from "@/lib/study-sets/rules";
 import { adminClient } from "@/lib/supabase/admin";
 
@@ -28,7 +27,7 @@ export async function OpenHome({ supabase, user }: { supabase: SupabaseClient; u
       today={day.today}
       streak={day.streak}
       blocked={limitProblem(state.plan, home.sets.length)}
-      planLine={state.plan === "free" ? freePlanLine() : null}
+      onPaidPlan={state.plan !== "free"}
     />
   );
 }
