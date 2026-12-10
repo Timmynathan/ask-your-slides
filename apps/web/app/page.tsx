@@ -16,9 +16,15 @@ import { directSignupEnabled } from "@/lib/auth/signup-mode";
 import { getCatalog } from "@/lib/catalog";
 import { generalAudience } from "@/lib/audience";
 
-export const metadata: Metadata = {
-  title: "Ask Your Slides: stop uploading slides to ChatGPT",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  // General wording with open sign-up on (staging); the live site keeps its title.
+  return (await generalAudience())
+    ? {
+        title: "Ask Your Slides: turn your slides into a tutor",
+        description: "Upload your slides and notes. Ask anything and see the exact page each answer comes from, and get notes, flashcards and a quiz in one click.",
+      }
+    : { title: "Ask Your Slides: stop uploading slides to ChatGPT" };
+}
 
 // Landing page, for visitors and signed-in students alike (owner, 17 Nov 2026: signed in, the
 // buttons lead to the dashboard instead of sign-up; see auth-actions.tsx).

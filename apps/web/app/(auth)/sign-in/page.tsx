@@ -33,6 +33,7 @@ export function AuthPage(props: Props) {
           </Suspense>
         </div>
       </main>
+      {/* The PAU panel shows at once (the live site's only version); with open sign-up on (staging), the general one replaces it. */}
       <Suspense fallback={<AuthAside signUp={!!props.signUp} />}>
         <Aside signUp={!!props.signUp} />
       </Suspense>
