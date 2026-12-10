@@ -435,7 +435,10 @@ export function AppShell({
         {(shown || (hoverMenu && hasPanel)) && (
           <div
             className={`${setPanel ? "h-full bg-pau-900" : "h-full"} ${
-              hoverMenu && !open ? `absolute left-16 top-0 transition-[transform,opacity] duration-150 ease-out ${shown ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-4 opacity-0"}` : ""
+              hoverMenu && !open
+                ? // The bar stretches out from the rail (owner, 10 Dec 2026): its right edge moves, the contents stay still.
+                  `absolute left-16 top-0 transition-[clip-path] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${shown ? "[clip-path:inset(0_0_0_0)]" : "pointer-events-none [clip-path:inset(0_100%_0_0)]"}`
+                : ""
             }`}
             aria-hidden={!shown || undefined}
             inert={!shown || undefined}
