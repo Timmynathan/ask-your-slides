@@ -24,7 +24,7 @@ async function Loaded() {
   return (
     <PageFrame title="Help us improve AskYourSlides">
       <p className="mt-2 text-[15px] leading-relaxed text-muted">
-        It takes 1–2 minutes. Finish it and you could win a free Finals pass for next semester.
+        It takes 1–2 minutes. Stand a chance to win a free Finals pass for next semester.
       </p>
       <SurveyForm onFinals={state.plan === "finals"} done={!!(row as { submitted_at: string | null } | null)?.submitted_at} />
     </PageFrame>

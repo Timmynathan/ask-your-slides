@@ -21,7 +21,7 @@ export function SurveyBanner() {
       </span>
       <div className="min-w-0 flex-1">
         <p className="font-heading text-[17px] font-medium leading-snug text-ink sm:text-[18px]">Help us improve AskYourSlides. It takes 1–2 minutes.</p>
-        <p className="mt-1 text-[14px] leading-relaxed text-ink/75">Finish it and you could win a free Finals pass for next semester.</p>
+        <p className="mt-1 text-[14px] leading-relaxed text-ink/75">Stand a chance to win a free Finals pass for next semester.</p>
       </div>
       <Link
         href="/feedback"
