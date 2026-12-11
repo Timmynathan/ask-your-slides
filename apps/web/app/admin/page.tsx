@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { EmailsPanel } from "@/components/admin/emails-panel";
 import { AdminDashboard } from "@/components/admin/dashboard";
+import { feedbackFormOn } from "@/lib/feedback/survey";
 import { isAdminEmail, RANGES, type Range } from "@/lib/admin";
 import { TABS, type Tab } from "@/lib/admin-shared";
 import { loadAdminSnapshot } from "@/lib/admin/load";
@@ -22,7 +23,7 @@ async function Loaded({ searchParams }: Props) {
   const tab: Tab = TABS.some((x) => x.id === sp.tab) ? (sp.tab as Tab) : "overview";
   const range: Range = RANGES.some((r) => r.id === sp.range) ? (sp.range as Range) : "30d";
   const snapshot = await loadAdminSnapshot(range);
-  return <AdminDashboard initial={snapshot} tab={tab} email={user.email ?? ""} emails={<EmailsPanel />} />;
+  return <AdminDashboard initial={snapshot} tab={tab} email={user.email ?? ""} emails={<EmailsPanel />} feedbackCsv={feedbackFormOn()} />;
 }
 
 export default function AdminPage(props: Props) {

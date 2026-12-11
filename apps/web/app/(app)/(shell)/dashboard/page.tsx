@@ -18,6 +18,7 @@ import { EXAMS_START, FINALS_DAILY, FREE_PAST_PROGRAMMES, GIFTS_ON, REFERRALS_ON
 import { finalsPrice, lagosDay, limitsFor } from "@/lib/plans/limits";
 import { currentStreak } from "@/lib/study/streak";
 import { adminClient } from "@/lib/supabase/admin";
+import { feedbackFormOn, surveyBannerDue, type SurveyRow } from "@/lib/feedback/survey";
 
 export const metadata: Metadata = { title: "My courses · Ask Your Slides" };
 
@@ -131,9 +132,16 @@ async function Loaded() {
   // Invite 5, get Finals for Free students who haven't used it (owner, 5 Dec 2026).
   const referral = REFERRALS_ON && state.plan === "free" && !(await referralClaimed(db, user.id).catch(() => true)) ? await referralFor(db, user.id).catch(() => null) : null;
 
+  // The feedback form's banner (owner, 11 Dec 2026), only with FEEDBACK_FORM=1: never after submitting, once more
+  // 3 days after a close. Before the table exists the query fails quietly and the banner stays hidden.
+  const survey = feedbackFormOn()
+    ? await db.from("feedback_responses").select("submitted_at, dismiss_count, dismissed_at").eq("user_id", user.id).maybeSingle().then(({ data, error }) => (error ? false : surveyBannerDue(data as SurveyRow | null, now)), () => false)
+    : false;
+
   return (
     <>
       <Dashboard
+        surveyBanner={survey}
         lastStudied={lastStudied}
         recentLectures={recentLectures}
         streak={{ days: streak, today: days.has(today) }}

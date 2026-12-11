@@ -3,6 +3,7 @@
 // "My courses": every course as a card (the list view was removed, owner 30 Nov 2026), like a notebook library. A card
 // opens the course's study workspace. Tabs (all / recently studied), search, sort, and a grid/list
 // toggle (remembered per browser). The course list is data: new courses and departments just appear.
+import { SurveyBanner } from "@/components/feedback/survey-banner";
 import Link from "next/link";
 import { Crown, Flame, Gift } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -79,9 +80,11 @@ interface Props {
   /** An "Invite friends" button in the top bar (owner, 5 Dec 2026): students who paid (gift link) and Free
    *  students with Invite 5, get Finals; /invite shows each their own version. */
   canInvite?: boolean;
+  /** The feedback form's banner above the greeting (FEEDBACK_FORM=1, lib/feedback/survey.ts). */
+  surveyBanner?: boolean;
 }
 
-export function Dashboard({ courses, user, partner: initialPartner, onFinals, lastStudied, recentLectures, streak, examsInDays, price, freePast, canInvite = false }: Props) {
+export function Dashboard({ courses, user, partner: initialPartner, onFinals, lastStudied, recentLectures, streak, examsInDays, price, freePast, canInvite = false, surveyBanner = false }: Props) {
   const [partner, setPartner] = useState<PartnerId>(initialPartner);
   const [pickingPartner, setPickingPartner] = useState(false);
   const [tab, setTab] = useState<Tab>("all");
@@ -184,6 +187,7 @@ export function Dashboard({ courses, user, partner: initialPartner, onFinals, la
       <div className="min-w-0">
         {/* The study partner's greeting (owner, 22 Nov 2026). The "Ask anything" box was removed the
             same day: questions are asked inside a course, so everything stays organised by course. */}
+        {surveyBanner && <SurveyBanner />}
         <PartnerGreeting partner={partner} name={user.displayName} lastStudied={lastStudied} />
         <RecentLectures lectures={recentLectures} />
 

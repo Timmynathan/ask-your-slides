@@ -81,7 +81,7 @@ function Dot({ n, label }: { n: number; label: string }) {
   );
 }
 
-export function AdminDashboard({ initial, tab: initialTab, email, emails }: { initial: AdminSnapshot; tab: Tab; email: string; emails: ReactNode }) {
+export function AdminDashboard({ initial, tab: initialTab, email, emails, feedbackCsv = false }: { initial: AdminSnapshot; tab: Tab; email: string; emails: ReactNode; feedbackCsv?: boolean }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   // Live (owner, 1 Dec 2026): the numbers update every minute while the page is open, and a period
   // switch shows at once from memory when it was loaded before.
@@ -168,6 +168,12 @@ export function AdminDashboard({ initial, tab: initialTab, email, emails }: { in
             <Link href="/admin/promo" className="hidden rounded-full px-4 py-2 text-sm sm:inline-flex text-ink ring-1 ring-line-strong transition hover:bg-sunken">
               Promo codes
             </Link>
+            {/* The feedback form's answers as a spreadsheet (FEEDBACK_FORM=1). */}
+            {feedbackCsv && (
+              <a href="/api/admin/feedback-survey" download className="hidden rounded-full px-4 py-2 text-sm sm:inline-flex text-ink ring-1 ring-line-strong transition hover:bg-sunken">
+                Feedback CSV
+              </a>
+            )}
             <AccountMenu user={{ email, displayName: null }} />
           </div>
         </div>
